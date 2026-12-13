@@ -574,6 +574,10 @@ function mind_page_book(string $slug, bool $asHome = false): void
     echo '<div class="panel"><p style="margin:0 0 8px">' . mind_price_html($b) . '</p>'
         . '<p style="margin:0 0 12px">購入すると、この本をサイト上で読めます。版が上がっても、同じリンクでずっと読めます。</p>'
         . mind_buy_button($b) . '</div>';
+    if ($v && (int)$v['is_draft'] === 1) {
+        echo '<div class="panel"><p style="margin:0 0 12px">購入の前に、いまの下書きの版を読んでみたい方は、招待をお申し込みください。お一人ずつの読むリンクを、メールでお送りします。</p>'
+            . '<a class="btn" href="' . h(mind_url('invite/' . $slug)) . '">招待を申し込む</a></div>';
+    }
     if ($toc) {
         echo '<h2>目次</h2><div class="panel"><ol class="toc">';
         foreach ($toc as $t) { echo '<li>' . h($t) . '</li>'; }
@@ -588,10 +592,6 @@ function mind_page_book(string $slug, bool $asHome = false): void
         . '<div class="t"><p style="margin:0 0 4px;font-weight:800">小嶋 篤（株式会社エクスブリッジ 代表取締役）</p>'
         . '<p style="margin:0 0 8px">1995年から業務システムを作り、いまは名古屋で、AIとシステム開発で社会の課題を解くシステムを開発しています。自社の通販 X-Direct は、この本に書いた「AIシステム基盤」の上で、AIが受注や発注、お客様へのご連絡を進めています。</p>'
         . '<p style="margin:0" class="src"><a href="' . h(mind_ref('https://x.com/xb_bittensor', 'mind-author')) . '" target="_blank" rel="noopener">X（@xb_bittensor）</a>　<a href="' . h(mind_ref('https://kurage.exbridge.jp/', 'mind-author')) . '">開発しているシステム（Kurage）</a>　<a href="' . h(mind_ref('https://exbridge.jp/profile.html', 'mind-author')) . '">会社概要</a></p></div></div>';
-    if ($v && (int)$v['is_draft'] === 1) {
-        echo '<div class="panel"><p style="margin:0 0 12px">購入の前に、いまの下書きの版を読んでみたい方は、招待をお申し込みください。お一人ずつの読むリンクを、メールでお送りします。</p>'
-            . '<a class="btn" href="' . h(mind_url('invite/' . $slug)) . '">招待を申し込む</a></div>';
-    }
     echo '<p class="src">招待のリンクやご購入のリンクをお持ちの方は、そのリンクから開いてください。</p></div>';
     mind_foot();
 }
