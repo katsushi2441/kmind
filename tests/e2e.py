@@ -12,7 +12,7 @@
   4. 起こしたプロセスを PID で止める
 """
 import concurrent.futures, datetime, glob, hashlib, http.client, json, os, re, secrets, shutil, sqlite3, subprocess, sys, tempfile, time
-import email, email.header, email.policy
+import email, email.header, email.policy, struct
 import urllib.parse
 from pathlib import Path
 
@@ -45,12 +45,12 @@ def check(name, ok, extra=""):
 def free_ports(n):
     used = subprocess.run(["ss", "-ltn"], capture_output=True, text=True).stdout
     out = []
-    for p in range(18300, 18400):
+    for p in range(18300, 18500):   # 試験の間だけ使う一時のポート（18300 番台が埋まっていたら 18400 番台）
         if f":{p} " not in used:
             out.append(p)
             if len(out) == n:
                 return out
-    sys.exit("18300 番台に空きが無い")
+    sys.exit("18300〜18499 に空きが無い")
 
 
 SP, PP = free_ports(2)   # 偽の Stripe・php -S
@@ -469,6 +469,58 @@ try:
     st, _, h = get(f"/mind/buy/{SLUG}/done?session_id=../../x")
     check("形の違う session_id では作られない", st == 402)
     check("ここまでの購入は2件だけ", q1("SELECT COUNT(*) FROM purchases") == 2)
+
+    # ---------------------------------------------------------------- 応援証明書・何口でも・何回でも
+    c1 = db().execute("SELECT * FROM purchases WHERE session_id=?", (sid1,)).fetchone()
+    check("購入の記録に口数・版・証明書の番号・証明書の名前", c1 is not None and c1["qty"] == 1 and c1["version"] == "0.1" and c1["version_label"] == "下書き 0.1版"
+          and re.fullmatch(r"[a-f0-9]{32}", c1["cert_token"] or "") is not None and c1["cert_name"] == NM)
+    ct1 = c1["cert_token"] if c1 else ""
+    st, _, h = get(f"/mind/buy/{SLUG}/done?session_id={sid1}")
+    check("購入のあとの画面に応援証明書（画像・番号 No.0001）", f"/mind/cert/{ct1}.png" in h and "No.0001" in h)
+    st, hd, png = req("GET", f"/mind/cert/{ct1}.png")
+    wh = struct.unpack(">II", png[16:24]) if png[:8] == b"\x89PNG\r\n\x1a\n" else (0, 0)
+    (TD / "cert1.png").write_bytes(png)
+    check("証明書の画像は PNG 1200×630", st == 200 and (hget(hd, "Content-Type") or [""])[0].startswith("image/png") and wh == (1200, 630), f"HTTP {st} {wh}")
+    check("証明書の画像は一度作ったら取っておく", (TR / "mind" / "data" / "certs" / f"{ct1}.png").exists())
+    st, _, h = get(f"/mind/cert/{ct1}")
+    check("証明書のページ: OGP の大きい画像・noindex・番号・名前・版", st == 200 and f'og:image" content="{ORIGIN}/mind/cert/{ct1}.png"' in h and "summary_large_image" in h
+          and "noindex" in h and "No.0001" in h and NM in h and "下書き 0.1版" in h, f"HTTP {st}")
+    check("証明書のページに会社名・メールは出ない", CO not in h and EM not in h)
+    check("証明書のページ: X で共有・コピー（【システム名】と URL）", "x.com/intent/post" in h and "【X-Direct Kurage Mind】" in h and "文とリンクをコピー" in h)
+    st, _, _ = req("GET", "/mind/cert/" + "0" * 32)
+    check("知らない証明書は 404", st == 404)
+    check("購入メールに証明書の URL", f"{ORIGIN}/mind/cert/{ct1}" in (mails()[0].get_payload(decode=True).decode("utf-8") if mails() else ""))
+    pcookie = f"mind_k_ai_kiban={pur}"
+    st, _, h = get(f"/mind/buy/{SLUG}", pcookie)
+    check("買った人の購入画面: これまでの応援と番号・もう一度応援する", st == 200 and "これまでの応援" in h and "No.0001" in h and "もう一度、この本を応援する" in h and f"/mind/cert/{ct1}" in h)
+    n_log = len(stripe_log())
+    for bad in ("0", "101", "x"):
+        st, _, b = req("POST", f"/mind/buy/{SLUG}", body={"name": NM, "company": CO, "email": EM, "qty": bad}, headers={"Cookie": pcookie})
+    check("口数が 1〜100 でなければ Stripe を呼ばない", "口数は1から100" in b.decode() and len(stripe_log()) == n_log)
+    st, hd, _ = req("POST", f"/mind/buy/{SLUG}", body={"name": NM, "company": CO, "email": EM, "qty": "3", "cert_name": "応援 ニックネーム"}, headers={"Cookie": pcookie})
+    sid4 = (hget(hd, "Location") or [""])[0].rsplit("/", 1)[1]
+    fm = [x for x in stripe_log() if x["method"] == "POST"][-1]["form"]
+    check("2回目: Stripe に 3口（quantity=3）・口数と版を metadata に", fm.get("line_items[0][quantity]") == "3" and fm.get("metadata[mind_qty]") == "3"
+          and fm.get("metadata[mind_version]") == "0.1" and fm.get("metadata[mind_cert_name]") == "応援 ニックネーム")
+    stripe_paid(sid4)
+    n_mail = len(mails())
+    st, _, h = get(f"/mind/buy/{SLUG}/done?session_id={sid4}")
+    c4 = db().execute("SELECT * FROM purchases WHERE session_id=?", (sid4,)).fetchone()
+    check("2回目: 読む権利は増えず同じリンク・9,000円・3口", st == 200 and pur in h and c4 is not None and c4["reader_id"] == prow["id"] and c4["amount"] == 9000 and c4["qty"] == 3
+          and q1("SELECT COUNT(*) FROM readers WHERE kind='purchase' AND email=?", EM) == 1, f"HTTP {st}")
+    check("2回目: 応援者の番号は No.0001 のまま・証明書は別の番号", "No.0001" in h and c4 is not None and c4["cert_token"] != ct1 and f"/mind/cert/{c4['cert_token']}.png" in h)
+    st, _, h = get(f"/mind/cert/{c4['cert_token']}")
+    check("2回目の証明書: 3口・この時点の合計 4口・証明書の名前", "3口（この時点の合計 4口）" in h and "応援 ニックネーム" in h)
+    st, _, h = get(f"/mind/cert/{ct1}")
+    check("1回目の証明書は変わらない（1口・合計 1口）", "1口（この時点の合計 1口）" in h)
+    body4 = mails()[-1].get_payload(decode=True).decode("utf-8") if len(mails()) > n_mail else ""
+    check("2回目のメール: 読むリンクは同じ・新しい証明書の URL", len(mails()) == n_mail + 1 and "読むリンクは、これまでと同じです" in body4 and c4["cert_token"] in body4)
+    rk = db().execute("SELECT id FROM readers WHERE email='rokuro@example.invalid'").fetchone()
+    check("2人目に応援した人は No.0002", st == 200 and rk is not None and re.search(r"No\.0002", get(f"/mind/cert/{q1('SELECT cert_token FROM purchases WHERE session_id=?', sid2)}")[2]) is not None)
+    (TD / "cert4.png").write_bytes(req("GET", f"/mind/cert/{c4['cert_token']}.png")[2])
+    shot("cert", f"/mind/cert/{ct1}")
+    st, _, h = get(read_url(SLUG, pur))
+    check("読むページの上に「応援者 No.0001」と、もう一口", "応援者 No.0001" in h and "もう一口応援する" in h)
 
     st, _, h = get(read_url(SLUG, pur))
     pur_id = prow["id"] if prow else 0

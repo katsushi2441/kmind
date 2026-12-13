@@ -38,6 +38,7 @@ if (!defined('MIND_LEGAL_URL')) { define('MIND_LEGAL_URL', 'https://www.exdirect
 if (!defined('MIND_LOGO')) { define('MIND_LOGO', '/img/brand/exbridge-logo.svg'); }          // kvcart のヘッダーと同じロゴ
 if (!defined('MIND_MASCOT')) { define('MIND_MASCOT', '/img/brand/kurage-mascot.webp'); }
 if (!defined('MIND_IP_DAYS')) { define('MIND_IP_DAYS', 7); }     // 何日の間の IP を数えるか
+if (!defined('MIND_QTY_MAX')) { define('MIND_QTY_MAX', 100); }   // 1回の購入で選べる口数の上限
 if (!defined('MIND_IP_WARN')) { define('MIND_IP_WARN', 5); }     // いくつ以上の IP で印を付けるか
 
 const MIND_SLUG_RE = '/^[a-z0-9][a-z0-9-]{0,59}$/';
@@ -137,6 +138,14 @@ function mind_db(): PDO
       viewed_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS ix_views_reader ON views(reader_id, viewed_at);");
+    // 応援（何口でも・何回でも）と応援証明書のための列（あとから足した）
+    $cols = array_column($db->query('PRAGMA table_info(purchases)')->fetchAll(), 'name');
+    foreach (['qty' => 'INTEGER NOT NULL DEFAULT 1', 'version' => "TEXT NOT NULL DEFAULT ''", 'version_label' => "TEXT NOT NULL DEFAULT ''",
+              'cert_token' => 'TEXT', 'cert_name' => "TEXT NOT NULL DEFAULT ''"] as $c => $def) {
+        if (!in_array($c, $cols, true)) { $db->exec("ALTER TABLE purchases ADD COLUMN $c $def"); }
+    }
+    $db->exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_purchases_cert ON purchases(cert_token)');
+    $db->exec('CREATE INDEX IF NOT EXISTS ix_purchases_reader ON purchases(reader_id, id)');
     return $db;
 }
 
@@ -393,7 +402,7 @@ function mind_head(string $title, array $opt = []): void
             . '<meta property="og:type" content="website"><meta property="og:title" content="' . h($title) . '">'
             . '<meta property="og:url" content="' . h($opt['canonical']) . '"><meta property="og:site_name" content="' . h(MIND_NAME) . '">'
             . (!empty($opt['desc']) ? '<meta property="og:description" content="' . h($opt['desc']) . '">' : '')
-            . '<meta name="twitter:card" content="summary">';
+            . (!empty($opt['image']) ? '<meta property="og:image" content="' . h($opt['image']) . '"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">' : '<meta name="twitter:card" content="summary">');
     }
     if (!empty($opt['jsonld'])) {
         echo '<script type="application/ld+json">' . json_encode($opt['jsonld'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . '</script>';
@@ -552,6 +561,9 @@ function mind_page_read(string $slug): void
         . '</g></pattern></defs><rect width="100%" height="100%" fill="url(#mdbkwm)"/></svg></div>';
 
     $buy = '';
+    if ($r['kind'] === 'purchase' && $b['status'] === 'public' && ($sno = mind_supporter_no((int)$r['id'])) !== '') {
+        $buy = '<a class="buy" href="' . h(mind_url('buy/' . $slug)) . '">応援者 ' . h($sno) . '・応援証明書／もう一口応援する</a>';
+    }
     if ($r['kind'] === 'invite' && $b['status'] === 'public') {
         $buy = '<a class="buy" href="' . h(mind_url('buy/' . $slug)) . '">この本を応援して購入する（' . number_format((int)$b['price_yen']) . '円・税込）</a>';
     }
@@ -852,13 +864,17 @@ function mind_page_buy(string $slug): void
     if (!$b || $b['status'] !== 'public') { mind_deny(404, 'ページが見つかりません', 'この本は見つかりません。'); return; }
     // 招待で読んでいる人は、その人の情報を入れておく
     $r = mind_reader_by_token($slug, mind_token_of($slug));
-    $f = ['name' => (string)($r['name'] ?? ''), 'company' => (string)($r['company'] ?? ''), 'email' => (string)($r['email'] ?? '')];
+    $f = ['name' => (string)($r['name'] ?? ''), 'company' => (string)($r['company'] ?? ''), 'email' => (string)($r['email'] ?? ''), 'cert_name' => ''];
+    $qty = 1;
     $err = '';
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         foreach ($f as $k => $_) { $f[$k] = trim(str_replace(["\r", "\n"], ' ', (string)($_POST[$k] ?? ''))); }
+        $qty = (int)($_POST['qty'] ?? 1);
         if ($f['name'] === '' || mb_strlen($f['name']) > 80) { $err = 'お名前を入れてください（80字まで）。'; }
         elseif (mb_strlen($f['company']) > 120) { $err = '会社名は120字までにしてください。'; }
         elseif (!filter_var($f['email'], FILTER_VALIDATE_EMAIL) || strlen($f['email']) > 200) { $err = 'メールアドレスを正しく入れてください。'; }
+        elseif (mb_strlen($f['cert_name']) > 40) { $err = '証明書に載せるお名前は40字までにしてください。'; }
+        elseif ($qty < 1 || $qty > MIND_QTY_MAX) { $err = '口数は1から' . MIND_QTY_MAX . 'までで選んでください。'; }
         elseif ((int)$b['price_yen'] < 50) { $err = 'この本はいま購入できません。'; }
         elseif (!mind_latest($slug)) { $err = 'この本はまだ読めるようになっていないため、購入できません。'; }
         else {
@@ -866,11 +882,13 @@ function mind_page_buy(string $slug): void
                 $s = mind_stripe_call('POST', '/checkout/sessions', [
                     'mode' => 'payment',
                     'line_items' => [['price_data' => ['currency' => 'jpy', 'unit_amount' => (int)$b['price_yen'],
-                                      'product_data' => ['name' => '電子書籍『' . $b['title'] . '』（' . MIND_NAME . '・税込）']], 'quantity' => 1]],
+                                      'product_data' => ['name' => '電子書籍『' . $b['title'] . '』の応援 1口（' . MIND_NAME . '・税込）']], 'quantity' => $qty]],
                     'customer_email' => $f['email'],
                     'client_reference_id' => 'mind-' . $slug,
                     'metadata' => ['mind_book' => $slug, 'mind_name' => mb_substr($f['name'], 0, 80), 'mind_company' => mb_substr($f['company'], 0, 120),
-                                   'mind_email' => $f['email'], 'mind_from_reader' => $r ? (string)$r['id'] : ''],
+                                   'mind_email' => $f['email'], 'mind_from_reader' => $r ? (string)$r['id'] : '',
+                                   'mind_qty' => (string)$qty, 'mind_unit' => (string)(int)$b['price_yen'],
+                                   'mind_version' => (string)(mind_latest($slug)['version'] ?? ''), 'mind_cert_name' => mb_substr($f['cert_name'], 0, 40)],
                     'payment_intent_data' => ['description' => MIND_NAME . ' 電子書籍『' . $b['title'] . '』',
                                               'metadata' => ['mind_book' => $slug]],
                     'locale' => 'ja',
@@ -888,23 +906,36 @@ function mind_page_buy(string $slug): void
         }
     }
     $v = mind_latest($slug);
+    $mine = ($r && $r['kind'] === 'purchase') ? mind_reader_purchases((int)$r['id']) : [];
     mind_head('購入：' . $b['title'] . '｜' . MIND_NAME, ['noindex' => true]);
     echo '<div class="wrap" style="max-width:720px"><p class="src" style="margin:0"><a href="' . h(mind_url($slug)) . '">' . h($b['title']) . '</a> ＞ 購入</p>'
-        . '<h1>この本を応援して購入する</h1>'
+        . '<h1>' . ($mine ? 'もう一度、この本を応援する' : 'この本を応援して購入する') . '</h1>';
+    if ($mine) {
+        echo '<div class="panel"><p style="margin:0 0 8px;font-weight:800">これまでの応援（応援者 ' . h(mind_supporter_no((int)$r['id'])) . '・合計 ' . (int)array_sum(array_column($mine, 'qty')) . '口）</p><ul style="margin:0;padding-left:1.2em">';
+        foreach ($mine as $pp) {
+            echo '<li>' . h(mind_date_ja((string)$pp['created_at'])) . '　' . h($pp['version_label']) . '　' . (int)$pp['qty'] . '口　<a href="' . h(mind_url('cert/' . $pp['cert_token'])) . '">応援証明書</a></li>';
+        }
+        echo '</ul></div>';
+    }
+    echo ''
         . '<div class="panel"><p style="margin:0 0 4px;font-weight:800">『' . h($b['title']) . '』</p>'
         . ($v ? '<p style="margin:0 0 6px"><span class="ver">' . h($v['label']) . '</span></p>' : '')
         . '<p style="margin:0 0 6px">' . mind_price_html($b) . '</p>'
-        . '<p style="margin:0">購入すると、この本をサイト上で読めます。版が上がっても、同じリンクでずっと読めます。読むリンクは、購入のあとの画面とメールでお知らせします。</p></div>';
+        . '<p style="margin:0 0 6px">購入すると、この本をサイト上で読めます。版が上がっても、同じリンクでずっと読めます。読むリンクは、購入のあとの画面とメールでお知らせします。</p>'
+        . '<p style="margin:0">購入は、この本を書き上げるための応援です。何口でも、何回でも応援できます。応援のたびに、どの版のときに、いつ、何口応援したかを示す「応援証明書」をお出しします。</p></div>';
     if ($err !== '') { echo '<div class="alert">' . h($err) . '</div>'; }
     echo '<form class="f panel" method="post" action="' . h(mind_url('buy/' . $slug)) . '">'
         . '<label>お名前（必須）<input type="text" name="name" required maxlength="80" autocomplete="name" value="' . h($f['name']) . '"></label>'
         . '<label>会社名（任意）<input type="text" name="company" maxlength="120" autocomplete="organization" value="' . h($f['company']) . '"></label>'
         . '<label>メールアドレス（必須）<input type="email" name="email" required maxlength="200" autocomplete="email" value="' . h($f['email']) . '"></label>'
-        . '<p class="src" style="margin:12px 0 0">画面と印刷には、お名前・会社名が透かしで入ります。</p>'
-        . '<p style="margin:14px 0 0"><button class="btn buy" type="submit">カードで支払う（' . number_format((int)$b['price_yen']) . '円・税込）</button></p>'
+        . '<label>口数（1口 ' . number_format((int)$b['price_yen']) . '円・税込）<input type="number" name="qty" min="1" max="' . MIND_QTY_MAX . '" step="1" required value="' . (int)$qty . '" style="max-width:9em"></label>'
+        . '<label>応援証明書に載せるお名前（任意・空ならお名前）<input type="text" name="cert_name" maxlength="40" value="' . h($f['cert_name']) . '"></label>'
+        . '<p class="src" style="margin:12px 0 0">画面と印刷には、お名前・会社名が透かしで入ります。応援証明書は、そのリンクを知っている人が見られます（会社名とメールアドレスは載りません）。</p>'
+        . '<p style="margin:14px 0 0"><button class="btn buy" type="submit">カードで支払う（合計 <span id="mdtot">' . number_format((int)$b['price_yen'] * (int)$qty) . '</span>円・税込）</button></p>'
         . '<p class="src" style="margin:10px 0 0">デジタルの中身のため、購入後の返品はできません。</p>'
         . '<p class="src" style="margin:4px 0 0"><a href="' . h(MIND_LEGAL_URL) . '">特定商取引法に基づく表示</a></p>'
-        . '</form></div>';
+        . '</form></div>'
+        . '<script>(function(){var q=document.querySelector(\'input[name=qty]\'),t=document.getElementById(\'mdtot\'),u=' . (int)$b['price_yen'] . ';if(!q||!t)return;q.addEventListener(\'input\',function(){var n=parseInt(q.value,10);if(n>0)t.textContent=(n*u).toLocaleString(\'ja-JP\');});})();</script>';
     mind_foot();
 }
 
@@ -949,33 +980,52 @@ function mind_purchase_from_session(string $slug, string $sid): array
         }
         $name = (string)($md['mind_name'] ?? '');
         if ($name === '') { $name = (string)($s['customer_details']['name'] ?? 'ご購入者'); }
-        $note = 'Stripe ' . $sid . (($md['mind_from_reader'] ?? '') !== '' ? '（招待 No.' . sprintf('%05d', (int)$md['mind_from_reader']) . ' から）' : '');
-        $r = mind_reader_create($slug, 'purchase', $name, (string)($md['mind_company'] ?? ''), filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : '', null, $note);
-        $db->prepare('INSERT INTO purchases (session_id,reader_id,book_slug,amount,email,payment_intent,created_at) VALUES (?,?,?,?,?,?,?)')
-           ->execute([$sid, (int)$r['id'], $slug, $amount, $email, (string)(is_string($s['payment_intent'] ?? null) ? $s['payment_intent'] : ''), mind_now()]);
+        $qty = max(1, min(MIND_QTY_MAX, (int)($md['mind_qty'] ?? 1)));
+        $ver = (string)($md['mind_version'] ?? '');
+        $vr = null;
+        foreach (mind_versions($slug) as $vv) { if ($vv['version'] === $ver) { $vr = $vv; } }
+        if (!$vr) { $vr = mind_latest($slug); }
+        // 同じメールで前に買った人は、読む権利（リンク）を1つのままにして、応援だけを足す
+        $r = null;
+        if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $st = $db->prepare("SELECT * FROM readers WHERE book_slug=? AND kind='purchase' AND revoked=0 AND lower(email)=lower(?) ORDER BY id LIMIT 1");
+            $st->execute([$slug, $email]);
+            $r = $st->fetch() ?: null;
+        }
+        $isNewReader = !$r;
+        if (!$r) {
+            $note = 'Stripe ' . $sid . (($md['mind_from_reader'] ?? '') !== '' ? '（招待 No.' . sprintf('%05d', (int)$md['mind_from_reader']) . ' から）' : '');
+            $r = mind_reader_create($slug, 'purchase', $name, (string)($md['mind_company'] ?? ''), filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : '', null, $note);
+        }
+        $certName = trim((string)($md['mind_cert_name'] ?? ''));
+        $db->prepare('INSERT INTO purchases (session_id,reader_id,book_slug,amount,email,payment_intent,created_at,qty,version,version_label,cert_token,cert_name) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+           ->execute([$sid, (int)$r['id'], $slug, $amount, $email, (string)(is_string($s['payment_intent'] ?? null) ? $s['payment_intent'] : ''), mind_now(),
+                      $qty, (string)($vr['version'] ?? ''), (string)($vr['label'] ?? ''), bin2hex(random_bytes(16)), mb_substr($certName !== '' ? $certName : $name, 0, 40)]);
         $db->exec('COMMIT');
     } catch (Throwable $e) {
         $db->exec('ROLLBACK');
         if ($p = $find()) { return ['ok' => true, 'reader' => mind_reader_by_id((int)$p['reader_id']), 'new' => false, 'msg' => '']; }
         throw $e;
     }
-    $ok = mind_purchase_mail($r);
+    $ok = mind_purchase_mail($r, $find(), $isNewReader);
     $db->prepare('UPDATE purchases SET mail_ok=? WHERE session_id=?')->execute([$ok ? 1 : 0, $sid]);
     return ['ok' => true, 'reader' => $r, 'new' => true, 'msg' => ''];
 }
 
 /** 購入者にずっと読める URL を送る（kvcart の kv_mail と同じく、本番は SMTP）。 */
-function mind_purchase_mail(array $r): bool
+function mind_purchase_mail(array $r, ?array $p = null, bool $first = true): bool
 {
     $to = (string)$r['email'];
     if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) { return false; }
     $b = mind_book((string)$r['book_slug']);
-    $subj = '【ご購入】『' . $b['title'] . '』を読むリンク（' . MIND_NAME . '）';
+    $subj = '【ご購入】『' . $b['title'] . '』を読むリンクと応援証明書（' . MIND_NAME . '）';
     $body = h2t(mind_reader_who($r)) . "\n\n"
-        . "『" . $b['title'] . "』をご購入いただき、ありがとうございます。\n"
-        . "下のリンクから、サイト上でお読みいただけます。\n\n"
+        . "『" . $b['title'] . "』をご購入（応援）いただき、ありがとうございます。\n"
+        . ($first ? "下のリンクから、サイト上でお読みいただけます。\n\n" : "読むリンクは、これまでと同じです。\n\n")
         . mind_reader_url($r) . "\n\n"
         . "版が上がってもこの URL で読めます。\n\n"
+        . ($p ? "今回の応援証明書（" . $p['version_label'] . "・" . (int)$p['qty'] . "口・応援者 " . mind_supporter_no((int)$r['id']) . "）\n"
+               . mind_abs('cert/' . $p['cert_token']) . "\n\n" : '')
         . "--\n" . MIND_NAME . "（X-Direct・株式会社エクスブリッジ）\n" . MIND_MAIL_FROM . "\n";
     return mind_send_mail($to, $subj, $body, MIND_NAME, MIND_MAIL_FROM, MIND_MAIL_BCC);
 }
@@ -983,6 +1033,163 @@ function mind_purchase_mail(array $r): bool
 function h2t(string $s): string
 {
     return str_replace(["\r", "\n"], ' ', $s);
+}
+
+/* ------------------------------------------------------------------
+ * 応援（何口でも・何回でも）と応援証明書
+ * ------------------------------------------------------------------ */
+
+function mind_reader_purchases(int $readerId): array
+{
+    $st = mind_db()->prepare('SELECT * FROM purchases WHERE reader_id=? ORDER BY id');
+    $st->execute([$readerId]);
+    return $st->fetchAll();
+}
+/** 応援者の番号: その本で、はじめて応援した順（1人に1つ。何口・何回応援しても変わらない） */
+function mind_supporter_no(int $readerId): string
+{
+    $st = mind_db()->prepare('SELECT book_slug, MIN(id) AS f FROM purchases WHERE reader_id=?');
+    $st->execute([$readerId]);
+    $x = $st->fetch();
+    if (!$x || $x['f'] === null) { return ''; }
+    $st = mind_db()->prepare('SELECT COUNT(*) FROM (SELECT reader_id, MIN(id) AS f FROM purchases WHERE book_slug=? GROUP BY reader_id) WHERE f <= CAST(? AS INTEGER)');
+    $st->execute([$x['book_slug'], (int)$x['f']]);
+    return 'No.' . sprintf('%04d', (int)$st->fetchColumn());
+}
+function mind_date_ja(string $dt): string
+{
+    $t = strtotime($dt);
+    return $t ? date('Y年n月j日', $t) : $dt;
+}
+function mind_cert_by_token(string $tok): ?array
+{
+    if (!preg_match('/^[a-f0-9]{32}$/', $tok)) { return null; }
+    $st = mind_db()->prepare('SELECT * FROM purchases WHERE cert_token=?');
+    $st->execute([$tok]);
+    return $st->fetch() ?: null;
+}
+/** 証明書に載せること（その応援の時点のもの。あとで口数が増えても、この証明書は変わらない） */
+function mind_cert_info(array $p): array
+{
+    $b = mind_book((string)$p['book_slug']);
+    $st = mind_db()->prepare('SELECT COALESCE(SUM(qty),0) FROM purchases WHERE reader_id=? AND id <= CAST(? AS INTEGER)');
+    $st->execute([(int)$p['reader_id'], (int)$p['id']]);
+    return [
+        'title' => (string)($b['title'] ?? ''),
+        'name' => (string)$p['cert_name'],
+        'label' => (string)$p['version_label'],
+        'date' => mind_date_ja((string)$p['created_at']),
+        'qty' => (int)$p['qty'],
+        'total' => (int)$st->fetchColumn(),
+        'no' => mind_supporter_no((int)$p['reader_id']),
+        'cert_no' => 'MC-' . sprintf('%06d', (int)$p['id']),
+    ];
+}
+/** /mind/cert/<証明書の番号（32桁）> */
+function mind_page_cert(string $tok): void
+{
+    $p = mind_cert_by_token($tok);
+    if (!$p) { mind_nocache(); mind_deny(404, 'ページが見つかりません', 'この応援証明書は見つかりません。'); return; }
+    $i = mind_cert_info($p);
+    $u = mind_abs('cert/' . $tok);
+    $ttl = '『' . $i['title'] . '』応援証明書（応援者 ' . $i['no'] . '）';
+    $desc = $i['name'] . ' 様は、『' . $i['title'] . '』を' . $i['label'] . 'のときに' . $i['qty'] . '口応援しました。';
+    $share = '【' . MIND_NAME . '】『' . $i['title'] . '』を' . $i['label'] . 'のときに応援しました（応援者 ' . $i['no'] . '・' . $i['qty'] . '口）';
+    header('Cache-Control: public, max-age=300');
+    mind_head($ttl . '｜' . MIND_NAME, ['noindex' => true, 'desc' => $desc, 'canonical' => $u, 'image' => $u . '.png']);
+    echo '<div class="wrap" style="max-width:860px"><p class="src" style="margin:0"><a href="' . h(mind_url((string)$p['book_slug'])) . '">' . h($i['title']) . '</a> ＞ 応援証明書</p>'
+        . '<h1>応援証明書</h1>'
+        . '<div class="panel" style="padding:10px"><img src="' . h($u . '.png') . '" width="1200" height="630" alt="' . h($desc) . '" style="display:block;width:100%;height:auto;border-radius:6px"></div>'
+        . '<div class="panel"><p style="margin:0 0 6px">' . h($i['name']) . ' 様は、『' . h($i['title']) . '』を、<b>' . h($i['label']) . '</b>のときに応援しました。</p>'
+        . '<p style="margin:0" class="src">応援した日 ' . h($i['date']) . '・' . $i['qty'] . '口（この時点の合計 ' . $i['total'] . '口）・応援者 ' . h($i['no']) . '・証明書番号 ' . h($i['cert_no']) . '</p></div>'
+        . '<div class="panel"><p style="margin:0 0 10px;font-weight:800">共有する</p>'
+        . '<p style="margin:0;display:flex;gap:10px;flex-wrap:wrap">'
+        . '<a class="btn" target="_blank" rel="noopener" href="https://x.com/intent/post?text=' . rawurlencode($share) . '&amp;url=' . rawurlencode($u) . '">X で共有</a>'
+        . '<button class="btn gray" type="button" id="mdcopy" data-t="' . h($share . "\n" . $u) . '">文とリンクをコピー</button></p></div>'
+        . '<p class="src">この証明書は、' . h(MIND_NAME) . '（株式会社エクスブリッジ）が、応援の記録から出しています。</p></div>'
+        . '<script>(function(){var b=document.getElementById(\'mdcopy\');if(!b)return;b.addEventListener(\'click\',function(){navigator.clipboard.writeText(b.getAttribute(\'data-t\')).then(function(){b.textContent=\'コピーしました\';});});})();</script>';
+    mind_foot();
+}
+function mind_cert_font(bool $bold): string
+{
+    return __DIR__ . '/fonts/NotoSansJP-' . ($bold ? 'Bold' : 'Regular') . '.otf';
+}
+/** 幅に収まるまで字を小さくして書く。書いた幅を返す */
+function mind_cert_text($im, string $t, int $size, int $x, int $y, $color, bool $bold, int $maxW = 0, string $align = 'left', int $minSize = 14): int
+{
+    $f = mind_cert_font($bold);
+    while (true) {
+        $bb = imagettfbbox($size, 0, $f, $t);
+        $w = $bb[2] - $bb[0];
+        if ($maxW <= 0 || $w <= $maxW || $size <= $minSize) { break; }
+        $size--;
+    }
+    if ($align === 'center') { $x -= intdiv($w, 2); } elseif ($align === 'right') { $x -= $w; }
+    imagettftext($im, $size, 0, $x, $y, $color, $f, $t);
+    return $w;
+}
+/** 1200×630（OGP と同じ大きさ）の PNG */
+function mind_cert_png(array $p): string
+{
+    $i = mind_cert_info($p);
+    $W = 1200; $H = 630;
+    $im = imagecreatetruecolor($W, $H);
+    imagealphablending($im, true);
+    $c = fn(string $hex) => imagecolorallocate($im, hexdec(substr($hex, 0, 2)), hexdec(substr($hex, 2, 2)), hexdec(substr($hex, 4, 2)));
+    $bg = $c('fbfaf5'); $green = $c('0f7a6c'); $navy = $c('13233a'); $gray = $c('5b6b77'); $gold = $c('a8791f'); $pale = $c('e9f4f1'); $line = $c('cfe3de');
+    imagefilledrectangle($im, 0, 0, $W, $H, $bg);
+    imagefilledrectangle($im, 0, 0, $W, 12, $green);
+    imagefilledrectangle($im, 0, $H - 12, $W, $H, $green);
+    imagesetthickness($im, 2);
+    imagerectangle($im, 28, 32, $W - 29, $H - 33, $line);
+    mind_cert_text($im, MIND_NAME, 22, 60, 86, $green, true);
+    $m = dirname(__DIR__, 2) . MIND_MASCOT;
+    if (is_file($m) && function_exists('imagecreatefromwebp') && ($mi = @imagecreatefromwebp($m))) {
+        $mw = imagesx($mi); $mh = imagesy($mi); $th = 130; $tw = (int)round($mw * $th / max(1, $mh));   // 縦横比はそのまま
+        imagecopyresampled($im, $mi, $W - 70 - $tw, 56, 0, 0, $tw, $th, $mw, $mh);
+        imagedestroy($mi);
+    }
+    mind_cert_text($im, '応援証明書', 50, 60, 160, $navy, true);
+    mind_cert_text($im, '『' . $i['title'] . '』', 32, 60, 224, $navy, true, 740);
+    mind_cert_text($im, $i['name'] . ' 様', 42, 60, 310, $navy, true, 720, 'left', 22);
+    mind_cert_text($im, 'この本を書き上げるための応援を、ありがとうございます。', 22, 60, 356, $gray, false, 720);
+    $y = 424;
+    foreach ([['応援した版', $i['label']], ['応援した日', $i['date']], ['口数', $i['qty'] . '口（この時点の合計 ' . $i['total'] . '口）']] as [$k, $v]) {
+        mind_cert_text($im, $k, 21, 60, $y, $green, true);
+        mind_cert_text($im, $v, 24, 210, $y, $navy, false, 560);
+        $y += 46;
+    }
+    $bx = 840; $by = 250; $bw = 300; $bh = 250;
+    imagefilledrectangle($im, $bx, $by, $bx + $bw, $by + $bh, $pale);
+    imagesetthickness($im, 3);
+    imagerectangle($im, $bx, $by, $bx + $bw, $by + $bh, $green);
+    mind_cert_text($im, '応援者', 26, $bx + intdiv($bw, 2), $by + 62, $green, true, 0, 'center');
+    mind_cert_text($im, $i['no'], 56, $bx + intdiv($bw, 2), $by + 150, $gold, true, $bw - 30, 'center');
+    mind_cert_text($im, $i['label'], 20, $bx + intdiv($bw, 2), $by + 208, $navy, false, $bw - 30, 'center');
+    mind_cert_text($im, '証明書番号 ' . $i['cert_no'], 16, 60, $H - 52, $gray, false);
+    mind_cert_text($im, '株式会社エクスブリッジ　' . preg_replace('#^https?://#', '', MIND_SITE) . MIND_BASE . '/', 16, $W - 60, $H - 52, $gray, false, 0, 'right');
+    ob_start(); imagepng($im, null, 6); $bin = (string)ob_get_clean();
+    imagedestroy($im);
+    return $bin;
+}
+/** /mind/cert/<番号>.png（一度作ったら data/certs/ に取っておく。中身はその応援の時点で決まっていて変わらない） */
+function mind_page_cert_png(string $tok): void
+{
+    $p = mind_cert_by_token($tok);
+    if (!$p) { mind_nocache(); http_response_code(404); header('Content-Type: text/plain; charset=utf-8'); echo 'not found'; return; }
+    $dir = MIND_DATA . '/certs';
+    $file = $dir . '/' . $tok . '.png';
+    if (is_file($file)) {
+        $bin = (string)file_get_contents($file);
+    } else {
+        if (!is_dir($dir)) { @mkdir($dir, 0755, true); }
+        $bin = mind_cert_png($p);
+        if (@file_put_contents($file . '.tmp', $bin) !== false) { @rename($file . '.tmp', $file); }
+    }
+    header('Content-Type: image/png');
+    header('Cache-Control: public, max-age=86400');
+    header('Content-Length: ' . strlen($bin));
+    echo $bin;
 }
 
 /** /mind/buy/<slug>/done?session_id=… */
@@ -1006,6 +1213,15 @@ function mind_page_done(string $slug): void
         . '<p style="margin:0 0 12px"><a class="btn" href="' . h($url) . '">いま読む</a></p>'
         . '<p style="margin:0 0 4px" class="src">ずっと読めるリンク（同じものをメールでもお送りしました）</p>'
         . '<p style="margin:0;padding:8px 10px;background:#f1f5f8;border-radius:8px;font-size:13.5px;overflow-wrap:anywhere;word-break:break-all"><a href="' . h($url) . '">' . h($url) . '</a></p>'
-        . '<p class="src" style="margin:10px 0 0">読む権利の番号: ' . h(mind_reader_no($r)) . '。画面と印刷には、お名前・会社名が透かしで入ります。社外への共有はご遠慮ください。</p></div></div>';
+        . '<p class="src" style="margin:10px 0 0">読む権利の番号: ' . h(mind_reader_no($r)) . '。画面と印刷には、お名前・会社名が透かしで入ります。社外への共有はご遠慮ください。</p></div>';
+    $st = mind_db()->prepare('SELECT * FROM purchases WHERE session_id=?');
+    $st->execute([(string)($_GET['session_id'] ?? '')]);
+    if ($p = $st->fetch()) {
+        $cu = mind_url('cert/' . $p['cert_token']);
+        echo '<h2>応援証明書</h2><div class="panel"><p style="margin:0 0 10px">' . h($p['version_label']) . 'のときに、' . (int)$p['qty'] . '口応援していただきました。応援者の番号は <b>' . h(mind_supporter_no((int)$r['id'])) . '</b> です。</p>'
+            . '<a href="' . h($cu) . '"><img src="' . h($cu . '.png') . '" alt="応援証明書" style="display:block;width:100%;height:auto;border-radius:8px;border:1px solid #d9e2e8"></a>'
+            . '<p style="margin:12px 0 0"><a class="btn" href="' . h($cu) . '">応援証明書を開く・共有する</a></p></div>';
+    }
+    echo '</div>';
     mind_foot();
 }

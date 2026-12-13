@@ -1,0 +1,3 @@
+Noto Sans CJK JP — Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+This Font Software is licensed under the SIL Open Font License, Version 1.1. https://openfontlicense.org
+ここにあるのは、JIS 第1・第2水準と ASCII だけに切り出したもの（証明書の画像用）。

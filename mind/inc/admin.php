@@ -250,7 +250,7 @@ function mind_admin(): void
         echo '<tr><td class="src" style="white-space:nowrap">' . h(substr((string)$p['created_at'], 0, 16)) . '</td><td>' . h($p['book_slug']) . '</td>'
             . '<td style="white-space:nowrap">' . h(mind_reader_no(['id' => (int)$p['reader_id']])) . '</td>'
             . '<td>' . h((string)$p['name']) . '<br><span class="src">' . h((string)$p['company']) . '</span></td><td style="font-size:12.5px">' . h($p['email']) . '</td>'
-            . '<td style="white-space:nowrap">' . number_format((int)$p['amount']) . '円</td><td>' . ((int)$p['mail_ok'] ? '送った' : '<span style="color:#b3261e">送れていない</span>') . '</td>'
+            . '<td style="white-space:nowrap">' . number_format((int)$p['amount']) . '円・' . (int)($p['qty'] ?? 1) . '口' . ((string)($p['version_label'] ?? '') !== '' ? '<br><span class="src">' . h($p['version_label']) . '</span>' : '') . ((string)($p['cert_token'] ?? '') !== '' ? '<br><a href="' . h(mind_url('cert/' . $p['cert_token'])) . '">証明書</a>' : '') . '</td><td>' . ((int)$p['mail_ok'] ? '送った' : '<span style="color:#b3261e">送れていない</span>') . '</td>'
             . '<td style="font-size:11.5px;overflow-wrap:anywhere;word-break:break-all;max-width:220px">' . h($p['session_id']) . '</td></tr>';
     }
     echo '</table></div></div>';
