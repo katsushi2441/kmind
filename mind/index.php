@@ -1,0 +1,57 @@
+<?php
+/**
+ * X-Direct Kurage Mind — 入口（https://www.exdirect.net/mind/）。
+ *
+ *   /mind/                         紹介（本が1冊ならその本の紹介）。検索に出してよい・本文は出さない
+ *   /mind/<slug>                   本の紹介
+ *   /mind/read/<slug>?k=<token>    読む（noindex・透かし付き）。k はクッキーに覚えるので、次からは k なしでも読める
+ *   /mind/read/<slug>/img/<file>   本の画像（読む条件を確かめてから、番号を焼き込んで出す）
+ *   /mind/buy/<slug>               応援購入（Stripe Checkout へ）
+ *   /mind/buy/<slug>/done          Checkout から戻る（支払い済みを確かめて読む権利を作る）
+ *   /mind/admin                    管理画面
+ *   /mind/admin/api                道具（scripts/invite.py --api など）の入口
+ */
+declare(strict_types=1);
+
+define('MIND_BOOT', 1);
+if (is_file(__DIR__ . '/config.php')) { require __DIR__ . '/config.php'; }
+require __DIR__ . '/inc/lib.php';
+
+header_remove('X-Powered-By');
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: SAMEORIGIN');
+
+$path = (string)parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
+$base = MIND_BASE;
+if (strpos($path, $base) === 0) { $path = substr($path, strlen($base)); }
+$path = '/' . ltrim($path, '/');
+$S = '[a-z0-9][a-z0-9-]{0,59}';
+
+try {
+    if ($path === '/' || $path === '/index.php') {
+        mind_page_home();
+    } elseif ($path === '/admin' || $path === '/admin/') {
+        require __DIR__ . '/inc/admin.php';
+        mind_admin();
+    } elseif ($path === '/admin/api') {
+        require __DIR__ . '/inc/admin.php';
+        mind_admin_api();
+    } elseif (preg_match('#^/read/(' . $S . ')/?$#', $path, $m)) {
+        mind_page_read($m[1]);
+    } elseif (preg_match('#^/read/(' . $S . ')/img/([^/]+)$#', $path, $m)) {
+        mind_page_img($m[1], $m[2]);
+    } elseif (preg_match('#^/buy/(' . $S . ')/?$#', $path, $m)) {
+        mind_page_buy($m[1]);
+    } elseif (preg_match('#^/buy/(' . $S . ')/done$#', $path, $m)) {
+        mind_page_done($m[1]);
+    } elseif (preg_match('#^/(' . $S . ')/?$#', $path, $m) && !in_array($m[1], ['read', 'buy', 'admin', 'data', 'inc'], true)) {
+        mind_page_book($m[1]);
+    } else {
+        mind_nocache();
+        mind_deny(404, 'ページが見つかりません', 'このページは見つかりません。');
+    }
+} catch (Throwable $e) {
+    error_log('mind: ' . $e->getMessage() . ' @' . $e->getFile() . ':' . $e->getLine());
+    if (!headers_sent()) { http_response_code(500); header('Content-Type: text/plain; charset=utf-8'); }
+    echo 'ただいま表示できません。時間をおいてお試しください。';
+}

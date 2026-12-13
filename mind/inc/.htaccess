@@ -1,0 +1,2 @@
+# 部品は外から読ませない（index.php が読む）
+Require all denied

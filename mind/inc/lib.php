@@ -1,0 +1,859 @@
+<?php
+/**
+ * X-Direct Kurage Mind — 電子書籍の下書きを、招待された人は無料で、買った人は版が上がってもずっと、
+ * 透かし付きでサイト上で読めるシステム（2026-12-13）。公開の場所 https://www.exdirect.net/mind/
+ *
+ * 見本: kvcart の commit 529f28f（public/kv_ebook.php）。透かし・画像の焼き込み・パスを抜ける名前をはじく作り・
+ * noindex と Cache-Control・閲覧の記録と「IP が多い」の印を、ここへ移した（kvcart のファイルは変えていない）。
+ *
+ *   - データは data/（mind.sqlite と books/<slug>/<version>/index.html・images/）。data/ は .htaccess で外から読めない。
+ *   - 読む権利（readers）: invite＝招待（下書きの版だけ・無料）／purchase＝購入（どの版もずっと）。
+ *     期限（expires_at）と取り消し（revoked）が効く。読む人はいつも最新の版（published_at が来ているもののうち版番号が一番大きいもの）。
+ *   - 購入は Stripe Checkout（mode=payment・即時の売上）。webhook は使わず、戻ってきた session_id で
+ *     Checkout Session を取り直して payment_status=paid を確かめてから purchase を作る（同じセッションで2つ作らない）。
+ *   - Stripe の秘密鍵は新しく置かず、本番の kvcart の設定（../kv_config.php の $KV_STRIPE['secret']）を読む。
+ *     手元・試験は config.php の MIND_STRIPE_SECRET / MIND_STRIPE_API で上書きする。
+ */
+declare(strict_types=1);
+
+if (!defined('MIND_BOOT')) { http_response_code(404); exit; }
+
+date_default_timezone_set('Asia/Tokyo');
+mb_internal_encoding('UTF-8');
+
+// ---- 設定の既定（config.php で define すれば上書き） ----
+if (!defined('MIND_DATA')) { define('MIND_DATA', dirname(__DIR__) . '/data'); }
+if (!defined('MIND_BASE')) { define('MIND_BASE', '/mind'); }
+if (!defined('MIND_SITE')) { define('MIND_SITE', 'https://www.exdirect.net'); }
+if (!defined('MIND_NAME')) { define('MIND_NAME', 'X-Direct Kurage Mind'); }
+if (!defined('MIND_ADMIN_HASH')) { define('MIND_ADMIN_HASH', ''); }
+if (!defined('MIND_API_TOKEN')) { define('MIND_API_TOKEN', ''); }
+if (!defined('MIND_MAIL_FROM')) { define('MIND_MAIL_FROM', 'info@exdirect.net'); }
+if (!defined('MIND_MAIL_BCC')) { define('MIND_MAIL_BCC', 'info@exdirect.net'); }
+if (!defined('MIND_STRIPE_SECRET')) { define('MIND_STRIPE_SECRET', ''); }
+if (!defined('MIND_STRIPE_API')) { define('MIND_STRIPE_API', 'https://api.stripe.com/v1'); }
+if (!defined('MIND_STRIPE_VERSION')) { define('MIND_STRIPE_VERSION', '2026-10-28.endive'); }   // kvcart と同じ
+if (!defined('MIND_KV_CONFIG')) { define('MIND_KV_CONFIG', dirname(__DIR__, 2) . '/kv_config.php'); }
+if (!defined('MIND_LEGAL_URL')) { define('MIND_LEGAL_URL', 'https://www.exdirect.net/info'); }
+if (!defined('MIND_LOGO')) { define('MIND_LOGO', '/img/brand/exbridge-logo.svg'); }          // kvcart のヘッダーと同じロゴ
+if (!defined('MIND_MASCOT')) { define('MIND_MASCOT', '/img/brand/kurage-mascot.webp'); }
+if (!defined('MIND_IP_DAYS')) { define('MIND_IP_DAYS', 7); }     // 何日の間の IP を数えるか
+if (!defined('MIND_IP_WARN')) { define('MIND_IP_WARN', 5); }     // いくつ以上の IP で印を付けるか
+
+const MIND_SLUG_RE = '/^[a-z0-9][a-z0-9-]{0,59}$/';
+const MIND_VER_RE = '/^[0-9]{1,3}(\.[0-9]{1,3}){0,3}$/';
+const MIND_FILE_RE = '/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}$/';   // 先頭のドット・スラッシュ・%・空白は通さない
+const MIND_TOKEN_RE = '/^[a-f0-9]{40}$/';                        // 160 ビット
+const MIND_SESSION_RE = '/^cs_[A-Za-z0-9_]{8,250}$/';
+
+function h(?string $s): string
+{
+    return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function mind_url(string $p = ''): string
+{
+    return MIND_BASE . '/' . ltrim($p, '/');
+}
+
+function mind_abs(string $p = ''): string
+{
+    return rtrim(MIND_SITE, '/') . mind_url($p);
+}
+
+function mind_now(): string
+{
+    return date('Y-m-d H:i:s');
+}
+
+/* ------------------------------------------------------------------
+ * DB
+ * ------------------------------------------------------------------ */
+
+function mind_db(): PDO
+{
+    static $db = null;
+    if ($db) { return $db; }
+    if (!is_dir(MIND_DATA)) { @mkdir(MIND_DATA, 0755, true); }
+    if (!is_writable(MIND_DATA)) {
+        throw new RuntimeException('データの場所（data/）に書き込めません。');
+    }
+    $ht = MIND_DATA . '/.htaccess';
+    if (!is_file($ht)) { @file_put_contents($ht, "# 本の中身・DB は外から読ませない\nRequire all denied\n"); }
+    $db = new PDO('sqlite:' . MIND_DATA . '/mind.sqlite');
+    $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    $db->exec('PRAGMA busy_timeout=8000');
+    $db->exec("CREATE TABLE IF NOT EXISTS books (
+      slug TEXT PRIMARY KEY,                -- /mind/<slug>・data/books/<slug>/
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '', -- 紹介ページの説明
+      price_yen INTEGER NOT NULL DEFAULT 0, -- 税込
+      status TEXT NOT NULL DEFAULT 'public',-- public（紹介・購入できる）／hidden（紹介と購入を出さない。読む権利は生きる）
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS versions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      book_slug TEXT NOT NULL,
+      version TEXT NOT NULL,                -- 0.1・1.0 など
+      label TEXT NOT NULL,                  -- 下書き 0.1版 など（ヘッダーと透かしに出す）
+      is_draft INTEGER NOT NULL DEFAULT 1,  -- 1 なら招待の人も読める
+      published_at TEXT NOT NULL,
+      path TEXT NOT NULL,                   -- data/ からの置き場所 books/<slug>/<version>
+      created_at TEXT NOT NULL,
+      UNIQUE(book_slug, version)
+    );
+    CREATE TABLE IF NOT EXISTS readers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, -- 読む権利の番号（透かしに出す）
+      book_slug TEXT NOT NULL,
+      token TEXT NOT NULL UNIQUE,
+      kind TEXT NOT NULL,                   -- invite／purchase
+      name TEXT NOT NULL DEFAULT '',
+      company TEXT NOT NULL DEFAULT '',
+      email TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      expires_at TEXT,                      -- 空なら期限なし
+      revoked INTEGER NOT NULL DEFAULT 0,
+      note TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX IF NOT EXISTS ix_readers_book ON readers(book_slug, kind);
+    CREATE TABLE IF NOT EXISTS purchases (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      session_id TEXT NOT NULL UNIQUE,      -- Stripe の Checkout Session（同じセッションで2つ作らない）
+      reader_id INTEGER NOT NULL,
+      book_slug TEXT NOT NULL,
+      amount INTEGER NOT NULL,
+      email TEXT NOT NULL DEFAULT '',
+      payment_intent TEXT NOT NULL DEFAULT '',
+      mail_ok INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS views (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      reader_id INTEGER NOT NULL,
+      book_slug TEXT NOT NULL,
+      version TEXT NOT NULL,
+      ip TEXT, ua TEXT,
+      viewed_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_views_reader ON views(reader_id, viewed_at);");
+    return $db;
+}
+
+/* ------------------------------------------------------------------
+ * 本・版
+ * ------------------------------------------------------------------ */
+
+function mind_book(string $slug): ?array
+{
+    if (!preg_match(MIND_SLUG_RE, $slug)) { return null; }
+    $st = mind_db()->prepare('SELECT * FROM books WHERE slug=?');
+    $st->execute([$slug]);
+    return $st->fetch() ?: null;
+}
+
+function mind_books(bool $publicOnly = false): array
+{
+    return mind_db()->query('SELECT * FROM books' . ($publicOnly ? " WHERE status='public'" : '') . ' ORDER BY created_at, slug')->fetchAll();
+}
+
+function mind_versions(string $slug): array
+{
+    $st = mind_db()->prepare('SELECT * FROM versions WHERE book_slug=?');
+    $st->execute([$slug]);
+    $rows = $st->fetchAll();
+    usort($rows, fn($a, $b) => version_compare((string)$b['version'], (string)$a['version']));
+    return $rows;
+}
+
+/** 読む人が読む版（published_at が来ているもののうち、版番号が一番大きいもの）。 */
+function mind_latest(string $slug): ?array
+{
+    $now = mind_now();
+    foreach (mind_versions($slug) as $v) {
+        if ((string)$v['published_at'] <= $now) { return $v; }
+    }
+    return null;
+}
+
+function mind_version_dir(array $v): string
+{
+    return MIND_DATA . '/' . $v['path'];
+}
+
+/** 本を作る・直す（slug が同じなら上書き）。 */
+function mind_book_save(string $slug, string $title, int $price, string $status = 'public', ?string $desc = null): array
+{
+    if (!preg_match(MIND_SLUG_RE, $slug)) { throw new InvalidArgumentException('slug は英小文字・数字・ハイフンで（先頭は英数字・60字まで）'); }
+    if (trim($title) === '') { throw new InvalidArgumentException('書名を入れてください'); }
+    if ($price < 0 || $price > 10000000) { throw new InvalidArgumentException('価格が正しくありません'); }
+    if (!in_array($status, ['public', 'hidden'], true)) { throw new InvalidArgumentException('status は public か hidden'); }
+    $old = mind_book($slug);
+    if ($old) {
+        mind_db()->prepare('UPDATE books SET title=?, price_yen=?, status=?, description=? WHERE slug=?')
+            ->execute([trim($title), $price, $status, $desc ?? (string)$old['description'], $slug]);
+    } else {
+        mind_db()->prepare('INSERT INTO books (slug,title,description,price_yen,status,created_at) VALUES (?,?,?,?,?,?)')
+            ->execute([$slug, trim($title), (string)$desc, $price, $status, mind_now()]);
+    }
+    return mind_book($slug);
+}
+
+/** 版を足す（本文は先に data/books/<slug>/<version>/index.html に置いておく）。同じ版は label・is_draft・published_at を直す。 */
+function mind_version_add(string $slug, string $version, string $label, bool $draft, string $publishedAt = ''): array
+{
+    if (!mind_book($slug)) { throw new InvalidArgumentException('本がありません: ' . $slug); }
+    if (!preg_match(MIND_VER_RE, $version)) { throw new InvalidArgumentException('版は 0.1・1.0 のような数字で'); }
+    if (trim($label) === '') { throw new InvalidArgumentException('版の表示（例: 下書き 0.1版）を入れてください'); }
+    $pub = $publishedAt === '' ? mind_now() : $publishedAt;
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}( \d{2}:\d{2}(:\d{2})?)?$/', $pub)) { throw new InvalidArgumentException('公開日時は 2026-12-13 12:00 の形で'); }
+    if (strlen($pub) === 10) { $pub .= ' 00:00:00'; } elseif (strlen($pub) === 16) { $pub .= ':00'; }
+    $path = 'books/' . $slug . '/' . $version;
+    if (!is_file(MIND_DATA . '/' . $path . '/index.html')) {
+        throw new InvalidArgumentException('本文がまだ置かれていません: data/' . $path . '/index.html（scripts/put_version.py で置く）');
+    }
+    mind_db()->prepare('INSERT INTO versions (book_slug,version,label,is_draft,published_at,path,created_at) VALUES (?,?,?,?,?,?,?)
+                        ON CONFLICT(book_slug,version) DO UPDATE SET label=excluded.label, is_draft=excluded.is_draft, published_at=excluded.published_at')
+        ->execute([$slug, $version, trim($label), $draft ? 1 : 0, $pub, $path, mind_now()]);
+    $st = mind_db()->prepare('SELECT * FROM versions WHERE book_slug=? AND version=?');
+    $st->execute([$slug, $version]);
+    return $st->fetch();
+}
+
+/** 目次（h1 の文字だけ）。本文は出さない。 */
+function mind_toc(array $v): array
+{
+    $f = mind_version_dir($v) . '/index.html';
+    if (!is_file($f)) { return []; }
+    preg_match_all('/<h1\b[^>]*>(.*?)<\/h1>/is', (string)file_get_contents($f), $m);
+    $out = [];
+    foreach ($m[1] as $t) {
+        $t = trim(html_entity_decode(strip_tags($t), ENT_QUOTES, 'UTF-8'));
+        if ($t !== '') { $out[] = mb_substr($t, 0, 80); }
+    }
+    return $out;
+}
+
+/* ------------------------------------------------------------------
+ * 読む権利
+ * ------------------------------------------------------------------ */
+
+function mind_new_token(): string
+{
+    return bin2hex(random_bytes(20));
+}
+
+function mind_reader_create(string $slug, string $kind, string $name, string $company, string $email, ?int $days = null, string $note = ''): array
+{
+    if (!mind_book($slug)) { throw new InvalidArgumentException('本がありません: ' . $slug); }
+    if (!in_array($kind, ['invite', 'purchase'], true)) { throw new InvalidArgumentException('kind は invite か purchase'); }
+    $name = mb_substr(trim($name), 0, 80);
+    $company = mb_substr(trim($company), 0, 120);
+    $email = mb_substr(trim($email), 0, 200);
+    if ($name === '') { throw new InvalidArgumentException('お名前を入れてください'); }
+    if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) { throw new InvalidArgumentException('メールの形が正しくありません: ' . $email); }
+    $exp = ($days !== null && $days > 0) ? date('Y-m-d H:i:s', time() + $days * 86400) : null;
+    $tok = mind_new_token();
+    mind_db()->prepare('INSERT INTO readers (book_slug,token,kind,name,company,email,created_at,expires_at,revoked,note) VALUES (?,?,?,?,?,?,?,?,0,?)')
+        ->execute([$slug, $tok, $kind, $name, $company, $email, mind_now(), $exp, mb_substr($note, 0, 500)]);
+    return mind_reader_by_id((int)mind_db()->lastInsertId());
+}
+
+function mind_reader_by_id(int $id): ?array
+{
+    $st = mind_db()->prepare('SELECT * FROM readers WHERE id=?');
+    $st->execute([$id]);
+    return $st->fetch() ?: null;
+}
+
+function mind_reader_by_token(string $slug, string $tok): ?array
+{
+    if (!preg_match(MIND_TOKEN_RE, $tok)) { return null; }
+    $st = mind_db()->prepare('SELECT * FROM readers WHERE token=? AND book_slug=?');
+    $st->execute([$tok, $slug]);
+    $r = $st->fetch();
+    return ($r && hash_equals((string)$r['token'], $tok)) ? $r : null;
+}
+
+function mind_reader_url(array $r): string
+{
+    return mind_abs('read/' . $r['book_slug']) . '?k=' . $r['token'];
+}
+
+function mind_reader_no(array $r): string
+{
+    return 'No.' . sprintf('%05d', (int)$r['id']);
+}
+
+function mind_reader_who(array $r): string
+{
+    $co = trim((string)$r['company']);
+    $nm = trim((string)$r['name']);
+    return trim(($co !== '' ? $co . ' ' : '') . ($nm !== '' ? $nm . '様' : ''));
+}
+
+function mind_cookie_name(string $slug): string
+{
+    return 'mind_k_' . str_replace('-', '_', $slug);
+}
+
+/** この本のトークン（?k= を先に、無ければクッキー）。 */
+function mind_token_of(string $slug): string
+{
+    $k = (string)($_GET['k'] ?? '');
+    if ($k !== '') { return $k; }
+    return (string)($_COOKIE[mind_cookie_name($slug)] ?? '');
+}
+
+function mind_remember(string $slug, string $tok): void
+{
+    if (headers_sent()) { return; }
+    setcookie(mind_cookie_name($slug), $tok, [
+        'expires' => time() + 400 * 86400, 'path' => MIND_BASE . '/',
+        'secure' => (($_SERVER['HTTPS'] ?? '') !== '' && $_SERVER['HTTPS'] !== 'off'), 'httponly' => true, 'samesite' => 'Lax',
+    ]);
+}
+
+/**
+ * この読む権利で、この版を読めるか。['ok' => bool, 'code' => …, 'msg' => 読む人に出す理由]
+ */
+function mind_access(?array $r, ?array $v): array
+{
+    if (!$r) { return ['ok' => false, 'code' => 'no_reader', 'msg' => 'このリンクでは読めません。お送りしたリンクを最後までコピーできているかご確認ください。']; }
+    if ((int)$r['revoked'] === 1) { return ['ok' => false, 'code' => 'revoked', 'msg' => 'このリンクは使えなくなりました。']; }
+    if (!empty($r['expires_at']) && (string)$r['expires_at'] < mind_now()) {
+        return ['ok' => false, 'code' => 'expired', 'msg' => 'このリンクの期限（' . substr((string)$r['expires_at'], 0, 10) . '）が過ぎました。'];
+    }
+    if (!$v) { return ['ok' => false, 'code' => 'no_version', 'msg' => 'この本はまだ読めるようになっていません。']; }
+    if ($r['kind'] === 'invite' && (int)$v['is_draft'] !== 1) {
+        return ['ok' => false, 'code' => 'need_purchase', 'msg' => '下書きの公開は終わり、完全版（' . $v['label'] . '）になりました。完全版は購入した方が読めます。'];
+    }
+    if (!in_array($r['kind'], ['invite', 'purchase'], true)) { return ['ok' => false, 'code' => 'kind', 'msg' => 'このリンクでは読めません。']; }
+    return ['ok' => true, 'code' => 'ok', 'msg' => ''];
+}
+
+function mind_nocache(): void
+{
+    header('X-Robots-Tag: noindex, nofollow, noarchive');
+    header('Cache-Control: private, no-store, max-age=0');
+    header('Pragma: no-cache');
+    header('Referrer-Policy: no-referrer');
+}
+
+/* ------------------------------------------------------------------
+ * 画面の部品
+ * ------------------------------------------------------------------ */
+
+const MIND_CSS = '*{box-sizing:border-box}body{margin:0;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;color:#12202f;background:#f6f9fb;line-height:1.8}'
+    . 'a{color:#0a7d75}'
+    . 'header.mh{background:#fff;border-bottom:1px solid #e5ebf1}'
+    . 'header.mh .in{max-width:1080px;margin:0 auto;padding:10px 16px;display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}'
+    . 'header.mh .logo{display:flex;align-items:center;flex:0 0 auto}header.mh .logo img{height:34px;width:auto;max-width:100%;object-fit:contain;display:block}'
+    . 'header.mh .brand{font-weight:900;font-size:19px;color:#12202f;text-decoration:none;flex:1 1 0;min-width:0;line-height:1.35;overflow-wrap:anywhere}'
+    . 'header.mh .brand small{display:block;font-weight:500;font-size:11px;color:#6b7a86}'
+    . 'header.mh .mascot{height:46px;width:auto;object-fit:contain;flex:0 0 auto}'
+    . '@media (max-width:640px){header.mh .logo img{height:26px}header.mh .brand{font-size:16px}header.mh .mascot{height:38px}}'
+    . '.wrap{max-width:960px;margin:0 auto;padding:18px 16px 56px}'
+    . 'h1{font-size:26px;line-height:1.45;margin:10px 0 8px;overflow-wrap:anywhere}h2{font-size:19px;margin:28px 0 10px}'
+    . '.panel{background:#fff;border:1px solid #e3eaef;border-radius:12px;padding:16px 18px;margin:12px 0;overflow-wrap:anywhere}'
+    . '.ver{display:inline-block;padding:2px 12px;border-radius:999px;background:#0b6fa8;color:#fff;font-weight:800;font-size:13px}'
+    . '.btn{display:inline-block;padding:12px 20px;font-size:16px;font-weight:800;color:#fff;background:#0a9a8f;border:0;border-radius:10px;cursor:pointer;text-decoration:none;max-width:100%;white-space:normal;text-align:center;line-height:1.5}'
+    . '.btn.buy{background:#e07a00}.btn.gray{background:#e7edf2;color:#3c4a55}'
+    . '.src{color:#5b6b78;font-size:13.5px}.price{font-size:22px;font-weight:900}.price small{font-size:13px;font-weight:600;color:#5b6b78}'
+    . '.toc{margin:0;padding:0 0 0 1.4em}.toc li{margin:2px 0}'
+    . '.alert{background:#fde8e7;border:1px solid #f3b7b2;border-radius:10px;padding:10px 14px;margin:10px 0}'
+    . '.note{background:#eef8f6;border:1px solid #bfe3dd;border-radius:10px;padding:10px 14px;margin:10px 0}'
+    . 'form.f label{display:block;margin:10px 0 0;font-weight:700;font-size:14px}form.f input[type=text],form.f input[type=email],form.f input[type=password],form.f input[type=number],form.f input[type=date],form.f input:not([type]),form.f select,form.f textarea{width:100%;padding:10px 12px;font-size:16px;border:2px solid #cfdae4;border-radius:9px;background:#fff}'
+    . 'table.t{border-collapse:collapse;width:100%;background:#fff;font-size:13.5px}table.t th,table.t td{border:1px solid #e3eaef;padding:6px 8px;text-align:left;vertical-align:top}table.t th{background:#f1f5f8;white-space:nowrap}'
+    . '.scroll{overflow-x:auto;max-width:100%}'
+    . '.warn{display:inline-block;font-size:12px;padding:1px 8px;border-radius:9px;background:#b3261e;color:#fff;white-space:nowrap}'
+    . 'footer.mf{border-top:1px solid #e3eaef;color:#5b6b78;font-size:13px;text-align:center;padding:18px 16px;overflow-wrap:anywhere}';
+
+function mind_header_html(string $sub = '電子書籍の下書きを、サイトで読む'): string
+{
+    return '<header class="mh"><div class="in">'
+        . '<a class="logo" href="' . h(mind_url('')) . '"><img src="' . h(MIND_LOGO) . '" width="205" height="44" alt="株式会社エクスブリッジ"></a>'
+        . '<a class="brand" href="' . h(mind_url('')) . '">' . h(MIND_NAME) . '<small>' . h($sub) . '</small></a>'
+        . '<img class="mascot" src="' . h(MIND_MASCOT) . '" width="265" height="300" alt="Kurage">'
+        . '</div></header>';
+}
+
+/** 普通のページの頭。$opt: noindex, desc, canonical, og */
+function mind_head(string $title, array $opt = []): void
+{
+    header('Content-Type: text/html; charset=utf-8');
+    echo '<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+        . '<meta name="color-scheme" content="light"><title>' . h($title) . '</title>';
+    if (!empty($opt['noindex'])) {
+        echo '<meta name="robots" content="noindex,nofollow,noarchive">';
+    }
+    if (!empty($opt['desc'])) { echo '<meta name="description" content="' . h($opt['desc']) . '">'; }
+    if (!empty($opt['canonical'])) {
+        echo '<link rel="canonical" href="' . h($opt['canonical']) . '">'
+            . '<meta property="og:type" content="website"><meta property="og:title" content="' . h($title) . '">'
+            . '<meta property="og:url" content="' . h($opt['canonical']) . '"><meta property="og:site_name" content="' . h(MIND_NAME) . '">'
+            . (!empty($opt['desc']) ? '<meta property="og:description" content="' . h($opt['desc']) . '">' : '')
+            . '<meta name="twitter:card" content="summary">';
+    }
+    if (!empty($opt['jsonld'])) {
+        echo '<script type="application/ld+json">' . json_encode($opt['jsonld'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . '</script>';
+    }
+    echo '<link rel="icon" href="/img/brand/favicon.png" type="image/png"><style>' . MIND_CSS . '</style></head><body>' . mind_header_html();
+}
+
+function mind_foot(): void
+{
+    echo '<footer class="mf">' . h(MIND_NAME) . '（X-Direct・株式会社エクスブリッジ）｜<a href="' . h(MIND_LEGAL_URL) . '">特定商取引法に基づく表示</a></footer></body></html>';
+}
+
+function mind_deny(int $code, string $title, string $msg, string $extra = ''): void
+{
+    http_response_code($code);
+    mind_head($title . '｜' . MIND_NAME, ['noindex' => true]);
+    echo '<div class="wrap"><h1>' . h($title) . '</h1><div class="panel"><p style="margin:0">' . h($msg) . '</p>' . $extra . '</div></div>';
+    mind_foot();
+}
+
+function mind_price_html(array $b): string
+{
+    return '<span class="price">' . number_format((int)$b['price_yen']) . '円<small>（税込）</small></span>';
+}
+
+function mind_buy_button(array $b, string $label = 'この本を応援して購入する'): string
+{
+    return '<a class="btn buy" href="' . h(mind_url('buy/' . $b['slug'])) . '">' . h($label) . '</a>';
+}
+
+/* ------------------------------------------------------------------
+ * 紹介ページ（/mind/ と /mind/<slug>）。検索に出してよい。本文は出さない
+ * ------------------------------------------------------------------ */
+
+function mind_page_home(): void
+{
+    $books = mind_books(true);
+    if (count($books) === 1) {
+        mind_page_book($books[0]['slug'], true);
+        return;
+    }
+    mind_head(MIND_NAME . '｜電子書籍の下書きを、サイトで読む', [
+        'desc' => 'X-Direct Kurage Mind は、株式会社エクスブリッジの電子書籍を、下書きの版からサイト上で読める場所です。',
+        'canonical' => mind_abs(''),
+    ]);
+    echo '<div class="wrap"><h1>' . h(MIND_NAME) . '</h1>';
+    if (!$books) { echo '<div class="panel">まだ本がありません。</div>'; }
+    foreach ($books as $b) {
+        $v = mind_latest($b['slug']);
+        echo '<div class="panel"><h2 style="margin:0 0 6px"><a href="' . h(mind_url($b['slug'])) . '">' . h($b['title']) . '</a></h2>'
+            . ($v ? '<p style="margin:0 0 6px"><span class="ver">' . h($v['label']) . '</span></p>' : '')
+            . ($b['description'] !== '' ? '<p style="margin:0 0 10px">' . nl2br(h($b['description'])) . '</p>' : '')
+            . '<p style="margin:0 0 10px">' . mind_price_html($b) . '</p>' . mind_buy_button($b) . '</div>';
+    }
+    echo '</div>';
+    mind_foot();
+}
+
+function mind_page_book(string $slug, bool $asHome = false): void
+{
+    $b = mind_book($slug);
+    if (!$b || $b['status'] !== 'public') {
+        mind_deny(404, 'ページが見つかりません', 'この本は見つかりません。');
+        return;
+    }
+    $v = mind_latest($slug);
+    $toc = $v ? mind_toc($v) : [];
+    if ($toc && $toc[0] === $b['title']) { array_shift($toc); }
+    $desc = $b['description'] !== '' ? $b['description'] : ('『' . $b['title'] . '』（' . ($v['label'] ?? '') . '）を、サイト上で読めます。');
+    $canon = $asHome ? mind_abs('') : mind_abs($slug);
+    mind_head($b['title'] . ($v ? '（' . $v['label'] . '）' : '') . '｜' . MIND_NAME, [
+        'desc' => mb_substr(preg_replace('/\s+/u', ' ', $desc), 0, 120),
+        'canonical' => $canon,
+        'jsonld' => ['@context' => 'https://schema.org', '@type' => 'Book', 'name' => $b['title'], 'url' => $canon,
+                     'inLanguage' => 'ja', 'bookFormat' => 'https://schema.org/EBook',
+                     'publisher' => ['@type' => 'Organization', 'name' => '株式会社エクスブリッジ'],
+                     'offers' => ['@type' => 'Offer', 'price' => (int)$b['price_yen'], 'priceCurrency' => 'JPY', 'url' => mind_abs('buy/' . $slug)]],
+    ]);
+    echo '<div class="wrap">';
+    if (isset($_GET['canceled'])) { echo '<div class="note">購入は取りやめました。お支払いはされていません。</div>'; }
+    echo '<h1>' . h($b['title']) . '</h1>'
+        . ($v ? '<p style="margin:0 0 10px"><span class="ver">' . h($v['label']) . '</span>'
+              . ((int)$v['is_draft'] === 1 ? ' <span class="src">いまは下書きの版です。版が上がると、同じ場所で新しい版を読めます。</span>' : '') . '</p>' : '');
+    if ($b['description'] !== '') { echo '<div class="panel">' . nl2br(h($b['description'])) . '</div>'; }
+    echo '<div class="panel"><p style="margin:0 0 8px">' . mind_price_html($b) . '</p>'
+        . '<p style="margin:0 0 12px">購入すると、この本をサイト上で読めます。版が上がっても、同じリンクでずっと読めます。</p>'
+        . mind_buy_button($b) . '</div>';
+    if ($toc) {
+        echo '<h2>目次</h2><div class="panel"><ol class="toc">';
+        foreach ($toc as $t) { echo '<li>' . h($t) . '</li>'; }
+        echo '</ol></div>';
+    }
+    echo '<p class="src">招待のリンクやご購入のリンクをお持ちの方は、そのリンクから開いてください。</p></div>';
+    mind_foot();
+}
+
+/* ------------------------------------------------------------------
+ * 読むページ（/mind/read/<slug>）
+ * ------------------------------------------------------------------ */
+
+function mind_page_read(string $slug): void
+{
+    mind_nocache();
+    $b = mind_book($slug);
+    if (!$b) { mind_deny(404, '電子書籍', 'この本は見つかりません。'); return; }
+    $tok = mind_token_of($slug);
+    if ($tok === '') {
+        mind_deny(403, $b['title'], 'この本は、招待された方とご購入の方がお読みいただけます。お送りしたリンクから開いてください。',
+            $b['status'] === 'public' ? '<p style="margin:12px 0 0">' . mind_buy_button($b) . '</p>' : '');
+        return;
+    }
+    $r = mind_reader_by_token($slug, $tok);
+    $v = mind_latest($slug);
+    $acc = mind_access($r, $v);
+    if ($acc['ok'] && !is_file(mind_version_dir($v) . '/index.html')) {
+        $acc = ['ok' => false, 'code' => 'no_file', 'msg' => 'この本はまだ読めるようになっていません。'];
+    }
+    if (!$acc['ok']) {
+        $extra = '';
+        if (in_array($acc['code'], ['need_purchase', 'expired', 'revoked'], true) && $b['status'] === 'public') {
+            $extra = '<p style="margin:12px 0 0">' . mind_price_html($b) . '</p><p style="margin:8px 0 0">'
+                . mind_buy_button($b, '購入して完全版を読む') . '</p>';
+        }
+        mind_deny($acc['code'] === 'no_reader' ? 404 : 403, $b['title'], $acc['msg'], $extra);
+        return;
+    }
+    mind_remember($slug, $tok);
+    mind_db()->prepare('INSERT INTO views (reader_id,book_slug,version,ip,ua,viewed_at) VALUES (?,?,?,?,?,?)')
+        ->execute([(int)$r['id'], $slug, $v['version'], (string)($_SERVER['REMOTE_ADDR'] ?? ''), mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 300), mind_now()]);
+
+    $who = mind_reader_who($r);
+    $no = mind_reader_no($r);
+    $kindJa = $r['kind'] === 'purchase' ? 'ご購入' : '招待';
+    $day = date('Y-m-d');
+    $body = (string)file_get_contents(mind_version_dir($v) . '/index.html');
+    // 画像は PHP 経由（同じ条件を確かめてから出す）
+    $imgBase = mind_url('read/' . $slug . '/img/');
+    $body = (string)preg_replace_callback('/(<img\b[^>]*?\bsrc=")images\/([A-Za-z0-9_-][A-Za-z0-9._-]*)"/i',
+        fn($m) => $m[1] . h($imgBase . $m[2] . '?k=' . $tok) . '"', $body);
+    // 各章の見出し（h1）の下に、誰の閲覧用かの1行
+    $mark = '<p class="mdbk-mark">' . h($who) . '（' . $kindJa . '・' . $no . '）の閲覧用です。' . h($v['label']) . '。複製・転載・社外への共有はご遠慮ください。</p>';
+    $body = (string)preg_replace('/<\/h1>/i', '</h1>' . $mark, $body);
+
+    $l1 = h($who . '（' . $kindJa . '）');
+    $l2 = h($v['label'] . '　' . $no . '　閲覧 ' . $day . '　' . MIND_NAME);
+    // SVG の pattern で敷き詰める（kvcart 2026-12-13 実測: 文字を数百個並べる形は Chrome の印刷で2ページ目から描かれなかった。pattern は全ページに出る）
+    $wm = '<div class="mdbk-wm" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">'
+        . '<defs><pattern id="mdbkwm" width="460" height="230" patternUnits="userSpaceOnUse" patternTransform="rotate(-28)">'
+        . '<g font-family="Hiragino Sans,Noto Sans JP,Yu Gothic,sans-serif" font-size="15" fill="#1f2933" fill-opacity="0.11">'
+        . '<text x="10" y="40">' . $l1 . '</text><text x="10" y="62">' . $l2 . '</text>'
+        . '<text x="240" y="155">' . $l1 . '</text><text x="240" y="177">' . $l2 . '</text>'
+        . '</g></pattern></defs><rect width="100%" height="100%" fill="url(#mdbkwm)"/></svg></div>';
+
+    $buy = '';
+    if ($r['kind'] === 'invite' && $b['status'] === 'public') {
+        $buy = '<a class="buy" href="' . h(mind_url('buy/' . $slug)) . '">この本を応援して購入する（' . number_format((int)$b['price_yen']) . '円・税込）</a>';
+    }
+    header('Content-Type: text/html; charset=utf-8');
+    echo '<!doctype html><html lang="ja"><head><meta charset="utf-8">'
+        . '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        . '<meta name="robots" content="noindex,nofollow,noarchive">'
+        . '<meta name="referrer" content="no-referrer">'
+        . '<meta name="color-scheme" content="light">'
+        . '<title>' . h($b['title']) . '（' . h($v['label']) . '）｜' . h(MIND_NAME) . '</title>'
+        . '<link rel="icon" href="/img/brand/favicon.png" type="image/png">'
+        . '<style>'
+        . '.mdbk-wm{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:50;overflow:hidden}'
+        . '.mdbk-wm svg{display:block;width:100%;height:100%}'
+        . '.mdbk-bar{border-bottom:1px solid #e4e7eb;background:#fff;padding:8px 16px;display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;font-size:14px;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;line-height:1.5}'
+        . '.mdbk-bar .logo img{height:30px;width:auto;display:block}'
+        . '.mdbk-bar .nm{font-weight:800;color:#1f2933;text-decoration:none}'
+        . '.mdbk-bar .ver{display:inline-block;padding:1px 10px;border-radius:999px;background:#0b6fa8;color:#fff;font-weight:800;font-size:12.5px;white-space:nowrap}'
+        . '.mdbk-bar .who{color:#52606d;flex:1 1 220px;min-width:0;overflow-wrap:anywhere}'
+        . '.mdbk-bar a.buy{display:inline-block;background:#e07a00;color:#fff;font-weight:800;border-radius:8px;padding:6px 12px;text-decoration:none;max-width:100%;overflow-wrap:anywhere}'
+        . '.mdbk-mark{font-size:13px;line-height:1.6;color:#52606d;background:#f5f8fc;border:1px solid #e4e7eb;border-radius:6px;padding:6px 10px;margin:-12px 0 22px;overflow-wrap:anywhere}'
+        . '.mdbk-foot{border-top:1px solid #e4e7eb;color:#52606d;font-size:13px;text-align:center;padding:18px 16px;overflow-wrap:anywhere;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif}'
+        . 'main img{max-width:100%;height:auto}main table{display:block;overflow-x:auto}main pre{max-width:100%;overflow-x:auto}'
+        . '@media print{.mdbk-wm{position:fixed}.mdbk-bar a.buy{display:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'
+        . '</style></head><body>'
+        . '<div class="mdbk-bar"><a class="logo" href="' . h(mind_url('')) . '"><img src="' . h(MIND_LOGO) . '" width="140" height="30" alt="株式会社エクスブリッジ"></a>'
+        . '<a class="nm" href="' . h(mind_url('')) . '">' . h(MIND_NAME) . '</a>'
+        . '<span class="ver">' . h($v['label']) . '</span>'
+        . '<span class="who">' . h($who) . '（' . $kindJa . '・' . $no . '）の閲覧用</span>'
+        . $buy . '</div>'
+        . $body
+        . '<div class="mdbk-foot">この電子書籍（' . h($v['label']) . '）は、' . h($who) . '（' . $kindJa . '・' . $no . '）の閲覧用です。'
+        . '複製・転載・社外への共有はご遠慮ください。'
+        . ($r['kind'] === 'purchase' ? '<br>版が上がっても、このリンクで読めます。' : '')
+        . '<br>© ' . date('Y') . ' 株式会社エクスブリッジ</div>'
+        . $wm
+        . '</body></html>';
+}
+
+/** /mind/read/<slug>/img/<file> */
+function mind_page_img(string $slug, string $name): void
+{
+    mind_nocache();
+    $b = mind_book($slug);
+    if (!$b || !preg_match(MIND_FILE_RE, $name) || strpos($name, '..') !== false) { http_response_code(404); echo 'not found'; return; }
+    $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+    $types = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'gif' => 'image/gif'];
+    if (!isset($types[$ext])) { http_response_code(404); echo 'not found'; return; }
+    $r = mind_reader_by_token($slug, mind_token_of($slug));
+    $v = mind_latest($slug);
+    if (!mind_access($r, $v)['ok']) { http_response_code(403); echo 'forbidden'; return; }
+    $dir = realpath(mind_version_dir($v) . '/images');
+    $path = $dir ? realpath($dir . '/' . $name) : false;
+    if (!$dir || !$path || strpos($path, $dir . DIRECTORY_SEPARATOR) !== 0 || !is_file($path)) { http_response_code(404); echo 'not found'; return; }
+    $out = mind_stamp($path, $ext, 'X-Direct Kurage Mind ' . mind_reader_no($r) . ' v' . $v['version'] . ' ' . date('Y-m-d'));
+    if ($out !== null) {
+        header('Content-Type: ' . $out[1]);
+        header('Content-Length: ' . strlen($out[0]));
+        echo $out[0];
+        return;
+    }
+    header('Content-Type: ' . $types[$ext]);   // GD が無い・読めない画像はそのまま
+    header('Content-Length: ' . filesize($path));
+    readfile($path);
+}
+
+/** 画像の右下に英数字の1行を焼き込む（GD の組み込みフォント。日本語フォントは使わない）。できなければ null。 */
+function mind_stamp(string $path, string $ext, string $text): ?array
+{
+    if (!function_exists('imagecreatetruecolor')) { return null; }
+    $im = null;
+    if (in_array($ext, ['jpg', 'jpeg'], true) && function_exists('imagecreatefromjpeg')) { $im = @imagecreatefromjpeg($path); }
+    elseif ($ext === 'png' && function_exists('imagecreatefrompng')) { $im = @imagecreatefrompng($path); }
+    elseif ($ext === 'webp' && function_exists('imagecreatefromwebp')) { $im = @imagecreatefromwebp($path); }
+    if (!$im) { return null; }
+    $w = imagesx($im); $hh = imagesy($im);
+    $font = $w >= 600 ? 5 : ($w >= 300 ? 3 : 1);
+    $tw = imagefontwidth($font) * strlen($text); $th = imagefontheight($font);
+    $pad = 6;
+    $x = max(0, $w - $tw - $pad * 2 - 8); $y = max(0, $hh - $th - $pad * 2 - 8);
+    imagealphablending($im, true);
+    imagefilledrectangle($im, $x, $y, $x + $tw + $pad * 2, $y + $th + $pad * 2, imagecolorallocatealpha($im, 255, 255, 255, 40));
+    imagestring($im, $font, $x + $pad, $y + $pad, $text, imagecolorallocatealpha($im, 31, 41, 51, 20));
+    ob_start();
+    if ($ext === 'png') { imagesavealpha($im, true); imagepng($im); $type = 'image/png'; }
+    elseif ($ext === 'webp') { imagewebp($im, null, 85); $type = 'image/webp'; }
+    else { imagejpeg($im, null, 86); $type = 'image/jpeg'; }
+    $bin = (string)ob_get_clean();
+    imagedestroy($im);
+    return $bin !== '' ? [$bin, $type] : null;
+}
+
+/* ------------------------------------------------------------------
+ * 応援購入（Stripe Checkout）
+ * ------------------------------------------------------------------ */
+
+/** Stripe の秘密鍵。config.php の MIND_STRIPE_SECRET が空なら、本番の kvcart の設定（../kv_config.php の $KV_STRIPE['secret']）を読む。 */
+function mind_stripe_secret(): string
+{
+    if (MIND_STRIPE_SECRET !== '') { return MIND_STRIPE_SECRET; }
+    static $s = null;
+    if ($s !== null) { return $s; }
+    $s = '';
+    if (is_file(MIND_KV_CONFIG)) {
+        try {
+            $s = (static function (string $f): string {
+                $KV_STRIPE = [];
+                include $f;
+                return is_array($KV_STRIPE) ? (string)($KV_STRIPE['secret'] ?? '') : '';
+            })(MIND_KV_CONFIG);
+        } catch (Throwable $e) {
+            $s = '';
+        }
+    }
+    return $s;
+}
+
+function mind_stripe_call(string $method, string $path, array $params = [], string $idem = ''): array
+{
+    $secret = mind_stripe_secret();
+    if ($secret === '') { throw new RuntimeException('Stripe の鍵が設定されていません'); }
+    $url = rtrim(MIND_STRIPE_API, '/') . $path;
+    $body = http_build_query($params, '', '&');
+    if ($method === 'GET' && $body !== '') { $url .= '?' . $body; }
+    $hd = ['Authorization: Bearer ' . $secret, 'Stripe-Version: ' . MIND_STRIPE_VERSION];
+    if ($idem !== '') { $hd[] = 'Idempotency-Key: ' . $idem; }
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $hd, CURLOPT_TIMEOUT => 25]);
+    if ($method !== 'GET') { curl_setopt($ch, CURLOPT_POSTFIELDS, $body); }
+    $res = curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err = curl_error($ch);
+    curl_close($ch);
+    if ($res === false) { throw new RuntimeException('Stripe に接続できません: ' . $err); }
+    $j = json_decode((string)$res, true) ?: [];
+    if ($code >= 400) { throw new RuntimeException('Stripe のエラー: ' . ($j['error']['message'] ?? ('HTTP ' . $code))); }
+    return $j;
+}
+
+/** /mind/buy/<slug>（GET: 入力・POST: Checkout へ） */
+function mind_page_buy(string $slug): void
+{
+    header('Cache-Control: private, no-store');
+    $b = mind_book($slug);
+    if (!$b || $b['status'] !== 'public') { mind_deny(404, 'ページが見つかりません', 'この本は見つかりません。'); return; }
+    // 招待で読んでいる人は、その人の情報を入れておく
+    $r = mind_reader_by_token($slug, mind_token_of($slug));
+    $f = ['name' => (string)($r['name'] ?? ''), 'company' => (string)($r['company'] ?? ''), 'email' => (string)($r['email'] ?? '')];
+    $err = '';
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+        foreach ($f as $k => $_) { $f[$k] = trim(str_replace(["\r", "\n"], ' ', (string)($_POST[$k] ?? ''))); }
+        if ($f['name'] === '' || mb_strlen($f['name']) > 80) { $err = 'お名前を入れてください（80字まで）。'; }
+        elseif (mb_strlen($f['company']) > 120) { $err = '会社名は120字までにしてください。'; }
+        elseif (!filter_var($f['email'], FILTER_VALIDATE_EMAIL) || strlen($f['email']) > 200) { $err = 'メールアドレスを正しく入れてください。'; }
+        elseif ((int)$b['price_yen'] < 50) { $err = 'この本はいま購入できません。'; }
+        elseif (!mind_latest($slug)) { $err = 'この本はまだ読めるようになっていないため、購入できません。'; }
+        else {
+            try {
+                $s = mind_stripe_call('POST', '/checkout/sessions', [
+                    'mode' => 'payment',
+                    'line_items' => [['price_data' => ['currency' => 'jpy', 'unit_amount' => (int)$b['price_yen'],
+                                      'product_data' => ['name' => '電子書籍『' . $b['title'] . '』（' . MIND_NAME . '・税込）']], 'quantity' => 1]],
+                    'customer_email' => $f['email'],
+                    'client_reference_id' => 'mind-' . $slug,
+                    'metadata' => ['mind_book' => $slug, 'mind_name' => mb_substr($f['name'], 0, 80), 'mind_company' => mb_substr($f['company'], 0, 120),
+                                   'mind_email' => $f['email'], 'mind_from_reader' => $r ? (string)$r['id'] : ''],
+                    'payment_intent_data' => ['description' => MIND_NAME . ' 電子書籍『' . $b['title'] . '』',
+                                              'metadata' => ['mind_book' => $slug]],
+                    'locale' => 'ja',
+                    'success_url' => mind_abs('buy/' . $slug . '/done') . '?session_id={CHECKOUT_SESSION_ID}',
+                    'cancel_url' => mind_abs($slug) . '?canceled=1',
+                ], 'mind-cs-' . bin2hex(random_bytes(8)));
+                $u = (string)($s['url'] ?? '');
+                if ($u === '' || !preg_match('#^https?://#', $u)) { throw new RuntimeException('決済の画面の URL がありません'); }
+                header('Location: ' . $u, true, 303);
+                return;
+            } catch (Throwable $e) {
+                error_log('mind buy: ' . $e->getMessage());
+                $err = '決済の画面を開けませんでした。時間をおいてもう一度お試しください。';
+            }
+        }
+    }
+    $v = mind_latest($slug);
+    mind_head('購入：' . $b['title'] . '｜' . MIND_NAME, ['noindex' => true]);
+    echo '<div class="wrap" style="max-width:720px"><p class="src" style="margin:0"><a href="' . h(mind_url($slug)) . '">' . h($b['title']) . '</a> ＞ 購入</p>'
+        . '<h1>この本を応援して購入する</h1>'
+        . '<div class="panel"><p style="margin:0 0 4px;font-weight:800">『' . h($b['title']) . '』</p>'
+        . ($v ? '<p style="margin:0 0 6px"><span class="ver">' . h($v['label']) . '</span></p>' : '')
+        . '<p style="margin:0 0 6px">' . mind_price_html($b) . '</p>'
+        . '<p style="margin:0">購入すると、この本をサイト上で読めます。版が上がっても、同じリンクでずっと読めます。読むリンクは、購入のあとの画面とメールでお知らせします。</p></div>';
+    if ($err !== '') { echo '<div class="alert">' . h($err) . '</div>'; }
+    echo '<form class="f panel" method="post" action="' . h(mind_url('buy/' . $slug)) . '">'
+        . '<label>お名前（必須）<input type="text" name="name" required maxlength="80" autocomplete="name" value="' . h($f['name']) . '"></label>'
+        . '<label>会社名（任意）<input type="text" name="company" maxlength="120" autocomplete="organization" value="' . h($f['company']) . '"></label>'
+        . '<label>メールアドレス（必須）<input type="email" name="email" required maxlength="200" autocomplete="email" value="' . h($f['email']) . '"></label>'
+        . '<p class="src" style="margin:12px 0 0">画面と印刷には、お名前・会社名が透かしで入ります。</p>'
+        . '<p style="margin:14px 0 0"><button class="btn buy" type="submit">カードで支払う（' . number_format((int)$b['price_yen']) . '円・税込）</button></p>'
+        . '<p class="src" style="margin:10px 0 0">デジタルの中身のため、購入後の返品はできません。</p>'
+        . '<p class="src" style="margin:4px 0 0"><a href="' . h(MIND_LEGAL_URL) . '">特定商取引法に基づく表示</a></p>'
+        . '</form></div>';
+    mind_foot();
+}
+
+/**
+ * Checkout から戻ってきた session_id で、支払い済みなら購入の読む権利を作る（同じセッションでは1つだけ）。
+ * 戻り値: ['ok' => bool, 'reader' => 行|null, 'new' => 作ったか, 'msg' => …]
+ */
+function mind_purchase_from_session(string $slug, string $sid): array
+{
+    if (!preg_match(MIND_SESSION_RE, $sid)) { return ['ok' => false, 'reader' => null, 'new' => false, 'msg' => 'お支払いの情報が正しくありません。']; }
+    $find = function () use ($sid): ?array {
+        $st = mind_db()->prepare('SELECT * FROM purchases WHERE session_id=?');
+        $st->execute([$sid]);
+        return $st->fetch() ?: null;
+    };
+    if ($p = $find()) {
+        $r = mind_reader_by_id((int)$p['reader_id']);
+        return ['ok' => $r && $r['book_slug'] === $slug, 'reader' => $r, 'new' => false, 'msg' => ''];
+    }
+    try {
+        $s = mind_stripe_call('GET', '/checkout/sessions/' . rawurlencode($sid));
+    } catch (Throwable $e) {
+        error_log('mind done: ' . $e->getMessage());
+        return ['ok' => false, 'reader' => null, 'new' => false, 'msg' => 'お支払いの確認ができませんでした。少し時間をおいて、このページを開き直してください。'];
+    }
+    $md = is_array($s['metadata'] ?? null) ? $s['metadata'] : [];
+    if (($s['id'] ?? '') !== $sid || ($md['mind_book'] ?? '') !== $slug || ($s['mode'] ?? '') !== 'payment' || strtolower((string)($s['currency'] ?? '')) !== 'jpy') {
+        return ['ok' => false, 'reader' => null, 'new' => false, 'msg' => 'この本のお支払いではありません。'];
+    }
+    if (($s['payment_status'] ?? '') !== 'paid' || ($s['status'] ?? '') !== 'complete') {
+        return ['ok' => false, 'reader' => null, 'new' => false, 'msg' => 'お支払いがまだ完了していません。完了したら、このページを開き直すと読むリンクが出ます。'];
+    }
+    $amount = (int)($s['amount_total'] ?? 0);
+    $email = (string)($md['mind_email'] ?? '');
+    if ($email === '') { $email = (string)($s['customer_details']['email'] ?? ($s['customer_email'] ?? '')); }
+    $db = mind_db();
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        if ($p = $find()) {   // 同時に開かれたとき
+            $db->exec('COMMIT');
+            return ['ok' => true, 'reader' => mind_reader_by_id((int)$p['reader_id']), 'new' => false, 'msg' => ''];
+        }
+        $name = (string)($md['mind_name'] ?? '');
+        if ($name === '') { $name = (string)($s['customer_details']['name'] ?? 'ご購入者'); }
+        $note = 'Stripe ' . $sid . (($md['mind_from_reader'] ?? '') !== '' ? '（招待 No.' . sprintf('%05d', (int)$md['mind_from_reader']) . ' から）' : '');
+        $r = mind_reader_create($slug, 'purchase', $name, (string)($md['mind_company'] ?? ''), filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : '', null, $note);
+        $db->prepare('INSERT INTO purchases (session_id,reader_id,book_slug,amount,email,payment_intent,created_at) VALUES (?,?,?,?,?,?,?)')
+           ->execute([$sid, (int)$r['id'], $slug, $amount, $email, (string)(is_string($s['payment_intent'] ?? null) ? $s['payment_intent'] : ''), mind_now()]);
+        $db->exec('COMMIT');
+    } catch (Throwable $e) {
+        $db->exec('ROLLBACK');
+        if ($p = $find()) { return ['ok' => true, 'reader' => mind_reader_by_id((int)$p['reader_id']), 'new' => false, 'msg' => '']; }
+        throw $e;
+    }
+    $ok = mind_purchase_mail($r);
+    $db->prepare('UPDATE purchases SET mail_ok=? WHERE session_id=?')->execute([$ok ? 1 : 0, $sid]);
+    return ['ok' => true, 'reader' => $r, 'new' => true, 'msg' => ''];
+}
+
+/** 購入者にずっと読める URL を送る（kvcart の kv_mail と同じく PHP の mail()）。 */
+function mind_purchase_mail(array $r): bool
+{
+    $to = (string)$r['email'];
+    if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) { return false; }
+    $b = mind_book((string)$r['book_slug']);
+    $subj = '【ご購入】『' . $b['title'] . '』を読むリンク（' . MIND_NAME . '）';
+    $body = h2t(mind_reader_who($r)) . "\n\n"
+        . "『" . $b['title'] . "』をご購入いただき、ありがとうございます。\n"
+        . "下のリンクから、サイト上でお読みいただけます。\n\n"
+        . mind_reader_url($r) . "\n\n"
+        . "版が上がってもこの URL で読めます。\n\n"
+        . "--\n" . MIND_NAME . "（X-Direct・株式会社エクスブリッジ）\n" . MIND_MAIL_FROM . "\n";
+    $from = MIND_MAIL_FROM;
+    $hd = 'From: ' . mb_encode_mimeheader(MIND_NAME) . " <$from>\r\n"
+        . "Reply-To: $from\r\n"
+        . (MIND_MAIL_BCC !== '' ? 'Bcc: ' . str_replace(["\r", "\n"], '', MIND_MAIL_BCC) . "\r\n" : '')
+        . "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n";
+    return (bool)@mail($to, mb_encode_mimeheader($subj), $body, $hd);
+}
+
+function h2t(string $s): string
+{
+    return str_replace(["\r", "\n"], ' ', $s);
+}
+
+/** /mind/buy/<slug>/done?session_id=… */
+function mind_page_done(string $slug): void
+{
+    mind_nocache();
+    $b = mind_book($slug);
+    if (!$b) { mind_deny(404, 'ページが見つかりません', 'この本は見つかりません。'); return; }
+    $res = mind_purchase_from_session($slug, (string)($_GET['session_id'] ?? ''));
+    if (!$res['ok'] || !$res['reader']) {
+        mind_deny(402, 'お支払いを確かめています', $res['msg'] !== '' ? $res['msg'] : 'お支払いを確かめられませんでした。',
+            '<p style="margin:10px 0 0" class="src">ご不明な点は ' . h(MIND_MAIL_FROM) . ' までお問い合わせください。</p>');
+        return;
+    }
+    $r = $res['reader'];
+    mind_remember($slug, (string)$r['token']);
+    $url = mind_reader_url($r);
+    mind_head('ご購入ありがとうございます｜' . MIND_NAME, ['noindex' => true]);
+    echo '<div class="wrap" style="max-width:760px"><h1>ご購入ありがとうございます</h1>'
+        . '<div class="panel"><p style="margin:0 0 8px">『' . h($b['title']) . '』を、下のリンクからいつでもお読みいただけます。<b>版が上がっても、このリンクで読めます。</b></p>'
+        . '<p style="margin:0 0 12px"><a class="btn" href="' . h($url) . '">いま読む</a></p>'
+        . '<p style="margin:0 0 4px" class="src">ずっと読めるリンク（同じものをメールでもお送りしました）</p>'
+        . '<p style="margin:0;padding:8px 10px;background:#f1f5f8;border-radius:8px;font-size:13.5px;overflow-wrap:anywhere;word-break:break-all"><a href="' . h($url) . '">' . h($url) . '</a></p>'
+        . '<p class="src" style="margin:10px 0 0">読む権利の番号: ' . h(mind_reader_no($r)) . '。画面と印刷には、お名前・会社名が透かしで入ります。社外への共有はご遠慮ください。</p></div></div>';
+    mind_foot();
+}

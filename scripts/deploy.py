@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""X-Direct Kurage Mind を本番（heteml /web/exbridge_jp/exdirect/mind/ ＝ https://www.exdirect.net/mind/）へ置く。
+
+  cd /home/kojima/work && set -a; . aixec/.env; set +a
+  /usr/bin/python3 kmind/scripts/deploy.py           # 置くものを並べるだけ（本番に繋がない）
+  /usr/bin/python3 kmind/scripts/deploy.py --go      # 本当に置く
+
+  - 置くのは mind/ のプログラムだけ（.htaccess・index.php・inc/）。**config.php と data/ の中身は上書きしない**
+    （data/ が無ければ作り、data/.htaccess が無いときだけ置く）。config.php は人が置く（config.php.example を見本に）。
+  - 置くファイルは git の HEAD と同じでなければ止める（commit してから置く）。
+  - 本番に同じ名前のファイルがあれば、控えを mind/data/bak/<名前>.bak-<日時> に取ってから置く（data/ は外から読めない）。
+  - 置いたら読み戻して md5 を確かめ、https://www.exdirect.net/mind/ が開くこと・data/ と inc/ が外から読めないことを確かめる。
+  - data/ の権限は kvcart の kv_data/ に合わせる（kvcart と同じく PHP が SQLite を書くため）。
+"""
+import argparse, datetime, ftplib, hashlib, io, os, re, subprocess, sys, urllib.request, urllib.error
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+ROOT = "/web/exbridge_jp/exdirect"
+MIND = ROOT + "/mind"
+URL = "https://www.exdirect.net/mind/"
+FILES = [".htaccess", "index.php", "inc/.htaccess", "inc/lib.php", "inc/admin.php"]
+DATA_HTACCESS = b"# \xe6\x9c\xac\xe3\x81\xae\xe4\xb8\xad\xe8\xba\xab\xe3\x83\xbbDB \xe3\x81\xaf\xe5\xa4\x96\xe3\x81\x8b\xe3\x82\x89\xe8\xaa\xad\xe3\x81\xbe\xe3\x81\x9b\xe3\x81\xaa\xe3\x81\x84\nRequire all denied\n"
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--go", action="store_true", help="本当に置く")
+a = ap.parse_args()
+md5 = lambda b: hashlib.md5(b).hexdigest()
+
+local = {}
+for fn in FILES:
+    b = (REPO / "mind" / fn).read_bytes()
+    head = subprocess.run(["git", "-C", str(REPO), "show", "HEAD:mind/" + fn], capture_output=True)
+    if head.returncode != 0 or head.stdout != b:
+        sys.exit(f"{fn}: git の HEAD と違う（commit してから置く）")
+    local[fn] = b
+    print(f"置くもの: mind/{fn} {len(b):,} バイト md5 {md5(b)[:10]}")
+for fn in ("index.php", "inc/lib.php", "inc/admin.php"):
+    r = subprocess.run(["php", "-l", str(REPO / "mind" / fn)], capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.exit(f"php -l で止める: {fn}\n{r.stdout}{r.stderr}")
+print("上書きしないもの: mind/config.php・mind/data/ の中身")
+if not a.go:
+    print("--go が無いので置いていない")
+    sys.exit(0)
+
+stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+f = ftplib.FTP(); f.encoding = "utf-8"
+f.connect(os.environ["FTP_HOST"], 21, timeout=60); f.login(os.environ["FTP_USER"], os.environ["FTP_PASS"])
+f.voidcmd("TYPE I")
+
+
+def exists(path):
+    try:
+        f.size(path); return True
+    except ftplib.error_perm:
+        return False
+
+
+def get(path):
+    b = bytearray(); f.retrbinary("RETR " + path, b.extend); return bytes(b)
+
+
+def mkd(path):
+    try:
+        f.mkd(path)
+    except ftplib.error_perm:
+        pass
+
+
+def mode_of(parent, name):
+    lines = []
+    f.retrlines("LIST " + parent, lines.append)
+    for ln in lines:
+        if ln.split()[-1] == name:
+            perm = ln.split()[0]
+            bits = perm[1:10]
+            val = 0
+            for i, ch in enumerate(bits):
+                if ch != "-":
+                    val |= 1 << (8 - i)
+            return perm, val
+    return None, None
+
+
+for d in (MIND, MIND + "/inc", MIND + "/data", MIND + "/data/bak"):
+    mkd(d)
+kvp, kvmode = mode_of(ROOT, "kv_data")
+mdp, mdmode = mode_of(MIND, "data")
+print(f"kv_data の権限 {kvp}・mind/data の権限 {mdp}")
+if kvmode is not None and mdmode != kvmode:
+    for d in ("data", "data/bak"):
+        try:
+            f.sendcmd(f"SITE CHMOD {kvmode:o} {MIND}/{d}")
+        except ftplib.error_perm as e:
+            print(f"権限を合わせられなかった {d}: {e}")
+    print(f"mind/data の権限を kv_data と同じ {kvmode:o} にした")
+if not exists(MIND + "/data/.htaccess"):
+    f.storbinary(f"STOR {MIND}/data/.htaccess", io.BytesIO(DATA_HTACCESS))
+    print("置いた data/.htaccess（外から読ませない）")
+
+for fn, b in local.items():
+    p = f"{MIND}/{fn}"
+    if exists(p):
+        old = get(p)
+        if old == b:
+            print(f"同じなので置かない: {fn}")
+            continue
+        bk = f"{MIND}/data/bak/{fn.replace('/', '_')}.bak-{stamp}"
+        f.storbinary("STOR " + bk, io.BytesIO(old))
+        print(f"控え data/bak/{fn.replace('/', '_')}.bak-{stamp}")
+    f.storbinary("STOR " + p, io.BytesIO(b))
+    print(f"置いた {fn}: md5 {'一致' if md5(get(p)) == md5(b) else '不一致'}")
+print("config.php: " + ("ある（触っていない）" if exists(MIND + "/config.php") else "まだ無い。人が config.php.example を見本に作って置く"))
+f.quit()
+
+
+def fetch(u):
+    try:
+        with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "kmind-deploy"}), timeout=30) as res:
+            return res.status, res.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+
+
+st, b = fetch(URL)
+print(f"{URL}: HTTP {st}・{'X-Direct Kurage Mind が出ている' if 'X-Direct Kurage Mind'.encode() in b else '本文を確かめて（' + b[:120].decode('utf-8', 'replace') + '）'}")
+for p in ("data/mind.sqlite", "data/.htaccess", "inc/lib.php", "config.php"):
+    st, b = fetch(URL + p)
+    print(f"{URL}{p}: HTTP {st}（403 か 404 なら外から読めない）")

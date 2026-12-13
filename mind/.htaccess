@@ -1,0 +1,30 @@
+# X-Direct Kurage Mind（https://www.exdirect.net/mind/）
+# heteml の既定は PHP 5.6。この1行が無いと型宣言も ?? も使えない。php-script が安全（kvcart の public/.htaccess と同じ）
+AddHandler php-script .php
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteBase /mind/
+# 本の中身・DB・設定・部品は外へ出さない
+RewriteRule ^(data|inc)(/|$) - [F,L]
+RewriteRule ^config\.php$ - [F,L]
+# 実在するファイルはそのまま（index.php）
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^ - [L]
+# それ以外は全部 index.php へ
+RewriteRule ^ index.php [QSA,L]
+</IfModule>
+
+# rewrite が効かない環境の保険
+<FilesMatch "\.(sqlite|sqlite-wal|sqlite-shm|sqlite-journal|bak|example)$">
+  Require all denied
+</FilesMatch>
+<Files "config.php">
+  Require all denied
+</Files>
+
+<IfModule mod_headers.c>
+  Header always unset X-Powered-By
+  Header unset X-Powered-By
+</IfModule>

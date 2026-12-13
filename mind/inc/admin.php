@@ -1,0 +1,258 @@
+<?php
+/**
+ * X-Direct Kurage Mind — 管理画面（/mind/admin）と、道具から呼ぶ入口（/mind/admin/api）。
+ *
+ *   - パスワードは config.php の MIND_ADMIN_HASH（password_hash() の値）と password_verify で照合する。空なら入れない。
+ *   - /mind/admin/api は、ヘッダー X-Mind-Token が config.php の MIND_API_TOKEN と同じときだけ動く（空なら閉じる）。
+ *     scripts/invite.py --api と scripts/put_version.py --register が使う。
+ *     （heteml は FastCGI で Authorization ヘッダーが落ちるので、自前のヘッダーにしている）
+ *   - メールは送らない（招待の URL を出すだけ。送るのは人が確かめてから別にやる）。
+ */
+declare(strict_types=1);
+
+if (!defined('MIND_BOOT')) { http_response_code(404); exit; }
+
+function mind_admin_session(): void
+{
+    if (session_status() === PHP_SESSION_ACTIVE) { return; }
+    $dir = MIND_DATA . '/sessions';
+    if (!is_dir($dir)) { @mkdir($dir, 0700, true); }
+    if (is_dir($dir) && is_writable($dir)) { session_save_path($dir); }
+    session_name('MINDADM');
+    session_set_cookie_params(['lifetime' => 0, 'path' => MIND_BASE . '/admin',
+        'secure' => (($_SERVER['HTTPS'] ?? '') !== '' && $_SERVER['HTTPS'] !== 'off'), 'httponly' => true, 'samesite' => 'Strict']);
+    session_start();
+    if (empty($_SESSION['csrf'])) { $_SESSION['csrf'] = bin2hex(random_bytes(16)); }
+}
+
+function mind_csrf_ok(): bool
+{
+    return isset($_POST['csrf'], $_SESSION['csrf']) && hash_equals((string)$_SESSION['csrf'], (string)$_POST['csrf']);
+}
+
+function mind_csrf_field(): string
+{
+    return '<input type="hidden" name="csrf" value="' . h((string)$_SESSION['csrf']) . '">';
+}
+
+/* ------------------------------------------------------------------
+ * /mind/admin/api
+ * ------------------------------------------------------------------ */
+
+function mind_admin_api(): void
+{
+    mind_nocache();
+    header('Content-Type: application/json; charset=utf-8');
+    $out = function (int $code, array $j): void {
+        http_response_code($code);
+        echo json_encode($j, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    };
+    $tok = (string)($_SERVER['HTTP_X_MIND_TOKEN'] ?? '');
+    if (MIND_API_TOKEN === '' || strlen(MIND_API_TOKEN) < 24 || !hash_equals(MIND_API_TOKEN, $tok)) {
+        usleep(300000);
+        $out(403, ['ok' => false, 'error' => 'forbidden']);
+        return;
+    }
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { $out(405, ['ok' => false, 'error' => 'POST で']); return; }
+    $in = json_decode((string)file_get_contents('php://input'), true);
+    if (!is_array($in)) { $out(400, ['ok' => false, 'error' => 'JSON で送ってください']); return; }
+    try {
+        $res = mind_api_dispatch($in);
+        $out($res['ok'] ? 200 : 400, $res);
+    } catch (InvalidArgumentException $e) {
+        $out(400, ['ok' => false, 'error' => $e->getMessage()]);
+    }
+}
+
+/** 道具の入口の中身（/mind/admin/api と scripts/mind_cli.php が同じものを使う）。 */
+function mind_api_dispatch(array $in): array
+{
+    switch ((string)($in['action'] ?? '')) {
+        case 'invite':
+            $days = isset($in['days']) && $in['days'] !== '' && $in['days'] !== null ? (int)$in['days'] : null;
+            $r = mind_reader_create((string)($in['book'] ?? ''), 'invite', (string)($in['name'] ?? ''), (string)($in['company'] ?? ''),
+                (string)($in['email'] ?? ''), $days, (string)($in['note'] ?? ''));
+            return ['ok' => true, 'id' => (int)$r['id'], 'no' => mind_reader_no($r), 'url' => mind_reader_url($r), 'expires_at' => $r['expires_at']];
+        case 'book':
+            $b = mind_book_save((string)($in['slug'] ?? ''), (string)($in['title'] ?? ''), (int)($in['price_yen'] ?? 0),
+                (string)($in['status'] ?? 'public'), isset($in['description']) ? (string)$in['description'] : null);
+            return ['ok' => true, 'book' => $b];
+        case 'version':
+            $v = mind_version_add((string)($in['book'] ?? ''), (string)($in['version'] ?? ''), (string)($in['label'] ?? ''),
+                !empty($in['is_draft']), (string)($in['published_at'] ?? ''));
+            return ['ok' => true, 'version' => $v];
+    }
+    return ['ok' => false, 'error' => 'action は invite・book・version のどれか'];
+}
+
+/* ------------------------------------------------------------------
+ * /mind/admin
+ * ------------------------------------------------------------------ */
+
+function mind_admin(): void
+{
+    mind_nocache();
+    mind_admin_session();
+    $msg = ''; $err = '';
+    $post = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
+
+    if (empty($_SESSION['mind_admin'])) {
+        if ($post && isset($_POST['password'])) {
+            if (MIND_ADMIN_HASH !== '' && mind_csrf_ok() && password_verify((string)$_POST['password'], MIND_ADMIN_HASH)) {
+                session_regenerate_id(true);
+                $_SESSION['mind_admin'] = 1;
+                header('Location: ' . mind_url('admin'), true, 303);
+                return;
+            }
+            usleep(800000);
+            $err = MIND_ADMIN_HASH === '' ? 'config.php に MIND_ADMIN_HASH がありません。' : 'パスワードが違います。';
+        }
+        http_response_code($err !== '' ? 403 : 200);
+        mind_head('管理画面｜' . MIND_NAME, ['noindex' => true]);
+        echo '<div class="wrap" style="max-width:480px"><h1>管理画面</h1>' . ($err !== '' ? '<div class="alert">' . h($err) . '</div>' : '')
+            . '<form class="f panel" method="post" action="' . h(mind_url('admin')) . '">' . mind_csrf_field()
+            . '<label>パスワード<input type="password" name="password" required autocomplete="current-password"></label>'
+            . '<p style="margin:14px 0 0"><button class="btn" type="submit">入る</button></p></form></div>';
+        mind_foot();
+        return;
+    }
+
+    if ($post) {
+        if (!mind_csrf_ok()) {
+            $err = '画面が古くなりました。開き直してからもう一度お試しください。';
+        } else {
+            try {
+                $a = (string)($_POST['do'] ?? '');
+                if ($a === 'logout') {
+                    $_SESSION = [];
+                    session_destroy();
+                    header('Location: ' . mind_url('admin'), true, 303);
+                    return;
+                } elseif ($a === 'book') {
+                    mind_book_save(strtolower(trim((string)$_POST['slug'])), (string)$_POST['title'], (int)$_POST['price_yen'],
+                        (string)($_POST['status'] ?? 'public'), (string)($_POST['description'] ?? ''));
+                    $msg = '本を保存しました。';
+                } elseif ($a === 'version') {
+                    $pub = trim(str_replace('T', ' ', (string)($_POST['published_at'] ?? '')));
+                    mind_version_add((string)$_POST['book'], trim((string)$_POST['version']), (string)$_POST['label'], !empty($_POST['is_draft']), $pub);
+                    $msg = '版を保存しました。';
+                } elseif ($a === 'invite') {
+                    $days = trim((string)($_POST['days'] ?? ''));
+                    $r = mind_reader_create((string)$_POST['book'], 'invite', (string)$_POST['name'], (string)($_POST['company'] ?? ''),
+                        (string)($_POST['email'] ?? ''), $days === '' ? null : (int)$days, (string)($_POST['note'] ?? ''));
+                    $msg = '招待を作りました（' . mind_reader_no($r) . '）。URL: ' . mind_reader_url($r) . '　※メールは送っていません。';
+                } elseif ($a === 'revoke' || $a === 'unrevoke') {
+                    mind_db()->prepare('UPDATE readers SET revoked=? WHERE id=?')->execute([$a === 'revoke' ? 1 : 0, (int)$_POST['id']]);
+                    $msg = mind_reader_no(['id' => (int)$_POST['id']]) . ($a === 'revoke' ? ' を取り消しました。' : ' を元に戻しました。');
+                }
+            } catch (InvalidArgumentException $e) {
+                $err = $e->getMessage();
+            }
+        }
+    }
+
+    $books = mind_books();
+    $since = date('Y-m-d H:i:s', time() - MIND_IP_DAYS * 86400);
+    $st = mind_db()->prepare('SELECT r.*, COUNT(v.id) n, MAX(v.viewed_at) last_at,
+                                     COUNT(DISTINCT CASE WHEN v.viewed_at>=? THEN v.ip END) ip7, COUNT(DISTINCT v.ip) ip_all
+                              FROM readers r LEFT JOIN views v ON v.reader_id=r.id GROUP BY r.id ORDER BY r.id DESC LIMIT 2000');
+    $st->execute([$since]);
+    $readers = $st->fetchAll();
+    $purchases = mind_db()->query('SELECT p.*, r.name, r.company FROM purchases p LEFT JOIN readers r ON r.id=p.reader_id ORDER BY p.id DESC LIMIT 500')->fetchAll();
+    $latest = [];
+    foreach ($books as $b) { $latest[$b['slug']] = mind_latest($b['slug']); }
+
+    mind_head('管理画面｜' . MIND_NAME, ['noindex' => true]);
+    echo '<div class="wrap" style="max-width:1200px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h1 style="margin:0">管理画面</h1>'
+        . '<form method="post" action="' . h(mind_url('admin')) . '">' . mind_csrf_field() . '<button class="btn gray" name="do" value="logout">出る</button></form></div>'
+        . '<p class="src"><a href="#books">本と版</a>｜<a href="#readers">読む権利</a>｜<a href="#purchases">購入</a></p>';
+    if ($msg !== '') { echo '<div class="note" style="overflow-wrap:anywhere">' . h($msg) . '</div>'; }
+    if ($err !== '') { echo '<div class="alert">' . h($err) . '</div>'; }
+
+    // ---- 本と版 ----
+    echo '<h2 id="books">本と版</h2><div class="scroll"><table class="t"><tr><th>slug</th><th>書名</th><th>価格（税込）</th><th>状態</th><th>版（新しい順）</th><th>いま読まれる版</th></tr>';
+    if (!$books) { echo '<tr><td colspan="6" class="src">まだありません。</td></tr>'; }
+    foreach ($books as $b) {
+        $vs = [];
+        foreach (mind_versions($b['slug']) as $v) {
+            $has = is_file(mind_version_dir($v) . '/index.html');
+            $vs[] = h($v['version']) . '「' . h($v['label']) . '」' . ((int)$v['is_draft'] ? '下書き' : '<b>完全版</b>') . ' 公開 ' . h(substr((string)$v['published_at'], 0, 16))
+                . ($has ? '' : ' <span class="warn">本文がない</span>');
+        }
+        $lv = $latest[$b['slug']];
+        echo '<tr><td><a href="' . h(mind_url($b['slug'])) . '">' . h($b['slug']) . '</a></td><td>' . h($b['title']) . '</td><td>' . number_format((int)$b['price_yen']) . '円</td>'
+            . '<td>' . ($b['status'] === 'public' ? '公開' : '紹介を出さない') . '</td><td style="font-size:13px">' . ($vs ? implode('<br>', $vs) : '<span class="src">まだ無い</span>') . '</td>'
+            . '<td>' . ($lv ? h($lv['label']) . ((int)$lv['is_draft'] ? '（招待も読める）' : '（購入の人だけ）') : '—') . '</td></tr>';
+    }
+    echo '</table></div>';
+    $bookOpts = '';
+    foreach ($books as $b) { $bookOpts .= '<option value="' . h($b['slug']) . '">' . h($b['slug'] . '：' . $b['title']) . '</option>'; }
+    $first = $books[0] ?? ['slug' => '', 'title' => '', 'price_yen' => 3000, 'status' => 'public', 'description' => ''];
+    echo '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px">'
+        . '<form class="f panel" method="post" action="' . h(mind_url('admin')) . '#books">' . mind_csrf_field() . '<input type="hidden" name="do" value="book">'
+        . '<b>本を作る・直す（同じ slug は上書き）</b>'
+        . '<label>slug<input name="slug" required pattern="[a-z0-9][a-z0-9\-]{0,59}" value="' . h($first['slug']) . '"></label>'
+        . '<label>書名<input name="title" required value="' . h($first['title']) . '"></label>'
+        . '<label>価格（円・税込）<input type="number" name="price_yen" min="0" step="1" required value="' . (int)$first['price_yen'] . '"></label>'
+        . '<label>状態<select name="status"><option value="public"' . ($first['status'] === 'public' ? ' selected' : '') . '>公開（紹介と購入を出す）</option>'
+        . '<option value="hidden"' . ($first['status'] === 'hidden' ? ' selected' : '') . '>紹介を出さない（読む権利は生きる）</option></select></label>'
+        . '<label>説明（紹介ページに出す・本文は出さない）<textarea name="description" rows="4">' . h($first['description']) . '</textarea></label>'
+        . '<p style="margin:12px 0 0"><button class="btn" type="submit">保存する</button></p></form>'
+        . '<form class="f panel" method="post" action="' . h(mind_url('admin')) . '#books">' . mind_csrf_field() . '<input type="hidden" name="do" value="version">'
+        . '<b>版を足す・直す</b><p class="src" style="margin:4px 0 0">本文は先に scripts/put_version.py で data/books/&lt;slug&gt;/&lt;版&gt;/ に置きます。</p>'
+        . '<label>本<select name="book">' . $bookOpts . '</select></label>'
+        . '<label>版（例 0.2・1.0）<input name="version" required pattern="[0-9]{1,3}(\.[0-9]{1,3}){0,3}"></label>'
+        . '<label>版の表示（例 下書き 0.2版・1.0版）<input name="label" required></label>'
+        . '<label style="font-weight:400"><input type="checkbox" name="is_draft" value="1" checked> 下書き（招待の人も読める）。外すと購入の人だけ</label>'
+        . '<label>公開日時（空なら今）<input name="published_at" placeholder="2026-12-20 09:00"></label>'
+        . '<p style="margin:12px 0 0"><button class="btn" type="submit">保存する</button></p></form>'
+        . '<form class="f panel" method="post" action="' . h(mind_url('admin')) . '#readers">' . mind_csrf_field() . '<input type="hidden" name="do" value="invite">'
+        . '<b>招待を作る（メールは送らない）</b>'
+        . '<label>本<select name="book">' . $bookOpts . '</select></label>'
+        . '<label>お名前<input name="name" required maxlength="80"></label>'
+        . '<label>会社名<input name="company" maxlength="120"></label>'
+        . '<label>メール<input type="email" name="email" maxlength="200"></label>'
+        . '<label>期限（日数・空なら期限なし）<input type="number" name="days" min="1" step="1"></label>'
+        . '<label>メモ<input name="note" maxlength="500"></label>'
+        . '<p style="margin:12px 0 0"><button class="btn" type="submit">招待を作る</button></p></form></div>';
+
+    // ---- 読む権利 ----
+    $now = mind_now();
+    echo '<h2 id="readers">読む権利</h2><p class="src">' . MIND_IP_DAYS . '日の間に ' . MIND_IP_WARN . 'つ以上の IP から読まれたものに「IPが多い」の印を付けます（社外に共有されているかもしれません）。</p>'
+        . '<div class="scroll"><table class="t" style="min-width:1500px"><tr><th>番号</th><th>種類</th><th>本</th><th>お名前・会社</th><th>メール</th><th>作った日</th><th>期限</th><th>最後に読んだ日</th><th>閲覧数</th><th>IP（' . MIND_IP_DAYS . '日／全期間）</th><th>状態</th><th>URL</th><th></th></tr>';
+    if (!$readers) { echo '<tr><td colspan="13" class="src">まだありません。</td></tr>'; }
+    foreach ($readers as $r) {
+        $warn = (int)$r['ip7'] >= MIND_IP_WARN;
+        $lv = $latest[$r['book_slug']] ?? null;
+        $state = (int)$r['revoked'] ? '<span style="color:#b3261e">取り消し</span>'
+            : ((!empty($r['expires_at']) && $r['expires_at'] < $now) ? '<span style="color:#b3261e">期限切れ</span>'
+            : (($r['kind'] === 'invite' && $lv && !(int)$lv['is_draft']) ? '<span style="color:#8a5a00">完全版は読めない</span>' : '読める'));
+        echo '<tr' . ($warn ? ' style="background:#fde8e7"' : '') . '><td style="white-space:nowrap">' . h(mind_reader_no($r)) . ($warn ? ' <span class="warn">IPが多い</span>' : '') . '</td>'
+            . '<td>' . ($r['kind'] === 'purchase' ? '<b>購入</b>' : '招待') . '</td><td>' . h($r['book_slug']) . '</td>'
+            . '<td>' . h($r['name']) . '<br><span class="src">' . h($r['company']) . '</span></td><td style="font-size:12.5px;white-space:nowrap">' . h($r['email']) . '</td>'
+            . '<td class="src" style="white-space:nowrap">' . h(substr((string)$r['created_at'], 0, 16)) . '</td>'
+            . '<td class="src" style="white-space:nowrap">' . h($r['expires_at'] ? substr((string)$r['expires_at'], 0, 10) : 'なし') . '</td>'
+            . '<td class="src" style="white-space:nowrap">' . h($r['last_at'] ? substr((string)$r['last_at'], 0, 16) : '—') . '</td>'
+            . '<td>' . (int)$r['n'] . '</td><td><b>' . (int)$r['ip7'] . '</b>／' . (int)$r['ip_all'] . '</td><td style="white-space:nowrap">' . $state . '</td>'
+            . '<td><input readonly onfocus="this.select()" value="' . h(mind_reader_url($r)) . '" style="width:300px;font-size:12px;padding:4px 6px;border:1px solid #cfdae4;border-radius:6px">'
+            . ($r['note'] !== '' ? '<br><span class="src" style="font-size:12px">' . h($r['note']) . '</span>' : '') . '</td>'
+            . '<td style="white-space:nowrap"><form method="post" action="' . h(mind_url('admin')) . '#readers">' . mind_csrf_field() . '<input type="hidden" name="id" value="' . (int)$r['id'] . '">'
+            . ((int)$r['revoked'] ? '<button class="btn gray" style="padding:4px 10px;font-size:13px" name="do" value="unrevoke">戻す</button>'
+                                   : '<button class="btn gray" style="padding:4px 10px;font-size:13px" name="do" value="revoke" onclick="return confirm(\'取り消しますか？\')">取り消す</button>')
+            . '</form></td></tr>';
+    }
+    echo '</table></div>';
+
+    // ---- 購入 ----
+    echo '<h2 id="purchases">購入</h2><div class="scroll"><table class="t"><tr><th>日時</th><th>本</th><th>番号</th><th>お名前・会社</th><th>メール</th><th>金額</th><th>メール送信</th><th>Stripe</th></tr>';
+    if (!$purchases) { echo '<tr><td colspan="8" class="src">まだありません。</td></tr>'; }
+    foreach ($purchases as $p) {
+        echo '<tr><td class="src" style="white-space:nowrap">' . h(substr((string)$p['created_at'], 0, 16)) . '</td><td>' . h($p['book_slug']) . '</td>'
+            . '<td style="white-space:nowrap">' . h(mind_reader_no(['id' => (int)$p['reader_id']])) . '</td>'
+            . '<td>' . h((string)$p['name']) . '<br><span class="src">' . h((string)$p['company']) . '</span></td><td style="font-size:12.5px">' . h($p['email']) . '</td>'
+            . '<td style="white-space:nowrap">' . number_format((int)$p['amount']) . '円</td><td>' . ((int)$p['mail_ok'] ? '送った' : '<span style="color:#b3261e">送れていない</span>') . '</td>'
+            . '<td style="font-size:11.5px;overflow-wrap:anywhere;word-break:break-all;max-width:220px">' . h($p['session_id']) . '</td></tr>';
+    }
+    echo '</table></div></div>';
+    mind_foot();
+}

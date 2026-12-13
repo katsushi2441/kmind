@@ -1,0 +1,27 @@
+<?php
+/**
+ * X-Direct Kurage Mind — 設定。**このファイルは Git に入れない**（config.php にコピーして、人が値を入れる）。
+ * 書かなかったものは inc/lib.php の既定が使われる。
+ */
+declare(strict_types=1);
+
+// 管理画面（/mind/admin）のパスワード。password_hash() の値を入れる。空なら管理画面に入れない。
+//   php -r 'echo password_hash("ここにパスワード", PASSWORD_DEFAULT), "\n";'
+define('MIND_ADMIN_HASH', '');
+
+// 道具（scripts/invite.py --api・scripts/put_version.py --register）の合言葉。24字以上。空なら /mind/admin/api は閉じる。
+//   php -r 'echo bin2hex(random_bytes(24)), "\n";'
+// 手元では環境変数 MIND_API_TOKEN に同じ値を入れて道具を使う。
+define('MIND_API_TOKEN', '');
+
+// 購入メールの差出人と BCC（既定 info@exdirect.net）
+// define('MIND_MAIL_FROM', 'info@exdirect.net');
+// define('MIND_MAIL_BCC', 'info@exdirect.net');
+
+// Stripe の秘密鍵。**本番は空のまま**にすると kvcart の設定（../kv_config.php の $KV_STRIPE['secret']）を読む。
+// define('MIND_STRIPE_SECRET', '');
+// define('MIND_STRIPE_API', 'https://api.stripe.com/v1');   // 試験では手元の偽のサーバーに差し替える
+
+// 公開の場所（URL の組み立てとメールに使う）
+// define('MIND_SITE', 'https://www.exdirect.net');
+// define('MIND_BASE', '/mind');

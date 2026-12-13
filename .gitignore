@@ -1,0 +1,6 @@
+# 設定（パスワード・合言葉）と、本の中身・DB（有料なので絶対に commit しない）
+mind/config.php
+mind/data/
+# 試験の写し・画面の写真（本文が写る）
+outputs/
+__pycache__/

@@ -1,0 +1,533 @@
+#!/usr/bin/env python3
+"""X-Direct Kurage Mind の通しの試験。本番には触れない・Stripe の本物の API は呼ばない。
+
+  cd /home/kojima/work/kmind
+  /usr/bin/python3 tests/e2e.py            # MIND_SHOTS=0 で画面の写真と印刷の PDF を省く
+
+やること:
+  1. outputs/testroot/ に本番と同じ形の写し（mind/・../kv_config.php（偽の鍵）・/img/brand/）を作る
+  2. 偽の Stripe（tests/fake_stripe.py）と php -S を 18300 番台の空いているポートで起こす
+     （php は sendmail_path で購入メールを outputs/test/mail.log に捕まえる）
+  3. 確かめる（下の check の名前のとおり）
+  4. 起こしたプロセスを PID で止める
+"""
+import concurrent.futures, datetime, glob, hashlib, http.client, json, os, re, secrets, shutil, sqlite3, subprocess, sys, tempfile, time
+import email, email.header, email.policy
+import urllib.parse
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+OUT = REPO / "outputs"
+TR = OUT / "testroot"
+TD = OUT / "test"
+SHOTS = OUT / "shots"
+DATA = TR / "mind" / "data"
+DB = DATA / "mind.sqlite"
+MAIL = TD / "mail.log"
+PY = "/usr/bin/python3"
+SLUG, SLUG2 = "ai-kiban", "test-other"
+TITLE = "AIシステム基盤の作り方"
+PHRASE = "AIの活用には、4つの段階がある"   # 本文の h2 にしかない（紹介ページの目次は h1 だけ）
+KV_KEY = "sk_test_mindfake_" + secrets.token_hex(8)   # 偽の ../kv_config.php に入れる鍵
+API_TOKEN = secrets.token_hex(24)
+ADMIN_PASS = "mind-test-" + secrets.token_hex(4)
+CO, NM, EM = "試験商事株式会社", "試験 太郎", "taro@example.invalid"
+fails = []
+procs = []
+
+
+def check(name, ok, extra=""):
+    print(("OK  " if ok else "NG  ") + name + (f"  {extra}" if extra else ""), flush=True)
+    if not ok:
+        fails.append(name)
+
+
+def free_ports(n):
+    used = subprocess.run(["ss", "-ltn"], capture_output=True, text=True).stdout
+    out = []
+    for p in range(18300, 18400):
+        if f":{p} " not in used:
+            out.append(p)
+            if len(out) == n:
+                return out
+    sys.exit("18300 番台に空きが無い")
+
+
+SP, PP = free_ports(2)   # 偽の Stripe・php -S
+ORIGIN = f"http://127.0.0.1:{PP}"
+
+
+def req(method, path, body=None, headers=None, port=None):
+    c = http.client.HTTPConnection("127.0.0.1", port or PP, timeout=30)
+    h = dict(headers or {})
+    if isinstance(body, dict):
+        body = urllib.parse.urlencode(body)
+        h.setdefault("Content-Type", "application/x-www-form-urlencoded")
+    c.putrequest(method, path, skip_accept_encoding=True)
+    for k, v in h.items():
+        c.putheader(k, v)
+    if body is not None:
+        b = body.encode("utf-8") if isinstance(body, str) else body
+        c.putheader("Content-Length", str(len(b)))
+        c.endheaders(b)
+    else:
+        c.endheaders()
+    r = c.getresponse()
+    data = r.read()
+    hd = r.getheaders()
+    c.close()
+    return r.status, hd, data
+
+
+def hget(hd, name):
+    return [v for k, v in hd if k.lower() == name.lower()]
+
+
+def get(path, cookie=None):
+    st, hd, b = req("GET", path, headers={"Cookie": cookie} if cookie else None)
+    return st, hd, b.decode("utf-8", "replace") if not b[:3] == b"\xff\xd8\xff" else b
+
+
+def db():
+    c = sqlite3.connect(DB)
+    c.row_factory = sqlite3.Row
+    return c
+
+
+def q1(sql, *a):
+    with db() as c:
+        return c.execute(sql, a).fetchone()[0]
+
+
+def tok_of(url):
+    return re.search(r"[?&]k=([a-f0-9]+)", url).group(1)
+
+
+def read_url(slug, tok=None):
+    return f"/mind/read/{slug}" + (f"?k={tok}" if tok else "")
+
+
+def mails():
+    if not MAIL.exists():
+        return []
+    raw = MAIL.read_bytes()
+    parts = [p for p in re.split(rb"(?m)^(?=To: )", raw) if p.strip()]
+    return [email.message_from_bytes(p, policy=email.policy.default) for p in parts]
+
+
+def run(cmd, **kw):
+    return subprocess.run(cmd, capture_output=True, text=True, cwd=REPO, **kw)
+
+
+# ---------------------------------------------------------------- 写しを作る
+if TR.exists():
+    shutil.rmtree(TR)
+if TD.exists():
+    shutil.rmtree(TD)
+TD.mkdir(parents=True)
+SHOTS.mkdir(parents=True, exist_ok=True)
+shutil.copytree(REPO / "mind", TR / "mind", ignore=shutil.ignore_patterns("config.php", "data"))
+(TR / "img" / "brand").mkdir(parents=True)
+for fn in ("exbridge-logo.svg", "kurage-mascot.webp", "favicon.png"):
+    shutil.copy("/home/kojima/work/kvcart/public/img/brand/" + fn, TR / "img" / "brand" / fn)
+# 本番の kvcart の設定と同じ形（$KV_STRIPE['secret']）の偽物。mind は MIND_STRIPE_SECRET が空ならここを読む
+(TR / "kv_config.php").write_text("<?php\ndeclare(strict_types=1);\ndefine('KV_BASE', '');\n$KV_SHOP = ['name' => 'X-Direct'];\n"
+                                  f"$KV_STRIPE = ['publishable' => '', 'secret' => '{KV_KEY}', 'webhook' => ''];\n$KV_ADMIN = ['user' => 'admin', 'hash' => ''];\n")
+ahash = run(["php", "-r", f"echo password_hash('{ADMIN_PASS}', PASSWORD_DEFAULT);"]).stdout.strip()
+(TR / "mind" / "config.php").write_text("<?php\ndeclare(strict_types=1);\n"
+                                        f"define('MIND_ADMIN_HASH', '{ahash}');\ndefine('MIND_API_TOKEN', '{API_TOKEN}');\n"
+                                        f"define('MIND_SITE', '{ORIGIN}');\ndefine('MIND_STRIPE_API', 'http://127.0.0.1:{SP}/v1');\n")
+
+# php -l
+for f in sorted(glob.glob(str(REPO / "mind/**/*.php"), recursive=True)) + [str(REPO / "scripts/mind_cli.php"), str(REPO / "tests/router.php")]:
+    r = run(["php", "-l", f])
+    check(f"php -l {Path(f).relative_to(REPO)}", r.returncode == 0, r.stdout.strip()[:80])
+
+# 本を置く（0.1・下書き）と、別の本（トークンが本をまたがないことを見る）
+r = run([PY, "scripts/put_version.py", "--book", SLUG, "--version", "0.1", "--label", "下書き 0.1版", "--title", TITLE, "--price", "3000",
+         "--data", str(DATA), "--site", ORIGIN])
+print(r.stdout + r.stderr)
+check("put_version.py で 0.1（下書き）を置いて登録", r.returncode == 0 and "登録 version: OK" in r.stdout)
+r = run([PY, "scripts/put_version.py", "--book", SLUG2, "--version", "0.1", "--label", "下書き 0.1版", "--title", "試験の別の本", "--price", "1000",
+         "--data", str(DATA), "--site", ORIGIN])
+check("別の本も置ける", r.returncode == 0)
+check("本の中身は data/books/<slug>/<version>/ に（画像も）", (DATA / "books" / SLUG / "0.1" / "index.html").is_file() and (DATA / "books" / SLUG / "0.1" / "images" / "cover.jpg").is_file())
+r = run([PY, "scripts/put_version.py", "--book", SLUG, "--version", "0.1", "--label", "x", "--ftp"])
+check("put_version.py --ftp は --go が無ければ置かない（本番に繋がない）", r.returncode == 0 and "--go が無いので置いていない" in r.stdout)
+orig_img = (DATA / "books" / SLUG / "0.1" / "images" / "cover.jpg").read_bytes()
+
+# ---------------------------------------------------------------- サーバーを起こす
+procs.append(subprocess.Popen([PY, str(REPO / "tests/fake_stripe.py"), str(SP), KV_KEY], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True))
+PHP_ARGS = ["php", "-d", f"sendmail_path=tee -a {MAIL} >/dev/null", "-d", "display_errors=0", "-d", f"error_log={TD / 'php_error.log'}"]
+procs.append(subprocess.Popen(PHP_ARGS + ["-S", f"127.0.0.1:{PP}", "-t", str(TR), str(REPO / "tests/router.php")],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True))
+print(f"偽の Stripe :{SP}（PID {procs[0].pid}）・php -S :{PP}（PID {procs[1].pid}）")
+
+
+def stop(p):
+    import signal
+    try:
+        os.killpg(p.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        return
+    try:
+        p.wait(5)
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+
+
+def php_server(workers=0):
+    """php -S を起こす。workers>0 なら PHP_CLI_SERVER_WORKERS で本当に並べて動かす
+    （Chrome は worker 版の php -S で画像の読み込みが止まるので、画面の試験はふつうの版で）。"""
+    p = subprocess.Popen(PHP_ARGS + ["-S", f"127.0.0.1:{PP}", "-t", str(TR), str(REPO / "tests/router.php")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         env=dict(os.environ, **({"PHP_CLI_SERVER_WORKERS": str(workers)} if workers else {})), start_new_session=True)
+    procs.append(p)
+    for _ in range(50):
+        try:
+            req("GET", "/mind/")
+            break
+        except OSError:
+            time.sleep(0.2)
+    return p
+
+
+for _ in range(50):
+    try:
+        req("GET", "/_ctl/log", port=SP); req("GET", "/mind/")
+        break
+    except OSError:
+        time.sleep(0.2)
+
+
+def stripe_log():
+    return json.loads(req("GET", "/_ctl/log", port=SP)[2])
+
+
+def stripe_paid(sid):
+    return req("POST", f"/_ctl/paid/{sid}", body="", port=SP)[0] == 200
+
+
+def shot(name, path, cookie_tok=None, admin=False, pdf=False):
+    if os.environ.get("MIND_SHOTS") == "0":
+        return
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        br = p.chromium.launch(headless=True)   # 新しいヘッドレス。既存の Chrome のプロファイルは開かない
+        for w in (390, 1280):
+            ctx = br.new_context(viewport={"width": w, "height": 900}, device_scale_factor=1)
+            if cookie_tok:
+                ctx.add_cookies([{"name": cookie_tok[0], "value": cookie_tok[1], "url": ORIGIN + "/mind/"}])
+            pg = ctx.new_page()
+            if admin:
+                pg.goto(ORIGIN + "/mind/admin")
+                pg.fill("input[name=password]", ADMIN_PASS)
+                pg.click("button[type=submit]")
+                pg.wait_for_load_state("load")
+            pg.goto(ORIGIN + path, wait_until="load")
+            pg.wait_for_timeout(200)
+            over = pg.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+            check(f"画面 {name} {w}px 横にはみ出さない", over <= 0, f"はみ出し {over}px")
+            if name.startswith("read"):
+                pg.evaluate("window.scrollTo(0, document.body.scrollHeight * 0.3)")
+                pg.wait_for_timeout(200)
+                pg.screenshot(path=str(SHOTS / f"{name}-{w}-mid.png"))
+                pg.evaluate("window.scrollTo(0, 0)")
+            pg.screenshot(path=str(SHOTS / f"{name}-{w}.png"), full_page=not name.startswith("read"))
+            if pdf and w == 1280:
+                pg.emulate_media(media="print")
+                pdf1 = SHOTS / f"{name}-print.pdf"
+                pg.pdf(path=str(pdf1), format="A4", print_background=False)   # 「背景のグラフィック」を切った印刷でも出るか
+                pg.add_style_tag(content=".mdbk-wm{display:none!important}")
+                pdf0 = TD / f"{name}-print-nowm.pdf"
+                pg.pdf(path=str(pdf0), format="A4", print_background=False)
+                from PIL import Image, ImageChops
+                with tempfile.TemporaryDirectory(dir=TD) as td:
+                    subprocess.run(["pdftoppm", "-gray", "-r", "30", str(pdf1), os.path.join(td, "a")], check=True)
+                    subprocess.run(["pdftoppm", "-gray", "-r", "30", str(pdf0), os.path.join(td, "b")], check=True)
+                    A = sorted(glob.glob(os.path.join(td, "a-*.pgm"))); B = sorted(glob.glob(os.path.join(td, "b-*.pgm")))
+                    diff = [sum(1 for v in ImageChops.difference(Image.open(fa), Image.open(fb)).getdata() if v > 6) for fa, fb in zip(A, B)]
+                with_wm = sum(1 for n in diff if n > 200)
+                check(f"印刷（PDF）の全ページに透かし（{name}）", len(A) == len(B) and len(A) > 5 and with_wm == len(A),
+                      f"{with_wm}/{len(A)} ページ（違う画素の最少 {min(diff) if diff else 0}）")
+                txt = subprocess.run(["pdftotext", "-l", "1", str(pdf1), "-"], capture_output=True, text=True).stdout
+                check(f"印刷の1ページ目の文字に透かし（会社名・版）（{name}）", CO in txt.replace(" ", "").replace("　", "") or CO in txt, "")
+                subprocess.run(["pdftoppm", "-png", "-r", "60", "-f", "3", "-l", "3", str(pdf1), str(SHOTS / f"{name}-print-p")], check=False)
+            ctx.close()
+        br.close()
+
+
+try:
+    today = datetime.date.today().isoformat()
+    # ---------------------------------------------------------------- 紹介ページ
+    for path in ("/mind/", f"/mind/{SLUG}"):
+        st, hd, h = get(path)
+        check(f"紹介 {path}: 200・書名・版・価格（税込）・購入ボタン", st == 200 and TITLE in h and "下書き 0.1版" in h and "3,000円" in h and "（税込）" in h
+              and "この本を応援して購入する" in h and f'href="/mind/buy/{SLUG}"' in h, f"HTTP {st}")
+        if path != "/mind/":   # 本が2冊（試験の別の本）あるので /mind/ は一覧。1冊ならその本の紹介になる
+            check(f"紹介 {path}: 目次（h1 の一覧）", "第1章　人をむしばむ働き方" in h and "付録D　失敗と決まり集" in h)
+        check(f"紹介 {path}: 本文が出ない", PHRASE not in h and "mdbk-wm" not in h and "/read/" not in h and "<main" not in h)
+        check(f"紹介 {path}: 検索に出してよい（noindex なし・canonical あり）", "noindex" not in h and not hget(hd, "X-Robots-Tag") and 'rel="canonical"' in h)
+        check(f"紹介 {path}: ヘッダーにロゴと「X-Direct Kurage Mind」", '/img/brand/exbridge-logo.svg' in h and "X-Direct Kurage Mind" in h)
+    st, _, h = get("/mind/no-such-book")
+    check("知らない本の紹介は 404", st == 404)
+    st, _, h = get(f"/mind/{SLUG2}")
+    check("別の本の紹介も出る", st == 200 and "試験の別の本" in h)
+
+    # ---------------------------------------------------------------- 招待を作る
+    r = run([PY, "scripts/invite.py", "--book", SLUG, "--name", NM, "--company", CO, "--email", EM, "--data", str(DATA), "--site", ORIGIN])
+    check("invite.py（引数）で招待を作って URL を出す", r.returncode == 0 and f"{ORIGIN}/mind/read/{SLUG}?k=" in r.stdout and "メールは送っていません" in r.stderr, r.stderr.strip())
+    inv = tok_of(r.stdout)
+    inv_id = q1("SELECT id FROM readers WHERE token=?", inv)
+    check("トークンは推測できない長さ（40桁の16進・160ビット）", re.fullmatch(r"[a-f0-9]{40}", inv) is not None)
+    csvf = TD / "invites.csv"
+    csvf.write_text("name,company,email,note\n期限 花子,期限商事,hanako@example.invalid,期限の試験\n取消 次郎,取消工業,jiro@example.invalid,\n", encoding="utf-8")
+    r = run([PY, "scripts/invite.py", "--book", SLUG, "--csv", str(csvf), "--days", "30", "--data", str(DATA), "--site", ORIGIN, "--out", str(TD / "invites_out.csv")])
+    urls = re.findall(rf"{re.escape(ORIGIN)}/mind/read/{SLUG}\?k=[a-f0-9]+", r.stdout)
+    check("invite.py（CSV・--days 30）で2人分の URL", r.returncode == 0 and len(urls) == 2 and (TD / "invites_out.csv").exists())
+    exp_tok, rev_tok = tok_of(urls[0]), tok_of(urls[1])
+    exp_at = q1("SELECT expires_at FROM readers WHERE token=?", exp_tok)
+    check("--days 30 の期限が入る", exp_at is not None and exp_at[:10] == (datetime.date.today() + datetime.timedelta(days=30)).isoformat(), str(exp_at))
+    env = dict(os.environ, MIND_API_TOKEN=API_TOKEN)
+    r = run([PY, "scripts/invite.py", "--book", SLUG, "--name", "API 三郎", "--company", "API株式会社", "--api", ORIGIN + "/mind"], env=env)
+    check("invite.py --api（管理の入口）でも作れる", r.returncode == 0 and f"/mind/read/{SLUG}?k=" in r.stdout, r.stderr.strip())
+    r = run([PY, "scripts/invite.py", "--book", SLUG, "--name", "x", "--api", ORIGIN + "/mind"], env=dict(os.environ, MIND_API_TOKEN="wrong" * 6))
+    check("合言葉が違うと管理の入口は 403（作られない）", r.returncode != 0 and q1("SELECT COUNT(*) FROM readers WHERE name='x'") == 0)
+    st, _, _ = req("POST", "/mind/admin/api", body=json.dumps({"action": "invite", "book": SLUG, "name": "y"}), headers={"Content-Type": "application/json"})
+    check("合言葉なしの管理の入口は 403", st == 403)
+    inv2 = run([PY, "scripts/invite.py", "--book", SLUG2, "--name", "別本 四郎", "--data", str(DATA), "--site", ORIGIN])
+    other_tok = tok_of(inv2.stdout)
+
+    # ---------------------------------------------------------------- 招待で下書きを読む
+    st, hd, h = get(read_url(SLUG, inv))
+    no = f"No.{inv_id:05d}"
+    check("招待で下書き（0.1）が読める", st == 200 and PHRASE in h, f"HTTP {st}")
+    check("読むページは X-Robots-Tag noindex", any("noindex" in v for v in hget(hd, "X-Robots-Tag")))
+    check("読むページは Cache-Control private, no-store", any("private" in v and "no-store" in v for v in hget(hd, "Cache-Control")))
+    check("読むページは meta robots noindex", '<meta name="robots" content="noindex' in h)
+    wm = re.search(r'<div class="mdbk-wm".*?</svg></div>', h, re.S)
+    wmt = wm.group(0) if wm else ""
+    check("透かしに会社名・お名前・版・番号・閲覧日", all(x in wmt for x in (CO, NM + "様", "下書き 0.1版", no, today)), no)
+    bar = re.search(r'<div class="mdbk-bar">.*?</div>', h, re.S)
+    check("ヘッダーに版の表示（下書き 0.1版）とロゴ・名前", bool(bar) and "下書き 0.1版" in bar.group(0) and "exbridge-logo.svg" in bar.group(0) and "X-Direct Kurage Mind" in bar.group(0))
+    marks = len(re.findall(r'<p class="mdbk-mark">' + re.escape(f"{CO} {NM}様（招待・{no}）の閲覧用です。下書き 0.1版。"), h))
+    check("各章の見出し（h1）の下に1行（h1 の数だけ）", marks == len(re.findall(r"<h1\b", h)) and marks >= 10, f"{marks} 個")
+    check("招待の読むページに「この本を応援して購入する」", "この本を応援して購入する" in h and f'href="/mind/buy/{SLUG}"' in h)
+    check("画像は PHP 経由（images/ の直リンクが無い）", 'src="images/' not in h and f"/mind/read/{SLUG}/img/cover.jpg?k={inv}" in h)
+    check("読むページ自体に script が無い", "<script" not in h)
+    ck = [v for v in hget(hd, "Set-Cookie") if v.startswith("mind_k_ai_kiban=")]
+    check("トークンをクッキーに覚える（HttpOnly・Path=/mind/）", bool(ck) and inv in ck[0] and "HttpOnly" in ck[0] and "path=/mind/" in ck[0].lower())
+    cookie = f"mind_k_ai_kiban={inv}"
+    st, _, h = get(read_url(SLUG), cookie)
+    check("次からは k なしでも（クッキーで）読める", st == 200 and PHRASE in h)
+    check("開くと記録される", q1("SELECT COUNT(*) FROM views WHERE reader_id=?", inv_id) == 2)
+    shot("read-invite-draft", read_url(SLUG, inv), pdf=True)
+
+    st, _, h = get(read_url(SLUG))
+    check("トークンなしは読めない（403・購入へ案内）", st == 403 and PHRASE not in h and "この本を応援して購入する" in h, f"HTTP {st}")
+    st, _, h = get(read_url(SLUG, secrets.token_hex(20)))
+    check("トークン違い（知らないトークン）は読めない", st == 404 and PHRASE not in h, f"HTTP {st}")
+    st, _, h = get(read_url(SLUG, inv[:-1] + ("0" if inv[-1] != "0" else "1")))
+    check("トークンを1文字変えると読めない", st == 404 and PHRASE not in h)
+    st, _, h = get(read_url(SLUG, inv + "0"))
+    check("形の違うトークンは読めない", st == 404 and PHRASE not in h)
+    st, _, h = get(read_url(SLUG, other_tok))
+    check("別の本のトークンでは読めない", st == 404 and PHRASE not in h)
+    st, _, h = get(read_url(SLUG, urllib.parse.quote("' OR 1=1 --")))
+    check("おかしなトークンもはじく", st == 404 and PHRASE not in h)
+
+    # 期限切れ・取り消し
+    with db() as c:
+        c.execute("UPDATE readers SET expires_at=? WHERE token=?", ((datetime.datetime.now() - datetime.timedelta(minutes=1)).strftime("%Y-%m-%d %H:%M:%S"), exp_tok))
+    st, _, h = get(read_url(SLUG, exp_tok))
+    check("期限切れは読めない（理由と購入の案内）", st == 403 and PHRASE not in h and "期限" in h and "mdbk-wm" not in h, f"HTTP {st}")
+    st, _, b = get(f"/mind/read/{SLUG}/img/cover.jpg?k={exp_tok}")
+    check("期限切れは画像も出ない", st == 403)
+
+    # ---------------------------------------------------------------- 管理画面
+    st, _, h = get("/mind/admin")
+    check("管理画面は入る前はパスワードの画面だけ", st == 200 and 'name="password"' in h and CO not in h)
+    st, hd, b = req("GET", "/mind/admin")
+    sess = re.search(r"MINDADM=([^;]+)", " ".join(hget(hd, "Set-Cookie"))).group(1)
+    csrf = re.search(r'name="csrf" value="([^"]+)"', b.decode()).group(1)
+    acook = "MINDADM=" + sess
+    st, _, b = req("POST", "/mind/admin", body={"csrf": csrf, "password": "wrong-pass"}, headers={"Cookie": acook})
+    check("パスワードが違うと入れない", st == 403 and CO not in b.decode())
+    st, hd, b = req("POST", "/mind/admin", body={"csrf": csrf, "password": ADMIN_PASS}, headers={"Cookie": acook})
+    sess = re.search(r"MINDADM=([^;]+)", " ".join(hget(hd, "Set-Cookie"))).group(1)
+    acook = "MINDADM=" + sess
+    st, _, b = req("GET", "/mind/admin", headers={"Cookie": acook}); h = b.decode()
+    check("正しいパスワードで入れる（password_verify）", st == 200 and "本と版" in h and "読む権利" in h and "購入" in h)
+    csrf = re.search(r'name="csrf" value="([^"]+)"', h).group(1)
+    rev_id = q1("SELECT id FROM readers WHERE token=?", rev_tok)
+    st, _, b = req("POST", "/mind/admin", body={"csrf": csrf, "do": "revoke", "id": str(rev_id)}, headers={"Cookie": acook})
+    check("管理画面で取り消せる", st == 200 and q1("SELECT revoked FROM readers WHERE id=?", rev_id) == 1)
+    st, _, h = get(read_url(SLUG, rev_tok))
+    check("取り消しは読めない", st == 403 and PHRASE not in h and "使えなくなりました" in h, f"HTTP {st}")
+    st, _, b = get(f"/mind/read/{SLUG}/img/cover.jpg?k={rev_tok}")
+    check("取り消しは画像も出ない", st == 403)
+    st, _, b = req("POST", "/mind/admin", body={"csrf": "bad", "do": "unrevoke", "id": str(rev_id)}, headers={"Cookie": acook})
+    check("CSRF の合言葉が違うと変えない", q1("SELECT revoked FROM readers WHERE id=?", rev_id) == 1)
+    st, _, b = req("POST", "/mind/admin", body={"csrf": csrf, "do": "invite", "book": SLUG, "name": "画面 五郎", "company": "画面工業", "email": "goro@example.invalid", "days": "7"},
+                   headers={"Cookie": acook}); h = b.decode()
+    check("管理画面から招待を1件作れる（URL が出る・メールは送らない）", st == 200 and "招待を作りました" in h and f"/mind/read/{SLUG}?k=" in h and "メールは送っていません" in h)
+
+    # ---------------------------------------------------------------- 画像
+    st, hd, b = req("GET", f"/mind/read/{SLUG}/img/cover.jpg?k={inv}")
+    check("画像は読める人に出る（JPEG）", st == 200 and b[:3] == b"\xff\xd8\xff" and hget(hd, "Content-Type") == ["image/jpeg"], f"HTTP {st}")
+    check("画像に番号を焼き込んである（元と違う）", hashlib.md5(b).hexdigest() != hashlib.md5(orig_img).hexdigest())
+    check("画像も Cache-Control no-store・noindex", any("no-store" in v for v in hget(hd, "Cache-Control")) and any("noindex" in v for v in hget(hd, "X-Robots-Tag")))
+    (SHOTS / "img-stamped-cover.jpg").write_bytes(b)
+    st, _, b = req("GET", f"/mind/read/{SLUG}/img/cover.jpg", headers={"Cookie": cookie})
+    check("画像もクッキーで出る", st == 200 and b[:3] == b"\xff\xd8\xff")
+    for name, path in [("トークンなし", f"/mind/read/{SLUG}/img/cover.jpg"), ("トークン違い", f"/mind/read/{SLUG}/img/cover.jpg?k={secrets.token_hex(20)}"),
+                       ("別の本のトークン", f"/mind/read/{SLUG}/img/cover.jpg?k={other_tok}")]:
+        st, _, b = req("GET", path)
+        check(f"画像: {name}は出ない", st == 403 and b[:3] != b"\xff\xd8\xff", f"HTTP {st}")
+    tq = "?k=" + inv
+    for p in ["../index.html", "..%2Findex.html", "..%2F..%2F..%2Fmind.sqlite", "%2e%2e%2f%2e%2e%2f%2e%2e%2fmind.sqlite", "../../../mind.sqlite",
+              ".htaccess", "index.html", ".", "..", "cover.jpg%00.png", "x%2Fcover.jpg", "..%5C..%5Cmind.sqlite", "%2E%2E", "cover.jpg/", "nope.jpg"]:
+        st, _, b = req("GET", f"/mind/read/{SLUG}/img/{p}{tq}")
+        check(f"パスを抜ける名前ははじく: {p}", st in (403, 404) and b[:6] != b"SQLite" and PHRASE.encode() not in b and not b.startswith(b"\xff\xd8"), f"HTTP {st}")
+    for p in ["/mind/data/mind.sqlite", f"/mind/data/books/{SLUG}/0.1/index.html", f"/mind/data/books/{SLUG}/0.1/images/cover.jpg", "/mind/inc/lib.php",
+              "/mind/config.php", "/mind/config.php.example", f"/mind/read/{SLUG}/../../data/mind.sqlite"]:
+        st, _, b = req("GET", p)
+        check(f"外から読めない: {p}", st in (403, 404) and b[:6] != b"SQLite" and PHRASE.encode() not in b and b"MIND_ADMIN_HASH" not in b, f"HTTP {st}")
+
+    # ---------------------------------------------------------------- 購入
+    st, _, h = get(f"/mind/buy/{SLUG}", cookie)
+    check("購入の画面: 招待の人の情報が入っている", st == 200 and f'value="{NM}"' in h and f'value="{CO}"' in h and f'value="{EM}"' in h)
+    check("購入の画面: 価格（税込）・返品の文・特商法のリンク", "3,000円" in h and "税込" in h and "デジタルの中身のため、購入後の返品はできません。" in h
+          and 'href="https://www.exdirect.net/info"' in h)
+    check("購入の画面は noindex", "noindex" in h)
+    n_log = len(stripe_log())
+    st, _, b = req("POST", f"/mind/buy/{SLUG}", body={"name": NM, "company": CO, "email": "not-an-email"}, headers={"Cookie": cookie})
+    check("メールの形が違うと Stripe を呼ばない", st == 200 and "メールアドレスを正しく" in b.decode() and len(stripe_log()) == n_log)
+    st, hd, b = req("POST", f"/mind/buy/{SLUG}", body={"name": NM, "company": CO, "email": EM}, headers={"Cookie": cookie})
+    loc = (hget(hd, "Location") or [""])[0]
+    check("購入ボタンで Stripe Checkout へ（303）", st == 303 and loc.startswith(f"http://127.0.0.1:{SP}/pay/cs_test_"), f"HTTP {st} {loc[:60]}")
+    sid1 = loc.rsplit("/", 1)[1]
+    lg = [x for x in stripe_log() if x["method"] == "POST"][-1]
+    fm = lg["form"]
+    check("鍵は ../kv_config.php の $KV_STRIPE['secret'] を使っている", lg["auth_ok"])
+    check("Checkout: mode=payment・3000円・jpy・即時の売上（capture_method を付けない）", fm.get("mode") == "payment" and fm.get("line_items[0][price_data][unit_amount]") == "3000"
+          and fm.get("line_items[0][price_data][currency]") == "jpy" and not any("capture_method" in k for k in fm))
+    check("Checkout: success_url に {CHECKOUT_SESSION_ID}", fm.get("success_url") == f"{ORIGIN}/mind/buy/{SLUG}/done?session_id={{CHECKOUT_SESSION_ID}}")
+    check("Checkout: 名前・会社・招待の番号を metadata に", fm.get("metadata[mind_name]") == NM and fm.get("metadata[mind_company]") == CO
+          and fm.get("metadata[mind_from_reader]") == str(inv_id) and fm.get("customer_email") == EM)
+    n_read = q1("SELECT COUNT(*) FROM readers WHERE kind='purchase'")
+    st, _, h = get(f"/mind/buy/{SLUG}/done?session_id={sid1}")
+    check("unpaid のときは購入が作られない", st == 402 and q1("SELECT COUNT(*) FROM readers WHERE kind='purchase'") == n_read
+          and q1("SELECT COUNT(*) FROM purchases") == 0 and "まだ完了していません" in h, f"HTTP {st}")
+    check("unpaid のときはメールを送らない", len(mails()) == 0)
+    stripe_paid(sid1)
+    st, hd, h = get(f"/mind/buy/{SLUG}/done?session_id={sid1}")
+    m = re.search(rf"{re.escape(ORIGIN)}/mind/read/{SLUG}\?k=([a-f0-9]{{40}})", h)
+    check("paid なら購入ができ、ずっと読める URL が出る", st == 200 and bool(m) and "版が上がっても、このリンクで読めます" in h, f"HTTP {st}")
+    pur = m.group(1) if m else ""
+    prow = db().execute("SELECT * FROM readers WHERE token=?", (pur,)).fetchone()
+    check("購入の読む権利（kind=purchase・名前・会社・メール・期限なし）", prow is not None and prow["kind"] == "purchase" and prow["name"] == NM
+          and prow["company"] == CO and prow["email"] == EM and prow["expires_at"] is None)
+    check("purchases に記録（session_id・金額・メール）", q1("SELECT COUNT(*) FROM purchases WHERE session_id=? AND amount=3000 AND email=?", sid1, EM) == 1)
+    check("買ったあとはクッキーが購入のトークンに", any(v.startswith("mind_k_ai_kiban=" + pur) for v in hget(hd, "Set-Cookie")))
+    shot("done", f"/mind/buy/{SLUG}/done?session_id={sid1}")
+    st, _, h = get(f"/mind/buy/{SLUG}/done?session_id={sid1}")
+    check("同じセッションをもう一度開いても二重に作らない（同じ URL）", st == 200 and pur in h and q1("SELECT COUNT(*) FROM purchases WHERE session_id=?", sid1) == 1
+          and q1("SELECT COUNT(*) FROM readers WHERE kind='purchase'") == n_read + 1)
+    ms = mails()
+    check("購入メールは1通だけ", len(ms) == 1, f"{len(ms)} 通")
+    if ms:
+        mm = ms[0]
+        subj = str(email.header.make_header(email.header.decode_header(mm["Subject"])))
+        body = mm.get_payload(decode=True).decode("utf-8") if not mm.is_multipart() else ""
+        (TD / "mail_body.txt").write_text(f"To: {mm['To']}\nFrom: {mm['From']}\nBcc: {mm['Bcc']}\nSubject: {subj}\n\n{body}", encoding="utf-8")
+        print("---- 購入メール（試験で捕まえたもの）----\n" + (TD / "mail_body.txt").read_text(encoding="utf-8") + "----")
+        check("購入メール: 宛先・差出人 info@exdirect.net・BCC info@exdirect.net", mm["To"] == EM and "info@exdirect.net" in str(mm["From"]) and mm["Bcc"] == "info@exdirect.net")
+        check("購入メール: 本文に URL と「版が上がってもこの URL で読めます」", f"{ORIGIN}/mind/read/{SLUG}?k={pur}" in body and "版が上がってもこの URL で読めます" in body)
+        check("購入メール: 件名", TITLE in subj and "X-Direct Kurage Mind" in subj, subj)
+    check("購入メールを送れた印", q1("SELECT mail_ok FROM purchases WHERE session_id=?", sid1) == 1)
+
+    # 同時に開いても1つ
+    st, hd, _ = req("POST", f"/mind/buy/{SLUG}", body={"name": "同時 六郎", "company": "", "email": "rokuro@example.invalid"})
+    sid2 = (hget(hd, "Location") or [""])[0].rsplit("/", 1)[1]
+    stripe_paid(sid2)
+    stop(procs[1]); wsrv = php_server(workers=4)   # 同じポートで worker 4つの版に入れ替える
+    with concurrent.futures.ThreadPoolExecutor(8) as ex:
+        res = list(ex.map(lambda _: (lambda r: (r[0], r[1], r[2].decode()))(req("GET", f"/mind/buy/{SLUG}/done?session_id={sid2}")), range(8)))
+    stop(wsrv); procs[1] = php_server()
+    toks = {re.search(r"\?k=([a-f0-9]{40})", r[2]).group(1) for r in res if r[0] == 200 and re.search(r"\?k=([a-f0-9]{40})", r[2])}
+    check("同じセッションを8つ同時に開いても購入は1つ", q1("SELECT COUNT(*) FROM purchases WHERE session_id=?", sid2) == 1 and len(toks) == 1
+          and all(r[0] == 200 for r in res), f"{[r[0] for r in res]}")
+    check("同時に開いてもメールは1通", len(mails()) == 2)
+    # 別の本のセッション・知らないセッション・形の違う session_id
+    st, hd, _ = req("POST", f"/mind/buy/{SLUG2}", body={"name": "別本", "company": "", "email": "betsu@example.invalid"})
+    sid3 = (hget(hd, "Location") or [""])[0].rsplit("/", 1)[1]
+    stripe_paid(sid3)
+    st, _, h = get(f"/mind/buy/{SLUG}/done?session_id={sid3}")
+    check("別の本のお支払いでは、この本の購入は作られない", st == 402 and q1("SELECT COUNT(*) FROM purchases WHERE session_id=?", sid3) == 0)
+    st, _, h = get(f"/mind/buy/{SLUG}/done?session_id=cs_test_" + secrets.token_hex(24))
+    check("Stripe に無いセッションでは作られない", st == 402)
+    st, _, h = get(f"/mind/buy/{SLUG}/done?session_id=../../x")
+    check("形の違う session_id では作られない", st == 402)
+    check("ここまでの購入は2件だけ", q1("SELECT COUNT(*) FROM purchases") == 2)
+
+    st, _, h = get(read_url(SLUG, pur))
+    pur_id = prow["id"] if prow else 0
+    check("購入は下書きも読める（透かしに「ご購入」と番号）", st == 200 and PHRASE in h and f"（ご購入・No.{pur_id:05d}）" in h and "この本を応援して購入する" not in h)
+
+    # ---------------------------------------------------------------- 1.0（完全版）を出す
+    r = run([PY, "scripts/put_version.py", "--book", SLUG, "--version", "1.0", "--label", "1.0版", "--final", "--data", str(DATA), "--site", ORIGIN])
+    check("put_version.py --final で 1.0 を置いて登録", r.returncode == 0 and "登録 version: OK" in r.stdout)
+    st, _, h = get(read_url(SLUG, inv))
+    check("招待で 1.0 は読めず、購入へ案内", st == 403 and PHRASE not in h and "完全版は購入した方が読めます" in h and f'href="/mind/buy/{SLUG}"' in h and "mdbk-wm" not in h, f"HTTP {st}")
+    st, _, h = get(read_url(SLUG), cookie)
+    check("招待のクッキーでも 1.0 は読めない", st == 403 and PHRASE not in h)
+    st, _, b = req("GET", f"/mind/read/{SLUG}/img/cover.jpg?k={inv}")
+    check("招待で 1.0 の画像も出ない", st == 403)
+    st, _, h = get(read_url(SLUG, pur))
+    wm = re.search(r'<div class="mdbk-wm".*?</svg></div>', h, re.S)
+    check("購入は 1.0 も読める（ヘッダーと透かしに 1.0版）", st == 200 and PHRASE in h and bool(wm) and "1.0版" in wm.group(0) and CO in wm.group(0)
+          and f"No.{pur_id:05d}" in wm.group(0) and '<span class="ver">1.0版</span>' in h, f"HTTP {st}")
+    st, _, b = req("GET", f"/mind/read/{SLUG}/img/cover.jpg?k={pur}")
+    check("購入は 1.0 の画像も出る", st == 200 and b[:3] == b"\xff\xd8\xff")
+    st, _, h = get(f"/mind/{SLUG}")
+    check("紹介ページの版も 1.0版 に", st == 200 and "1.0版" in h and PHRASE not in h)
+    shot("read-purchase-1.0", read_url(SLUG, pur), pdf=True)
+
+    # ---------------------------------------------------------------- 管理画面の一覧と IP の印
+    with db() as c:
+        for i in range(5):
+            c.execute("INSERT INTO views (reader_id,book_slug,version,ip,ua,viewed_at) VALUES (?,?,?,?,?,datetime('now','localtime','-1 day'))",
+                      (pur_id, SLUG, "1.0", f"203.0.113.{10 + i}", "test"))
+    st, _, b = req("GET", "/mind/admin", headers={"Cookie": acook}); h = b.decode()
+    check("管理画面: 本と版（0.1 下書き・1.0 完全版・価格）", "下書き 0.1版" in h and "1.0版" in h and "完全版" in h and "3,000円" in h)
+    row = re.search(r"<tr[^>]*><td style=\"white-space:nowrap\">" + f"No.{pur_id:05d}" + r"(?:(?!</tr>).)*</tr>", h, re.S)
+    check("管理画面: 購入の行（種類・名前・会社・閲覧数・最後に読んだ日）と IP が多い印", bool(row) and "購入" in row.group(0) and NM in row.group(0) and CO in row.group(0) and "IPが多い" in row.group(0))
+    row = re.search(r"<tr[^>]*><td style=\"white-space:nowrap\">" + no + r"(?:(?!</tr>).)*</tr>", h, re.S)
+    check("管理画面: 招待の行は「完全版は読めない」・IP の印なし", bool(row) and "招待" in row.group(0) and "完全版は読めない" in row.group(0) and "IPが多い" not in row.group(0))
+    check("管理画面: 取り消し・期限切れが見える", "取り消し" in h and "期限切れ" in h)
+    check("管理画面: 購入の一覧（session_id・金額・メール送信）", sid1 in h and sid2 in h and "送った" in h)
+    shot("admin", "/mind/admin", admin=True)
+    shot("intro", "/mind/")
+    shot("buy", f"/mind/buy/{SLUG}", cookie_tok=("mind_k_ai_kiban", inv))
+    shot("read-deny-invite-1.0", read_url(SLUG, inv))
+finally:
+    # 起こしたプロセスを PID で止める（php -S の子の worker も一緒に止めるため、PID＝プロセスグループで送る）
+    import signal
+    for p in procs:
+        try:
+            os.killpg(p.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+    for p in procs:
+        try:
+            p.wait(5)
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, signal.SIGKILL)
+    time.sleep(0.5)
+    left = subprocess.run(["ps", "-o", "pid=", "-g", ",".join(str(p.pid) for p in procs)], capture_output=True, text=True).stdout.split()
+    print("止めた: " + ", ".join(str(p.pid) for p in procs) + (f"（残り {left}）" if left else "（残りなし）"))
+    if (TD / "php_error.log").exists() and (TD / "php_error.log").read_text().strip():
+        print("PHP のエラーログ:\n" + (TD / "php_error.log").read_text()[-3000:])
+
+print("NG: " + ", ".join(fails) if fails else "すべて OK")
+sys.exit(1 if fails else 0)
