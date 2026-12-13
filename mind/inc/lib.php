@@ -38,7 +38,7 @@ if (!defined('MIND_LEGAL_URL')) { define('MIND_LEGAL_URL', 'https://www.exdirect
 if (!defined('MIND_LOGO')) { define('MIND_LOGO', '/img/brand/exbridge-logo.svg'); }          // kvcart のヘッダーと同じロゴ
 if (!defined('MIND_MASCOT')) { define('MIND_MASCOT', '/img/brand/kurage-mascot.webp'); }
 if (!defined('MIND_IP_DAYS')) { define('MIND_IP_DAYS', 7); }     // 何日の間の IP を数えるか
-if (!defined('MIND_FULL_PRICES')) { define('MIND_FULL_PRICES', ['ai-kiban' => 99000]); }   // 完全版の価格（税込）。応援した人に、いくらのときに応援したかを示す
+if (!defined('MIND_FULL_PRICES')) { define('MIND_FULL_PRICES', []); }   // 完全版の価格（税込）。例 ['ai-kiban' => 99000]。完全版を実際に売り出すまでは空（将来の価格と並べる二重価格表示を避ける・2026-12-14 ユーザー指示で外した）
 if (!defined('MIND_QTY_MAX')) { define('MIND_QTY_MAX', 100); }   // 1回の購入で選べる口数の上限
 if (!defined('MIND_IP_WARN')) { define('MIND_IP_WARN', 5); }     // いくつ以上の IP で印を付けるか
 

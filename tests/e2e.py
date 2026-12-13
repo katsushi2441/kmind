@@ -521,11 +521,9 @@ try:
     check("2回目の証明書: 3口・この時点の合計 4口・証明書の名前", "3口（この時点の合計 4口）" in h and "応援 ニックネーム" in h)
     st, _, h = get(f"/mind/cert/{ct1}")
     check("1回目の証明書は変わらない（1口・合計 1口）", "1口（この時点の合計 1口）" in h)
-    check("証明書のページに完全版の価格の1行（1回目）", "完全版の価格 99,000円（税込）。試験 太郎 様は下書き 0.1版のときに、1口 3,000円で応援しました。" in h)
-    st, _, h = get(f"/mind/cert/{c4['cert_token']}")
-    check("証明書のページに完全版の価格の1行（3口）", "1口 3,000円で3口応援しました。" in h)
+    check("証明書のページに完全版の価格は出さない（売り出すまで）", "完全版の価格" not in h and "99,000" not in h)
     st, _, h = get(f"/mind/buy/{SLUG}", pcookie)
-    check("購入画面のこれまでの応援に完全版の価格の1行", "完全版の価格 99,000円（税込）。あなたは下書き 0.1版のときに、1口 3,000円で応援しました。" in h)
+    check("購入画面にも完全版の価格は出さない", "完全版の価格" not in h and "99,000" not in h)
     body4 = mails()[-1].get_payload(decode=True).decode("utf-8") if len(mails()) > n_mail else ""
     check("2回目のメール: 読むリンクは同じ・新しい証明書の URL", len(mails()) == n_mail + 1 and "読むリンクは、これまでと同じです" in body4 and c4["cert_token"] in body4)
     rk = db().execute("SELECT id FROM readers WHERE email='rokuro@example.invalid'").fetchone()
