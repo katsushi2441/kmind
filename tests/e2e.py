@@ -474,6 +474,32 @@ try:
     pur_id = prow["id"] if prow else 0
     check("購入は下書きも読める（透かしに「ご購入」と番号）", st == 200 and PHRASE in h and f"（ご購入・No.{pur_id:05d}）" in h and "この本を応援して購入する" not in h)
 
+    # ---------------------------------------------------------------- 招待の申し込み（ブログの読者が自分で）
+    st, _, h = get(f"/mind/{SLUG}")
+    check("紹介ページに「招待を申し込む」", f'href="/mind/invite/{SLUG}"' in h)
+    st, _, h = get(f"/mind/invite/{SLUG}?src=vibeblog-kabuand")
+    check("申し込みページ 200・src を持つ・noindex なし", st == 200 and 'value="vibeblog-kabuand"' in h and "noindex" not in h and "無料" not in h, f"HTTP {st}")
+    n0 = len(mails())
+    st, _, b = req("POST", f"/mind/invite/{SLUG}", body={"name": "申込 一郎", "company": "", "email": "bad", "src": "vibeblog-kabuand"})
+    check("申し込み: メールの形が違えば断る", "メールアドレスを正しく" in b.decode() and len(mails()) == n0)
+    st, _, b = req("POST", f"/mind/invite/{SLUG}", body={"name": "機械", "company": "", "email": "bot@example.invalid", "website": "x"})
+    check("申し込み: 隠し欄に書いた機械は、受け付けた画面だけで何も作らない", "受け付けました" in b.decode() and q1("SELECT COUNT(*) FROM readers WHERE email='bot@example.invalid'") == 0 and len(mails()) == n0)
+    st, _, b = req("POST", f"/mind/invite/{SLUG}", body={"name": "申込 一郎", "company": "申込商事", "email": "moushikomi@example.invalid", "src": "vibeblog-kabuand"})
+    h = b.decode()
+    check("申し込み: 受け付けた画面に URL を出さない", st == 200 and "受け付けました" in h and "?k=" not in h, f"HTTP {st}")
+    row = q1("SELECT token||'|'||kind||'|'||note FROM readers WHERE email='moushikomi@example.invalid'")
+    check("申し込み: 招待の読者ができ、src と IP が記録される", bool(row) and "|invite|self src=vibeblog-kabuand ip=" in row, str(row))
+    ms = mails()
+    m = ms[-1] if len(ms) > n0 else None
+    body = m.get_body(("plain",)).get_content() if m else ""
+    check("申し込み: 本人へ読むリンクのメール（件名【ご招待】・BCC は本文の頭に出ない）", m is not None and len(ms) == n0 + 1 and "【ご招待】" in str(m["Subject"]) and "moushikomi@example.invalid" in str(m["To"]) and row and row.split("|")[0] in body, str(m and m["Subject"]))
+    st, _, h = get(read_url(SLUG, row.split("|")[0]))
+    check("申し込み: そのリンクで下書きが読め、透かしに名前", st == 200 and PHRASE in h and "申込 一郎" in h, f"HTTP {st}")
+    req("POST", f"/mind/invite/{SLUG}", body={"name": "申込 一郎", "company": "", "email": "MOUSHIKOMI@example.invalid"})
+    check("申し込み: 同じメールは1日に1回だけ送る（読者も増えない）", len(mails()) == n0 + 1 and q1("SELECT COUNT(*) FROM readers WHERE lower(email)='moushikomi@example.invalid'") == 1)
+    for i in range(6):
+        st, _, b = req("POST", f"/mind/invite/{SLUG}", body={"name": f"連続{i}", "company": "", "email": f"renzoku{i}@example.invalid"})
+    check("申し込み: 同じ IP から1日に6件目は断る", "受け付けられません" in b.decode() and q1("SELECT COUNT(*) FROM readers WHERE email LIKE 'renzoku%'") == 4)
     # ---------------------------------------------------------------- 1.0（完全版）を出す
     r = run([PY, "scripts/put_version.py", "--book", SLUG, "--version", "1.0", "--label", "1.0版", "--final", "--data", str(DATA), "--site", ORIGIN])
     check("put_version.py --final で 1.0 を置いて登録", r.returncode == 0 and "登録 version: OK" in r.stdout)

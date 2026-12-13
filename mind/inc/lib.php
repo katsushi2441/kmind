@@ -486,6 +486,10 @@ function mind_page_book(string $slug, bool $asHome = false): void
         foreach ($toc as $t) { echo '<li>' . h($t) . '</li>'; }
         echo '</ol></div>';
     }
+    if ($v && (int)$v['is_draft'] === 1) {
+        echo '<div class="panel"><p style="margin:0 0 12px">購入の前に、いまの下書きの版を読んでみたい方は、招待をお申し込みください。お一人ずつの読むリンクを、メールでお送りします。</p>'
+            . '<a class="btn" href="' . h(mind_url('invite/' . $slug)) . '">招待を申し込む</a></div>';
+    }
     echo '<p class="src">招待のリンクやご購入のリンクをお持ちの方は、そのリンクから開いてください。</p></div>';
     mind_foot();
 }
@@ -746,6 +750,100 @@ function mind_stripe_call(string $method, string $path, array $params = [], stri
 }
 
 /** /mind/buy/<slug>（GET: 入力・POST: Checkout へ） */
+function mind_invite_mail(array $r): bool
+{
+    $to = (string)$r['email'];
+    if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) { return false; }
+    $b = mind_book((string)$r['book_slug']);
+    $subj = '【ご招待】『' . $b['title'] . '』下書きを読むリンク（' . MIND_NAME . '）';
+    $body = h2t(mind_reader_who($r)) . "\n\n"
+        . "『" . $b['title'] . "』の招待をお申し込みいただき、ありがとうございます。\n"
+        . "下のリンクから、いまの下書きの版をサイト上でお読みいただけます。\n\n"
+        . mind_reader_url($r) . "\n\n"
+        . "このリンクは、お申し込みいただいた方お一人のためのものです。画面と印刷には、お名前が透かしで入ります。\n"
+        . "読んでみて、よかったら応援の購入もご検討ください。購入された方は、完全版になっても同じ場所で読めます。\n\n"
+        . "お申し込みに心当たりが無い場合は、このメールを破棄してください。\n\n"
+        . "--\n" . MIND_NAME . "（X-Direct・株式会社エクスブリッジ）\n" . MIND_MAIL_FROM . "\n";
+    return mind_send_mail($to, $subj, $body, MIND_NAME, MIND_MAIL_FROM, MIND_MAIL_BCC);
+}
+function mind_client_ip(): string
+{
+    return substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 64);
+}
+function mind_page_invite(string $slug): void
+{
+    header('Cache-Control: private, no-store');
+    $b = mind_book($slug);
+    $v = $b ? mind_latest($slug) : null;
+    if (!$b || $b['status'] !== 'public') { mind_deny(404, 'ページが見つかりません', 'この本は見つかりません。'); return; }
+    $src = preg_replace('/[^a-z0-9._-]/', '', strtolower((string)($_POST['src'] ?? $_GET['src'] ?? '')));
+    $src = substr($src, 0, 80);
+    $f = ['name' => '', 'company' => '', 'email' => ''];
+    $err = ''; $sent = false;
+    $open = $v && (int)$v['is_draft'] === 1;
+    if ($open && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+        foreach ($f as $k => $_) { $f[$k] = trim(str_replace(["\r", "\n"], ' ', (string)($_POST[$k] ?? ''))); }
+        $ip = mind_client_ip();
+        if ((string)($_POST['website'] ?? '') !== '') { $sent = true; }   // 機械の書き込み: 送ったことにして何もしない
+        elseif ($f['name'] === '' || mb_strlen($f['name']) > 80) { $err = 'お名前を入れてください（80字まで）。'; }
+        elseif (mb_strlen($f['company']) > 120) { $err = '会社名は120字までにしてください。'; }
+        elseif (!filter_var($f['email'], FILTER_VALIDATE_EMAIL) || strlen($f['email']) > 200) { $err = 'メールアドレスを正しく入れてください。'; }
+        else {
+            $db = mind_db();
+            $since = date('Y-m-d H:i:s', time() - 86400);
+            $st = $db->prepare("SELECT COUNT(*) FROM readers WHERE kind='invite' AND note LIKE ? AND created_at >= ?");
+            $st->execute(['self %ip=' . $ip . '%', $since]);
+            $byIp = (int)$st->fetchColumn();
+            $st = $db->prepare("SELECT * FROM readers WHERE book_slug=? AND kind='invite' AND revoked=0 AND lower(email)=lower(?) AND note LIKE 'self %' ORDER BY id DESC LIMIT 1");
+            $st->execute([$slug, $f['email']]);
+            $r = $st->fetch(PDO::FETCH_ASSOC) ?: null;
+            if ($r && (string)$r['created_at'] >= $since) {
+                $sent = true;   // 同じメールに1日に何度も送らない
+            } elseif (!$r && $byIp >= 5) {
+                $err = 'お申し込みが続いたため、いまは受け付けられません。時間をおいてお試しください。';
+            } else {
+                if (!$r) {
+                    $r = mind_reader_create($slug, 'invite', $f['name'], $f['company'], $f['email'], null, 'self src=' . $src . ' ip=' . $ip);
+                } else {
+                    $db->prepare('UPDATE readers SET created_at=? WHERE id=?')->execute([mind_now(), (int)$r['id']]);
+                }
+                if (mind_invite_mail($r)) { $sent = true; }
+                else { $err = 'メールを送れませんでした。時間をおいてもう一度お試しください。'; }
+            }
+        }
+    }
+    mind_head('招待の申し込み：' . $b['title'] . '｜' . MIND_NAME, [
+        'desc' => '『' . $b['title'] . '』のいまの下書きの版を読むための招待を申し込めます。お一人ずつの読むリンクを、メールでお送りします。',
+        'canonical' => mind_abs('invite/' . $slug),
+    ]);
+    echo '<div class="wrap" style="max-width:720px"><p class="src" style="margin:0"><a href="' . h(mind_url($slug)) . '">' . h($b['title']) . '</a> ＞ 招待の申し込み</p>'
+        . '<h1>『' . h($b['title']) . '』の下書きを読む</h1>';
+    if (!$open) {
+        echo '<div class="panel"><p style="margin:0 0 12px">いまは招待の申し込みを受け付けていません。</p>' . mind_buy_button($b) . '</div></div>';
+        mind_foot();
+        return;
+    }
+    if ($sent) {
+        echo '<div class="note">お申し込みを受け付けました。入力されたメールアドレスに、読むリンクをお送りしました。</div>'
+            . '<div class="panel"><p style="margin:0">数分たっても届かない場合は、迷惑メールのフォルダもご確認ください。差出人は ' . h(MIND_MAIL_FROM) . ' です。</p></div></div>';
+        mind_foot();
+        return;
+    }
+    echo '<div class="panel"><p style="margin:0 0 6px"><span class="ver">' . h($v['label']) . '</span></p>'
+        . '<p style="margin:0 0 8px">この本は、いま書き進めている下書きの版を、招待した方に読んでいただいています。お名前とメールアドレスを入れると、あなた一人のための読むリンクをメールでお送りします。</p>'
+        . '<p style="margin:0">読んでみて、よかったら応援の購入もご検討ください。購入された方は、完全版になっても同じ場所で読めます。</p></div>';
+    if ($err !== '') { echo '<div class="alert">' . h($err) . '</div>'; }
+    echo '<form class="f panel" method="post" action="' . h(mind_url('invite/' . $slug)) . '">'
+        . '<input type="hidden" name="src" value="' . h($src) . '">'
+        . '<div style="position:absolute;left:-9999px" aria-hidden="true"><label>空けておいてください<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>'
+        . '<label>お名前（必須）<input type="text" name="name" required maxlength="80" autocomplete="name" value="' . h($f['name']) . '"></label>'
+        . '<label>会社名（任意）<input type="text" name="company" maxlength="120" autocomplete="organization" value="' . h($f['company']) . '"></label>'
+        . '<label>メールアドレス（必須）<input type="email" name="email" required maxlength="200" autocomplete="email" value="' . h($f['email']) . '"></label>'
+        . '<p class="src" style="margin:12px 0 0">画面と印刷には、お名前・会社名が透かしで入ります。いただいた情報は、この本のご案内のために使います。</p>'
+        . '<p style="margin:14px 0 0"><button class="btn" type="submit">読むリンクをメールで受け取る</button></p>'
+        . '</form></div>';
+    mind_foot();
+}
 function mind_page_buy(string $slug): void
 {
     header('Cache-Control: private, no-store');

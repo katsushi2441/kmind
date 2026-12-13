@@ -40,11 +40,13 @@ try {
         mind_page_read($m[1]);
     } elseif (preg_match('#^/read/(' . $S . ')/img/([^/]+)$#', $path, $m)) {
         mind_page_img($m[1], $m[2]);
+    } elseif (preg_match('#^/invite/(' . $S . ')/?$#', $path, $m)) {
+        mind_page_invite($m[1]);
     } elseif (preg_match('#^/buy/(' . $S . ')/?$#', $path, $m)) {
         mind_page_buy($m[1]);
     } elseif (preg_match('#^/buy/(' . $S . ')/done$#', $path, $m)) {
         mind_page_done($m[1]);
-    } elseif (preg_match('#^/(' . $S . ')/?$#', $path, $m) && !in_array($m[1], ['read', 'buy', 'admin', 'data', 'inc'], true)) {
+    } elseif (preg_match('#^/(' . $S . ')/?$#', $path, $m) && !in_array($m[1], ['read', 'buy', 'invite', 'admin', 'data', 'inc'], true)) {
         mind_page_book($m[1]);
     } else {
         mind_nocache();
