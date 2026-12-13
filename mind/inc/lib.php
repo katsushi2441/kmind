@@ -379,13 +379,91 @@ const MIND_CSS = '*{box-sizing:border-box}body{margin:0;font-family:"Hiragino Sa
     . '.warn{display:inline-block;font-size:12px;padding:1px 8px;border-radius:9px;background:#b3261e;color:#fff;white-space:nowrap}'
     . 'footer.mf{border-top:1px solid #e3eaef;color:#5b6b78;font-size:13px;text-align:center;padding:18px 16px;overflow-wrap:anywhere}';
 
+/** 自社のサービスへの道（ヘッダーのナビ）。ref はどこから来たかの印（#ref=） */
+const MIND_NAV = [
+    ['AI-IT顧問', 'https://exbridge.jp/ai-it-komon.html'],
+    ['AI-SNS顧問', 'https://exbridge.jp/ai-sns-komon.html'],
+    ['Kurage App Store', 'https://kappstore.exbridge.jp/'],
+    ['ブログ', 'https://exbridge.jp/vibeblog/'],
+    ['X-Direct（通販）', 'https://www.exdirect.net/'],
+];
+/** その本のもとになった記事（本の紹介ページに並べる） */
+const MIND_RELATED = [
+    'ai-kiban' => [
+        ['電子書籍『AIシステム基盤の作り方』を準備しています（紹介と目次・挿絵）', 'https://exbridge.jp/vibeblog/2026-12-11-ai-system-kiban-ebook.html'],
+        ['資本主義の問題とカブアンド｜株主101万人が手にした株より、価値のある本を届けたい', 'https://exbridge.jp/vibeblog/2026-12-12-shihonshugi-mondai-kabuand-kakoku-rodo.html'],
+        ['国民総株主とは？みんなが株主になれば、みんなが豊かになるのか', 'https://exbridge.jp/vibeblog/2026-12-07-kokumin-sokabunushi-shihon-no-bunsan.html'],
+        ['カブアンドの株価シミュレーション｜「あなたの資産」4,224万円は株価500円の数字', 'https://exbridge.jp/vibeblog/2026-11-27-kabuand-kabuka-simulation-500en.html'],
+        ['カブアンドは赤字？決算を目論見書で読む', 'https://exbridge.jp/vibeblog/2026-11-26-kabuand-akaji-kessan.html'],
+        ['カブアンドの株価と上場｜株引換券の原資は料金の上乗せ', 'https://exbridge.jp/vibeblog/2026-11-02-kabuand-kabuka-jojo-shikumi.html'],
+    ],
+];
+const MIND_FOOT_CSS = '.mnav{background:#0f2a3a}.mnav .in{max-width:1080px;margin:0 auto;padding:0 10px;display:flex;gap:2px;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch}'
+    . '.mnav a{display:block;padding:9px 12px;color:#fff;text-decoration:none;font-size:13.5px;font-weight:700}.mnav a:hover{background:#18425a}'
+    . 'footer.mf2{margin-top:40px;background:#fff;border-top:1px solid #e3eaef;color:#12202f;font-size:14px;line-height:1.8}'
+    . 'footer.mf2 .in{max-width:1080px;margin:0 auto;padding:24px 16px 20px}'
+    . '.mkiban{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;padding:16px;border:2px solid #0a8f85;border-radius:12px;background:#f2fbf9;margin:0 0 22px}'
+    . '.mkiban .pdf{flex:0 0 130px;display:block;border:1px solid #d5dee8;border-radius:8px;overflow:hidden;background:#fff}.mkiban .pdf img{width:100%;height:auto;display:block}'
+    . '.mkiban .tx{flex:1 1 280px;min-width:0}.mkiban .k{margin:0 0 4px;font-size:12px;font-weight:800;letter-spacing:.08em;color:#0a8f85}'
+    . '.mkiban h2{margin:0 0 8px;font-size:19px;line-height:1.45}.mkiban p{margin:0 0 12px}'
+    . '.mkiban .b{display:inline-block;margin:0 8px 8px 0;padding:9px 13px;border-radius:10px;border:2px solid #0a8f85;color:#0a8f85;background:#fff;font-weight:700;text-decoration:none}.mkiban .b.p{background:#0a8f85;color:#fff}'
+    . '.mcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 24px;margin:0 0 18px}'
+    . '.mcols h3{font-size:14px;margin:0 0 4px;color:#0f7a6c}.mcols ul{list-style:none;margin:0;padding:0}.mcols li{margin:3px 0}.mcols a{color:#12202f}'
+    . '.mco{border-top:1px solid #e3eaef;padding-top:14px;color:#3c4a55;font-size:13px}.mco b{color:#12202f}'
+    . '.mlegal{margin-top:8px;color:#6b7a86;font-size:12.5px}'
+    . '.mshare{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px}.mshare a,.mshare button{font-size:13.5px;padding:7px 12px;border-radius:999px;border:1px solid #cfdbe3;background:#fff;color:#12202f;text-decoration:none;cursor:pointer;font-weight:700}'
+    . '.mrel{margin:0;padding:0;list-style:none}.mrel li{margin:0;border-top:1px solid #edf1f4}.mrel li:first-child{border-top:0}.mrel a{display:block;padding:9px 2px;text-decoration:none;color:#12202f}.mrel a:hover{color:#0a7d75}'
+    . '.mauthor{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}.mauthor img{width:84px;height:84px;border-radius:50%;object-fit:cover;flex:0 0 auto}.mauthor .t{flex:1 1 260px;min-width:0}';
+function mind_ref(string $u, string $ref): string
+{
+    return $u . '#ref=' . $ref;
+}
+function mind_nav_html(string $ref = 'mind-nav'): string
+{
+    $o = '<nav class="mnav" aria-label="エクスブリッジのサービス"><div class="in">';
+    foreach (MIND_NAV as [$t, $u]) { $o .= '<a href="' . h(mind_ref($u, $ref)) . '">' . h($t) . '</a>'; }
+    return $o . '</div></nav>';
+}
+/** フッター: AIシステム基盤の資料・サービス・読みもの・X-Direct・会社概要（会社の行は1回だけ） */
+function mind_footer_html(string $ref = 'mind-foot'): string
+{
+    $L = fn(string $t, string $u, string $r = '') => '<li><a href="' . h(mind_ref($u, $r !== '' ? $r : $ref)) . '">' . h($t) . '</a></li>';
+    $books = mind_books(true);
+    $bookLinks = '';
+    foreach ($books as $b) { $bookLinks .= '<li><a href="' . h(mind_url($b['slug'])) . '">『' . h($b['title']) . '』</a></li>'; }
+    return '<footer class="mf2"><div class="in">'
+        . '<section class="mkiban" aria-label="AIシステム基盤の資料">'
+        . '<a class="pdf" href="' . h(mind_ref('https://exbridge.jp/pdf/ai-system-kiban.pdf', 'mind-kiban')) . '" target="_blank" rel="noopener"><img src="https://exbridge.jp/pdf/ai-system-kiban.png" width="992" height="1404" loading="lazy" alt="AIシステム基盤の説明資料（A4・1枚）"></a>'
+        . '<div class="tx"><p class="k">ご提案</p><h2>この本の「AIシステム基盤」を、御社にも</h2>'
+        . '<p>Copilot・Gemini・ChatGPT を入れただけでは、業務は自動化されません。AIが受注・メール・会計などの業務システムを直接操作できる土台を、AI-IT顧問契約の中で、御社の業務に合わせて作っていきます。X-Direct の受注・仕入先への発注・お客様へのご連絡は、この土台の上でAIが進めています。</p>'
+        . '<p style="margin:0"><a class="b p" href="' . h(mind_ref('https://exbridge.jp/pdf/ai-system-kiban.pdf', 'mind-kiban')) . '" target="_blank" rel="noopener">資料をPDFで開く（A4・1枚）</a>'
+        . '<a class="b" href="' . h(mind_ref('https://exbridge.jp/ai-it-komon.html', 'mind-kiban')) . '">AI-IT顧問契約を見る</a>'
+        . '<a class="b" href="' . h(mind_ref('https://kappstore.exbridge.jp/ai-2days', 'mind-kiban-2days')) . '">AI業務システムを2日で作る</a></p></div></section>'
+        . '<div class="mcols">'
+        . '<div><h3>エクスブリッジのサービス</h3><ul>'
+        . $L('AI-IT顧問', 'https://exbridge.jp/ai-it-komon.html') . $L('AI-SNS顧問', 'https://exbridge.jp/ai-sns-komon.html')
+        . $L('AI業務システムを2日で作る', 'https://kappstore.exbridge.jp/ai-2days') . $L('Kurage App Store（業務システム）', 'https://kappstore.exbridge.jp/')
+        . $L('AIでできること', 'https://exbridge.jp/ai-system/') . $L('システム開発 名古屋', 'https://exbridge.jp/system-kaihatsu-nagoya.html') . '</ul></div>'
+        . '<div><h3>読む</h3><ul>' . $bookLinks
+        . $L('電子書籍の紹介と目次', 'https://exbridge.jp/vibeblog/2026-12-11-ai-system-kiban-ebook.html')
+        . $L('バイブコーディング的仕事ブログ', 'https://exbridge.jp/vibeblog/') . $L('AI OSS技術解説', 'https://exbridge.jp/vibeblog/oss.html')
+        . $L('業務OSSカタログ', 'https://kurage.exbridge.jp/oss/') . '</ul></div>'
+        . '<div><h3>X-Direct（通販）</h3><ul>'
+        . $L('X-Direct（仕事に役立つアイテムを直送）', 'https://www.exdirect.net/') . $L('業務システム（買い切り）', 'https://www.exdirect.net/business-systems')
+        . $L('ブログ・選び方ガイド', 'https://www.exdirect.net/guide') . $L('ご利用案内', 'https://www.exdirect.net/help') . '</ul></div>'
+        . '</div>'
+        . '<div class="mco"><b>株式会社エクスブリッジ</b>（EXBRIDGE, Inc.／法人番号 4180001056508）　愛知県名古屋市瑞穂区内浜町34-9 305　2004年4月設立　資本金1億250万円'
+        . '　<a href="' . h(mind_ref('https://exbridge.jp/profile.html', $ref)) . '">会社概要</a>　<a href="' . h(mind_ref('https://exbridge.jp/contact.php', $ref)) . '">お問い合わせ</a>'
+        . '<div class="mlegal">' . h(MIND_NAME) . '（X-Direct・株式会社エクスブリッジ）｜<a href="' . h(MIND_LEGAL_URL) . '">特定商取引法に基づく表示</a></div></div>'
+        . '</div></footer>';
+}
 function mind_header_html(string $sub = '電子書籍の下書きを、サイトで読む'): string
 {
     return '<header class="mh"><div class="in">'
         . '<a class="logo" href="' . h(mind_url('')) . '"><img src="' . h(MIND_LOGO) . '" width="205" height="44" alt="株式会社エクスブリッジ"></a>'
         . '<a class="brand" href="' . h(mind_url('')) . '">' . h(MIND_NAME) . '<small>' . h($sub) . '</small></a>'
         . '<img class="mascot" src="' . h(MIND_MASCOT) . '" width="265" height="300" alt="Kurage">'
-        . '</div></header>';
+        . '</div></header>' . mind_nav_html();
 }
 
 /** 普通のページの頭。$opt: noindex, desc, canonical, og */
@@ -408,12 +486,12 @@ function mind_head(string $title, array $opt = []): void
     if (!empty($opt['jsonld'])) {
         echo '<script type="application/ld+json">' . json_encode($opt['jsonld'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . '</script>';
     }
-    echo '<link rel="icon" href="/img/brand/favicon.png" type="image/png"><style>' . MIND_CSS . '</style></head><body>' . mind_header_html();
+    echo '<link rel="icon" href="/img/brand/favicon.png" type="image/png"><style>' . MIND_CSS . MIND_FOOT_CSS . '</style></head><body>' . mind_header_html();
 }
 
 function mind_foot(): void
 {
-    echo '<footer class="mf">' . h(MIND_NAME) . '（X-Direct・株式会社エクスブリッジ）｜<a href="' . h(MIND_LEGAL_URL) . '">特定商取引法に基づく表示</a></footer></body></html>';
+    echo mind_footer_html() . '</body></html>';
 }
 
 function mind_deny(int $code, string $title, string $msg, string $extra = ''): void
@@ -487,6 +565,11 @@ function mind_page_book(string $slug, bool $asHome = false): void
     echo '<h1>' . h($b['title']) . '</h1>'
         . ($v ? '<p style="margin:0 0 10px"><span class="ver">' . h($v['label']) . '</span>'
               . ((int)$v['is_draft'] === 1 ? ' <span class="src">いまは下書きの版です。版が上がると、同じ場所で新しい版を読めます。</span>' : '') . '</p>' : '');
+    $sum = $b['description'] !== '' ? (string)preg_replace('/。.*$/su', '。', preg_replace('/\s+/u', '', $b['description'])) : '';
+    $shareT = '【' . MIND_NAME . '】『' . $b['title'] . '』' . ($v ? '（' . $v['label'] . '）' : '') . ($sum !== '' ? "\n" . $sum : '');
+    echo '<div class="mshare"><a target="_blank" rel="noopener" href="https://x.com/intent/post?text=' . rawurlencode($shareT) . '&amp;url=' . rawurlencode($canon) . '">X で共有</a>'
+        . '<button type="button" id="mdcopy" data-t="' . h($shareT . "\n" . $canon) . '">紹介文とリンクをコピー</button></div>'
+        . '<script>(function(){var b=document.getElementById(\'mdcopy\');if(!b)return;b.addEventListener(\'click\',function(){navigator.clipboard.writeText(b.getAttribute(\'data-t\')).then(function(){b.textContent=\'コピーしました\';});});})();</script>';
     if ($b['description'] !== '') { echo '<div class="panel">' . nl2br(h($b['description'])) . '</div>'; }
     echo '<div class="panel"><p style="margin:0 0 8px">' . mind_price_html($b) . '</p>'
         . '<p style="margin:0 0 12px">購入すると、この本をサイト上で読めます。版が上がっても、同じリンクでずっと読めます。</p>'
@@ -496,6 +579,15 @@ function mind_page_book(string $slug, bool $asHome = false): void
         foreach ($toc as $t) { echo '<li>' . h($t) . '</li>'; }
         echo '</ol></div>';
     }
+    if (!empty(MIND_RELATED[$slug])) {
+        echo '<h2>この本のもとになった記事</h2><div class="panel"><ul class="mrel">';
+        foreach (MIND_RELATED[$slug] as [$t, $u]) { echo '<li><a href="' . h(mind_ref($u, 'mind-book-' . $slug)) . '">' . h($t) . '</a></li>'; }
+        echo '</ul></div>';
+    }
+    echo '<h2>書いている人</h2><div class="panel mauthor"><img src="https://kurage.exbridge.jp/images/bittensorman.webp" width="400" height="400" loading="lazy" alt="小嶋 篤（BittensorMan）のアイコン">'
+        . '<div class="t"><p style="margin:0 0 4px;font-weight:800">小嶋 篤（株式会社エクスブリッジ 代表取締役）</p>'
+        . '<p style="margin:0 0 8px">1995年から業務システムを作り、いまは名古屋で、AIとシステム開発で社会の課題を解くシステムを開発しています。自社の通販 X-Direct は、この本に書いた「AIシステム基盤」の上で、AIが受注や発注、お客様へのご連絡を進めています。</p>'
+        . '<p style="margin:0" class="src"><a href="' . h(mind_ref('https://x.com/xb_bittensor', 'mind-author')) . '" target="_blank" rel="noopener">X（@xb_bittensor）</a>　<a href="' . h(mind_ref('https://kurage.exbridge.jp/', 'mind-author')) . '">開発しているシステム（Kurage）</a>　<a href="' . h(mind_ref('https://exbridge.jp/profile.html', 'mind-author')) . '">会社概要</a></p></div></div>';
     if ($v && (int)$v['is_draft'] === 1) {
         echo '<div class="panel"><p style="margin:0 0 12px">購入の前に、いまの下書きの版を読んでみたい方は、招待をお申し込みください。お一人ずつの読むリンクを、メールでお送りします。</p>'
             . '<a class="btn" href="' . h(mind_url('invite/' . $slug)) . '">招待を申し込む</a></div>';
@@ -590,7 +682,8 @@ function mind_page_read(string $slug): void
         . '.mdbk-mark{font-size:13px;line-height:1.6;color:#52606d;background:#f5f8fc;border:1px solid #e4e7eb;border-radius:6px;padding:6px 10px;margin:-12px 0 22px;overflow-wrap:anywhere}'
         . '.mdbk-foot{border-top:1px solid #e4e7eb;color:#52606d;font-size:13px;text-align:center;padding:18px 16px;overflow-wrap:anywhere;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif}'
         . 'main img{max-width:100%;height:auto}main table{display:block;overflow-x:auto}main pre{max-width:100%;overflow-x:auto}'
-        . '@media print{.mdbk-wm{position:fixed;z-index:50}.mdbk-bar a.buy{display:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'
+        . MIND_FOOT_CSS . 'footer.mf2{position:relative;z-index:1}'
+        . '@media print{footer.mf2{display:none}.mdbk-wm{position:fixed;z-index:50}.mdbk-bar a.buy{display:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'
         . '</style></head><body>'
         . '<div class="mdbk-bar"><a class="logo" href="' . h(mind_url('')) . '"><img src="' . h(MIND_LOGO) . '" width="140" height="30" alt="株式会社エクスブリッジ"></a>'
         . '<a class="nm" href="' . h(mind_url('')) . '">' . h(MIND_NAME) . '</a>'
@@ -602,6 +695,7 @@ function mind_page_read(string $slug): void
         . '複製・転載・社外への共有はご遠慮ください。'
         . ($r['kind'] === 'purchase' ? '<br>版が上がっても、このリンクで読めます。' : '')
         . '<br>© ' . date('Y') . ' 株式会社エクスブリッジ</div>'
+        . mind_footer_html('mind-read')
         . $wm
         . '</body></html>';
 }
