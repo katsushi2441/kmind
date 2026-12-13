@@ -644,25 +644,81 @@ function mind_stamp(string $path, string $ext, string $text): ?array
  * 応援購入（Stripe Checkout）
  * ------------------------------------------------------------------ */
 
-/** Stripe の秘密鍵。config.php の MIND_STRIPE_SECRET が空なら、本番の kvcart の設定（../kv_config.php の $KV_STRIPE['secret']）を読む。 */
-function mind_stripe_secret(): string
+/**
+ * 本番の kvcart の設定（../kv_config.php）を1回だけ読む。Stripe の鍵（$KV_STRIPE）と、
+ * メールの SMTP（定数 KV_SMTP。本番の X-Direct は mail() ではなく SMTP で送っている・2026-12-13 確認）をここから使う。
+ * 2回 include すると定数の二重定義になるので、必ずここを通す。
+ */
+function mind_kv_config(): array
 {
-    if (MIND_STRIPE_SECRET !== '') { return MIND_STRIPE_SECRET; }
-    static $s = null;
-    if ($s !== null) { return $s; }
-    $s = '';
+    static $c = null;
+    if ($c !== null) { return $c; }
+    $c = ['stripe_secret' => ''];
     if (is_file(MIND_KV_CONFIG)) {
         try {
-            $s = (static function (string $f): string {
+            $c['stripe_secret'] = (static function (string $f): string {
                 $KV_STRIPE = [];
                 include $f;
                 return is_array($KV_STRIPE) ? (string)($KV_STRIPE['secret'] ?? '') : '';
             })(MIND_KV_CONFIG);
         } catch (Throwable $e) {
-            $s = '';
+            $c['stripe_secret'] = '';
         }
     }
-    return $s;
+    return $c;
+}
+
+/** Stripe の秘密鍵。config.php の MIND_STRIPE_SECRET が空なら、本番の kvcart の設定（../kv_config.php の $KV_STRIPE['secret']）を読む。 */
+function mind_stripe_secret(): string
+{
+    if (MIND_STRIPE_SECRET !== '') { return MIND_STRIPE_SECRET; }
+    return mind_kv_config()['stripe_secret'];
+}
+
+/**
+ * メールを送る。kvcart の kv_mail と同じく、KV_SMTP があれば SMTP（AUTH LOGIN・本文は base64）、無ければ mail()。
+ * $bcc は SMTP では RCPT TO に足すだけで、ヘッダーには書かない。
+ */
+function mind_send_mail(string $to, string $subject, string $body, string $fromName, string $from, string $bcc = ''): bool
+{
+    mind_kv_config();   // KV_SMTP を定義させる
+    $bcc = trim(str_replace(["\r", "\n"], '', $bcc));
+    $hd = 'From: ' . mb_encode_mimeheader($fromName) . " <$from>\r\n" . "Reply-To: $from\r\n";
+    if (!defined('KV_SMTP') || !is_array(KV_SMTP) || empty(KV_SMTP['host'])) {
+        return (bool)@mail($to, mb_encode_mimeheader($subject), $body,
+            $hd . ($bcc !== '' ? "Bcc: $bcc\r\n" : '') . "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n");
+    }
+    $c = KV_SMTP;
+    $fp = @stream_socket_client($c['host'], $errno, $errstr, 20);
+    if (!$fp) { return false; }
+    stream_set_timeout($fp, 20);
+    $read = function () use ($fp): string {
+        $out = '';
+        while (($line = fgets($fp, 1024)) !== false) { $out .= $line; if (strlen($line) < 4 || $line[3] === ' ') { break; } }
+        return $out;
+    };
+    $cmd = function (string $s, array $ok) use ($fp, $read): bool { fwrite($fp, $s . "\r\n"); return in_array((int)substr($read(), 0, 3), $ok, true); };
+    $ok = in_array((int)substr($read(), 0, 3), [220], true)
+        && $cmd('EHLO ' . ($_SERVER['SERVER_NAME'] ?? 'localhost'), [250])
+        && $cmd('AUTH LOGIN', [334]) && $cmd(base64_encode($c['user']), [334]) && $cmd(base64_encode($c['pass']), [235])
+        && $cmd('MAIL FROM:<' . $c['user'] . '>', [250]);
+    foreach (array_filter([$to, $bcc]) as $r) {
+        if (!$ok) { break; }
+        $ok = $cmd('RCPT TO:<' . str_replace(["\r", "\n"], '', $r) . '>', [250, 251]);
+    }
+    if ($ok) { $ok = $cmd('DATA', [354]); }
+    if ($ok) {
+        $dom = substr(strrchr($from, '@'), 1) ?: 'localhost';
+        $msg = 'To: ' . $to . "\r\n" . 'Subject: ' . mb_encode_mimeheader($subject) . "\r\n" . 'Date: ' . date('r') . "\r\n"
+             . 'Message-ID: <' . bin2hex(random_bytes(12)) . '@' . $dom . ">\r\n" . $hd
+             . "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
+             . chunk_split(base64_encode($body), 76, "\r\n");
+        fwrite($fp, $msg . ".\r\n");
+        $ok = in_array((int)substr($read(), 0, 3), [250], true);
+    }
+    @fwrite($fp, "QUIT\r\n");
+    fclose($fp);
+    return $ok;
 }
 
 function mind_stripe_call(string $method, string $path, array $params = [], string $idem = ''): array
@@ -807,7 +863,7 @@ function mind_purchase_from_session(string $slug, string $sid): array
     return ['ok' => true, 'reader' => $r, 'new' => true, 'msg' => ''];
 }
 
-/** 購入者にずっと読める URL を送る（kvcart の kv_mail と同じく PHP の mail()）。 */
+/** 購入者にずっと読める URL を送る（kvcart の kv_mail と同じく、本番は SMTP）。 */
 function mind_purchase_mail(array $r): bool
 {
     $to = (string)$r['email'];
@@ -820,12 +876,7 @@ function mind_purchase_mail(array $r): bool
         . mind_reader_url($r) . "\n\n"
         . "版が上がってもこの URL で読めます。\n\n"
         . "--\n" . MIND_NAME . "（X-Direct・株式会社エクスブリッジ）\n" . MIND_MAIL_FROM . "\n";
-    $from = MIND_MAIL_FROM;
-    $hd = 'From: ' . mb_encode_mimeheader(MIND_NAME) . " <$from>\r\n"
-        . "Reply-To: $from\r\n"
-        . (MIND_MAIL_BCC !== '' ? 'Bcc: ' . str_replace(["\r", "\n"], '', MIND_MAIL_BCC) . "\r\n" : '')
-        . "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n";
-    return (bool)@mail($to, mb_encode_mimeheader($subj), $body, $hd);
+    return mind_send_mail($to, $subj, $body, MIND_NAME, MIND_MAIL_FROM, MIND_MAIL_BCC);
 }
 
 function h2t(string $s): string
