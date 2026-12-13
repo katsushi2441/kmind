@@ -551,7 +551,7 @@ function mind_page_book(string $slug, bool $asHome = false): void
     $toc = $v ? mind_toc($v) : [];
     if ($toc && $toc[0] === $b['title']) { array_shift($toc); }
     $desc = $b['description'] !== '' ? $b['description'] : ('『' . $b['title'] . '』（' . ($v['label'] ?? '') . '）を、サイト上で読めます。');
-    $canon = $asHome ? mind_abs('') : mind_abs($slug);
+    $canon = mind_abs($slug);   // /mind/ も同じ中身なので、正本は本の紹介ページにそろえる
     mind_head($b['title'] . ($v ? '（' . $v['label'] . '）' : '') . '｜' . MIND_NAME, [
         'desc' => mb_substr(preg_replace('/\s+/u', ' ', $desc), 0, 120),
         'canonical' => $canon,
