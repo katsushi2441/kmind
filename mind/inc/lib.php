@@ -38,6 +38,7 @@ if (!defined('MIND_LEGAL_URL')) { define('MIND_LEGAL_URL', 'https://www.exdirect
 if (!defined('MIND_LOGO')) { define('MIND_LOGO', '/img/brand/exbridge-logo.svg'); }          // kvcart のヘッダーと同じロゴ
 if (!defined('MIND_MASCOT')) { define('MIND_MASCOT', '/img/brand/kurage-mascot.webp'); }
 if (!defined('MIND_IP_DAYS')) { define('MIND_IP_DAYS', 7); }     // 何日の間の IP を数えるか
+if (!defined('MIND_FULL_PRICES')) { define('MIND_FULL_PRICES', ['ai-kiban' => 99000]); }   // 完全版の価格（税込）。応援した人に、いくらのときに応援したかを示す
 if (!defined('MIND_QTY_MAX')) { define('MIND_QTY_MAX', 100); }   // 1回の購入で選べる口数の上限
 if (!defined('MIND_IP_WARN')) { define('MIND_IP_WARN', 5); }     // いくつ以上の IP で印を付けるか
 
@@ -915,7 +916,10 @@ function mind_page_buy(string $slug): void
         foreach ($mine as $pp) {
             echo '<li>' . h(mind_date_ja((string)$pp['created_at'])) . '　' . h($pp['version_label']) . '　' . (int)$pp['qty'] . '口　<a href="' . h(mind_url('cert/' . $pp['cert_token'])) . '">応援証明書</a></li>';
         }
-        echo '</ul></div>';
+        echo '</ul>';
+        $fl = mind_full_price_line($mine[0]);
+        if ($fl !== '') { echo '<p style="margin:10px 0 0;font-weight:700">' . h($fl) . '</p>'; }
+        echo '</div>';
     }
     echo ''
         . '<div class="panel"><p style="margin:0 0 4px;font-weight:800">『' . h($b['title']) . '』</p>'
@@ -1039,6 +1043,16 @@ function h2t(string $s): string
  * 応援（何口でも・何回でも）と応援証明書
  * ------------------------------------------------------------------ */
 
+/** 「完全版の価格 99,000円（税込）。あなたは下書き 0.1版のときに、1口 3,000円で応援しました」の1行（完全版の価格が決まっている本だけ） */
+function mind_full_price_line(array $p, string $who = 'あなた'): string
+{
+    $full = (int)(MIND_FULL_PRICES[(string)$p['book_slug']] ?? 0);
+    if ($full <= 0) { return ''; }
+    $qty = max(1, (int)$p['qty']);
+    $unit = intdiv((int)$p['amount'], $qty);
+    return '完全版の価格 ' . number_format($full) . '円（税込）。' . $who . 'は' . $p['version_label'] . 'のときに、1口 ' . number_format($unit) . '円で'
+        . ($qty > 1 ? $qty . '口' : '') . '応援しました。';
+}
 function mind_reader_purchases(int $readerId): array
 {
     $st = mind_db()->prepare('SELECT * FROM purchases WHERE reader_id=? ORDER BY id');
@@ -1101,6 +1115,7 @@ function mind_page_cert(string $tok): void
         . '<h1>応援証明書</h1>'
         . '<div class="panel" style="padding:10px"><img src="' . h($u . '.png') . '" width="1200" height="630" alt="' . h($desc) . '" style="display:block;width:100%;height:auto;border-radius:6px"></div>'
         . '<div class="panel"><p style="margin:0 0 6px">' . h($i['name']) . ' 様は、『' . h($i['title']) . '』を、<b>' . h($i['label']) . '</b>のときに応援しました。</p>'
+        . (($fl = mind_full_price_line($p, $i['name'] . ' 様')) !== '' ? '<p style="margin:0 0 8px;padding:8px 12px;background:#fdf6e7;border-left:4px solid #a8791f;border-radius:6px;font-weight:700">' . h($fl) . '</p>' : '')
         . '<p style="margin:0" class="src">応援した日 ' . h($i['date']) . '・' . $i['qty'] . '口（この時点の合計 ' . $i['total'] . '口）・応援者 ' . h($i['no']) . '・証明書番号 ' . h($i['cert_no']) . '</p></div>'
         . '<div class="panel"><p style="margin:0 0 10px;font-weight:800">共有する</p>'
         . '<p style="margin:0;display:flex;gap:10px;flex-wrap:wrap">'
@@ -1219,6 +1234,7 @@ function mind_page_done(string $slug): void
     if ($p = $st->fetch()) {
         $cu = mind_url('cert/' . $p['cert_token']);
         echo '<h2>応援証明書</h2><div class="panel"><p style="margin:0 0 10px">' . h($p['version_label']) . 'のときに、' . (int)$p['qty'] . '口応援していただきました。応援者の番号は <b>' . h(mind_supporter_no((int)$r['id'])) . '</b> です。</p>'
+            . (($fl = mind_full_price_line($p)) !== '' ? '<p style="margin:0 0 10px;font-weight:700">' . h($fl) . '</p>' : '')
             . '<a href="' . h($cu) . '"><img src="' . h($cu . '.png') . '" alt="応援証明書" style="display:block;width:100%;height:auto;border-radius:8px;border:1px solid #d9e2e8"></a>'
             . '<p style="margin:12px 0 0"><a class="btn" href="' . h($cu) . '">応援証明書を開く・共有する</a></p></div>';
     }
