@@ -541,10 +541,10 @@ function mind_page_read(string $slug): void
     $l2 = h($v['label'] . '　' . $no . '　閲覧 ' . $day . '　' . MIND_NAME);
     // SVG の pattern で敷き詰める（kvcart 2026-12-13 実測: 文字を数百個並べる形は Chrome の印刷で2ページ目から描かれなかった。pattern は全ページに出る）
     $wm = '<div class="mdbk-wm" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">'
-        . '<defs><pattern id="mdbkwm" width="460" height="230" patternUnits="userSpaceOnUse" patternTransform="rotate(-28)">'
-        . '<g font-family="Hiragino Sans,Noto Sans JP,Yu Gothic,sans-serif" font-size="15" fill="#1f2933" fill-opacity="0.11">'
+        . '<defs><pattern id="mdbkwm" width="620" height="340" patternUnits="userSpaceOnUse" patternTransform="rotate(-24)">'
+        . '<g font-family="Hiragino Sans,Noto Sans JP,Yu Gothic,sans-serif" font-size="13" fill="#1f2933" fill-opacity="0.07">'
         . '<text x="10" y="40">' . $l1 . '</text><text x="10" y="62">' . $l2 . '</text>'
-        . '<text x="240" y="155">' . $l1 . '</text><text x="240" y="177">' . $l2 . '</text>'
+        . '<text x="320" y="220">' . $l1 . '</text><text x="320" y="240">' . $l2 . '</text>'
         . '</g></pattern></defs><rect width="100%" height="100%" fill="url(#mdbkwm)"/></svg></div>';
 
     $buy = '';
@@ -560,7 +560,9 @@ function mind_page_read(string $slug): void
         . '<title>' . h($b['title']) . '（' . h($v['label']) . '）｜' . h(MIND_NAME) . '</title>'
         . '<link rel="icon" href="/img/brand/favicon.png" type="image/png">'
         . '<style>'
-        . '.mdbk-wm{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:50;overflow:hidden}'
+        /* 透かしは本文の後ろに敷く（2026-12-13 ユーザー「透かしがちょっと邪魔で見にくい」）。文字の上に重ねず、薄く・間を広く。図や枠の中は図の白地で隠れる（図には番号を焼き込んである） */
+        . 'html{background:#fff}body{background:transparent!important}'
+        . '.mdbk-wm{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:-1;overflow:hidden}'
         . '.mdbk-wm svg{display:block;width:100%;height:100%}'
         . '.mdbk-bar{border-bottom:1px solid #e4e7eb;background:#fff;padding:8px 16px;display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;font-size:14px;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;line-height:1.5}'
         . '.mdbk-bar .logo img{height:30px;width:auto;display:block}'
@@ -571,7 +573,7 @@ function mind_page_read(string $slug): void
         . '.mdbk-mark{font-size:13px;line-height:1.6;color:#52606d;background:#f5f8fc;border:1px solid #e4e7eb;border-radius:6px;padding:6px 10px;margin:-12px 0 22px;overflow-wrap:anywhere}'
         . '.mdbk-foot{border-top:1px solid #e4e7eb;color:#52606d;font-size:13px;text-align:center;padding:18px 16px;overflow-wrap:anywhere;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif}'
         . 'main img{max-width:100%;height:auto}main table{display:block;overflow-x:auto}main pre{max-width:100%;overflow-x:auto}'
-        . '@media print{.mdbk-wm{position:fixed}.mdbk-bar a.buy{display:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'
+        . '@media print{.mdbk-wm{position:fixed;z-index:50}.mdbk-bar a.buy{display:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'
         . '</style></head><body>'
         . '<div class="mdbk-bar"><a class="logo" href="' . h(mind_url('')) . '"><img src="' . h(MIND_LOGO) . '" width="140" height="30" alt="株式会社エクスブリッジ"></a>'
         . '<a class="nm" href="' . h(mind_url('')) . '">' . h(MIND_NAME) . '</a>'
