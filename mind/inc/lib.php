@@ -841,7 +841,8 @@ function mind_page_invite(string $slug): void
         . '<label>メールアドレス（必須）<input type="email" name="email" required maxlength="200" autocomplete="email" value="' . h($f['email']) . '"></label>'
         . '<p class="src" style="margin:12px 0 0">画面と印刷には、お名前・会社名が透かしで入ります。いただいた情報は、この本のご案内のために使います。</p>'
         . '<p style="margin:14px 0 0"><button class="btn" type="submit">読むリンクをメールで受け取る</button></p>'
-        . '</form></div>';
+        . '</form></div>'
+        . '<script>(function(){var m=location.hash.match(/^#ref=([a-z0-9._-]{1,80})$/i),i=document.querySelector(\'input[name=src]\');if(m&&i&&!i.value){i.value=m[1].toLowerCase();}})();</script>';
     mind_foot();
 }
 function mind_page_buy(string $slug): void
