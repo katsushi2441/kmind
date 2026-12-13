@@ -145,6 +145,10 @@ function mind_db(): PDO
               'cert_token' => 'TEXT', 'cert_name' => "TEXT NOT NULL DEFAULT ''"] as $c => $def) {
         if (!in_array($c, $cols, true)) { $db->exec("ALTER TABLE purchases ADD COLUMN $c $def"); }
     }
+    $bcols = array_column($db->query('PRAGMA table_info(books)')->fetchAll(), 'name');
+    foreach (['subtitle' => "TEXT NOT NULL DEFAULT ''", 'author' => "TEXT NOT NULL DEFAULT ''"] as $c => $def) {
+        if (!in_array($c, $bcols, true)) { $db->exec("ALTER TABLE books ADD COLUMN $c $def"); }
+    }
     $db->exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_purchases_cert ON purchases(cert_token)');
     $db->exec('CREATE INDEX IF NOT EXISTS ix_purchases_reader ON purchases(reader_id, id)');
     return $db;
@@ -192,7 +196,7 @@ function mind_version_dir(array $v): string
 }
 
 /** 本を作る・直す（slug が同じなら上書き）。 */
-function mind_book_save(string $slug, string $title, int $price, string $status = 'public', ?string $desc = null): array
+function mind_book_save(string $slug, string $title, int $price, string $status = 'public', ?string $desc = null, ?string $subtitle = null, ?string $author = null): array
 {
     if (!preg_match(MIND_SLUG_RE, $slug)) { throw new InvalidArgumentException('slug は英小文字・数字・ハイフンで（先頭は英数字・60字まで）'); }
     if (trim($title) === '') { throw new InvalidArgumentException('書名を入れてください'); }
@@ -202,6 +206,10 @@ function mind_book_save(string $slug, string $title, int $price, string $status 
     if ($old) {
         mind_db()->prepare('UPDATE books SET title=?, price_yen=?, status=?, description=? WHERE slug=?')
             ->execute([trim($title), $price, $status, $desc ?? (string)$old['description'], $slug]);
+        if ($subtitle !== null || $author !== null) {
+            mind_db()->prepare('UPDATE books SET subtitle=?, author=? WHERE slug=?')
+                ->execute([mb_substr(trim($subtitle ?? (string)$old['subtitle']), 0, 200), mb_substr(trim($author ?? (string)$old['author']), 0, 120), $slug]);
+        }
     } else {
         mind_db()->prepare('INSERT INTO books (slug,title,description,price_yen,status,created_at) VALUES (?,?,?,?,?,?)')
             ->execute([$slug, trim($title), (string)$desc, $price, $status, mind_now()]);
@@ -413,6 +421,14 @@ const MIND_FOOT_CSS = '.mnav{background:#0f2a3a}.mnav .in{max-width:1080px;margi
     . '.mlegal{margin-top:8px;color:#6b7a86;font-size:12.5px}'
     . '.mshare{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px}.mshare a,.mshare button{font-size:13.5px;padding:7px 12px;border-radius:999px;border:1px solid #cfdbe3;background:#fff;color:#12202f;text-decoration:none;cursor:pointer;font-weight:700}'
     . '.mrel{margin:0;padding:0;list-style:none}.mrel li{margin:0;border-top:1px solid #edf1f4}.mrel li:first-child{border-top:0}.mrel a{display:block;padding:9px 2px;text-decoration:none;color:#12202f}.mrel a:hover{color:#0a7d75}'
+    . '.bk{display:grid;grid-template-columns:280px minmax(0,1fr) 300px;gap:24px;align-items:start;margin:12px 0 8px}'
+    . '.bk-cover img{width:100%;height:auto;display:block;border-radius:6px;box-shadow:0 8px 28px rgba(11,60,120,.18)}'
+    . '.bk-main h1{margin:0 0 6px;font-size:28px}.bk-sub{margin:0 0 8px;font-size:16.5px;color:#2d4152;font-weight:700;line-height:1.6}'
+    . '.bk-by{margin:0 0 4px;font-size:14.5px}.bk-fmt{margin:0 0 6px;font-size:14px;color:#3c4a55}.bk-desc{margin:10px 0 0;font-size:15px;line-height:1.9}'
+    . '.bk-buy{background:#fff;border:1px solid #d5dee6;border-radius:12px;padding:16px;position:sticky;top:12px}.bk-buy .btn{width:100%}'
+    . '.bk-info{width:100%;border-collapse:collapse}.bk-info th,.bk-info td{text-align:left;vertical-align:top;padding:9px 4px;border-top:1px solid #edf1f4;font-size:14.5px}.bk-info tr:first-child th,.bk-info tr:first-child td{border-top:0}.bk-info th{width:8.5em;color:#5b6b78;font-weight:700;white-space:nowrap}'
+    . '@media (max-width:980px){.bk{grid-template-columns:220px minmax(0,1fr)}.bk-buy{grid-column:1/-1;position:static}}'
+    . '@media (max-width:640px){.bk{grid-template-columns:1fr}.bk-cover{max-width:240px;margin:0 auto}.bk-main h1{font-size:24px}.bk-info th{width:6em}}'
     . '.mauthor{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}.mauthor img{width:84px;height:84px;border-radius:50%;object-fit:cover;flex:0 0 auto}.mauthor .t{flex:1 1 260px;min-width:0}';
 function mind_ref(string $u, string $ref): string
 {
@@ -540,6 +556,44 @@ function mind_page_home(): void
     mind_foot();
 }
 
+/** 買った人が、いつまで・どの版まで読めるかの1文（「版が上がっても」だけでは完全版も読めるか分からないので、版の名前で言う） */
+function mind_forever_text(?array $v): string
+{
+    if ($v && (int)$v['is_draft'] === 1) {
+        return '購入すると、いまの' . $v['label'] . 'から、完全版（1.0版）が出たあとも、そのあとの改訂版も、追加の料金なしで、同じリンクからずっと読めます。';
+    }
+    return '購入すると、いまの' . ($v['label'] ?? '版') . 'も、このあとの改訂版も、追加の料金なしで、同じリンクからずっと読めます。';
+}
+/** 誰でも見てよい本の画像（表紙・OGP）。data/books/<slug>/public/ に置いたもの、無ければ表紙は版の images/cover.jpg */
+function mind_public_file(string $slug, string $name): ?string
+{
+    if (!preg_match('/^[a-z0-9][a-z0-9._-]{0,80}\.(jpg|jpeg|png|webp)$/', $name)) { return null; }
+    $f = MIND_DATA . '/books/' . $slug . '/public/' . $name;
+    if (is_file($f)) { return $f; }
+    if ($name === 'cover.jpg' && ($v = mind_latest($slug))) {
+        $f = mind_version_dir($v) . '/images/cover.jpg';
+        if (is_file($f)) { return $f; }
+    }
+    return null;
+}
+function mind_page_public_img(string $slug, string $name): void
+{
+    $b = mind_book($slug);
+    $f = ($b && $b['status'] === 'public') ? mind_public_file($slug, $name) : null;
+    if (!$f) { mind_nocache(); http_response_code(404); header('Content-Type: text/plain; charset=utf-8'); echo 'not found'; return; }
+    $types = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'];
+    header('Content-Type: ' . $types[strtolower(pathinfo($f, PATHINFO_EXTENSION))]);
+    header('Cache-Control: public, max-age=86400');
+    header('Content-Length: ' . filesize($f));
+    readfile($f);
+}
+function mind_fig_count(?array $v): int
+{
+    if (!$v) { return 0; }
+    $n = 0;
+    foreach (glob(mind_version_dir($v) . '/images/*') ?: [] as $f) { if (basename($f) !== 'cover.jpg') { $n++; } }
+    return $n;
+}
 function mind_page_book(string $slug, bool $asHome = false): void
 {
     $b = mind_book($slug);
@@ -552,47 +606,84 @@ function mind_page_book(string $slug, bool $asHome = false): void
     if ($toc && $toc[0] === $b['title']) { array_shift($toc); }
     $desc = $b['description'] !== '' ? $b['description'] : ('『' . $b['title'] . '』（' . ($v['label'] ?? '') . '）を、サイト上で読めます。');
     $canon = mind_abs($slug);   // /mind/ も同じ中身なので、正本は本の紹介ページにそろえる
-    mind_head($b['title'] . ($v ? '（' . $v['label'] . '）' : '') . '｜' . MIND_NAME, [
+    $sub = (string)($b['subtitle'] ?? '');
+    $author = (string)($b['author'] ?? '');
+    $cover = mind_public_file($slug, 'cover.jpg') ? mind_abs('pub/' . $slug . '/cover.jpg') : '';
+    $ogp = mind_public_file($slug, 'ogp.png') ? mind_abs('pub/' . $slug . '/ogp.png') : $cover;
+    $ld = ['@context' => 'https://schema.org', '@type' => 'Book', 'name' => $b['title'], 'url' => $canon,
+           'inLanguage' => 'ja', 'bookFormat' => 'https://schema.org/EBook', 'description' => preg_replace('/\s+/u', ' ', $desc),
+           'publisher' => ['@type' => 'Organization', 'name' => '株式会社エクスブリッジ', 'url' => 'https://exbridge.jp/'],
+           'offers' => ['@type' => 'Offer', 'price' => (int)$b['price_yen'], 'priceCurrency' => 'JPY', 'availability' => 'https://schema.org/InStock', 'url' => mind_abs('buy/' . $slug)]];
+    if ($sub !== '') { $ld['alternativeHeadline'] = $sub; }
+    if ($author !== '') { $ld['author'] = ['@type' => 'Person', 'name' => $author]; }
+    if ($cover !== '') { $ld['image'] = $cover; }
+    if ($v) { $ld['bookEdition'] = $v['label']; }
+    mind_head($b['title'] . ($sub !== '' ? '｜' . $sub : '') . ($v ? '（' . $v['label'] . '）' : '') . '｜' . MIND_NAME, [
         'desc' => mb_substr(preg_replace('/\s+/u', ' ', $desc), 0, 120),
         'canonical' => $canon,
-        'jsonld' => ['@context' => 'https://schema.org', '@type' => 'Book', 'name' => $b['title'], 'url' => $canon,
-                     'inLanguage' => 'ja', 'bookFormat' => 'https://schema.org/EBook',
-                     'publisher' => ['@type' => 'Organization', 'name' => '株式会社エクスブリッジ'],
-                     'offers' => ['@type' => 'Offer', 'price' => (int)$b['price_yen'], 'priceCurrency' => 'JPY', 'url' => mind_abs('buy/' . $slug)]],
+        'image' => $ogp,
+        'jsonld' => $ld,
     ]);
-    echo '<div class="wrap">';
+    $draft = $v && (int)$v['is_draft'] === 1;
+    echo '<div class="wrap" style="max-width:1080px">';
     if (isset($_GET['canceled'])) { echo '<div class="note">購入は取りやめました。お支払いはされていません。</div>'; }
-    echo '<h1>' . h($b['title']) . '</h1>'
-        . ($v ? '<p style="margin:0 0 10px"><span class="ver">' . h($v['label']) . '</span>'
-              . ((int)$v['is_draft'] === 1 ? ' <span class="src">いまは下書きの版です。版が上がると、同じ場所で新しい版を読めます。</span>' : '') . '</p>' : '');
+    echo '<p class="src" style="margin:0"><a href="' . h(mind_url('')) . '">' . h(MIND_NAME) . '</a> ＞ 電子書籍</p>';
+    echo '<div class="bk">';
+    // 左: 表紙
+    echo '<div class="bk-cover">' . ($cover !== '' ? '<img src="' . h($cover) . '" width="960" height="1536" alt="『' . h($b['title']) . '』の表紙">' : '') . '</div>';
+    // 中: 書名・副題・著者・版
+    echo '<div class="bk-main"><h1>' . h($b['title']) . '</h1>'
+        . ($sub !== '' ? '<p class="bk-sub">' . h($sub) . '</p>' : '')
+        . '<p class="bk-by">' . ($author !== '' ? '<b>' . h($author) . '</b>（著）・' : '') . '株式会社エクスブリッジ</p>'
+        . '<p class="bk-fmt">電子書籍（サイト上で読む）' . ($v ? '　<span class="ver">' . h($v['label']) . '</span>' : '') . '</p>';
+    if ($draft) { echo '<p class="src" style="margin:0 0 8px">いまは下書きの版です。書き進めて、同じ場所で完全版（1.0版）にしていきます。</p>'; }
     $sum = $b['description'] !== '' ? (string)preg_replace('/。.*$/su', '。', preg_replace('/\s+/u', '', $b['description'])) : '';
     $shareT = '【' . MIND_NAME . '】『' . $b['title'] . '』' . ($v ? '（' . $v['label'] . '）' : '') . ($sum !== '' ? "\n" . $sum : '');
     echo '<div class="mshare"><a target="_blank" rel="noopener" href="https://x.com/intent/post?text=' . rawurlencode($shareT) . '&amp;url=' . rawurlencode($canon) . '">X で共有</a>'
         . '<button type="button" id="mdcopy" data-t="' . h($shareT . "\n" . $canon) . '">紹介文とリンクをコピー</button></div>'
         . '<script>(function(){var b=document.getElementById(\'mdcopy\');if(!b)return;b.addEventListener(\'click\',function(){navigator.clipboard.writeText(b.getAttribute(\'data-t\')).then(function(){b.textContent=\'コピーしました\';});});})();</script>';
-    if ($b['description'] !== '') { echo '<div class="panel">' . nl2br(h($b['description'])) . '</div>'; }
-    echo '<div class="panel"><p style="margin:0 0 8px">' . mind_price_html($b) . '</p>'
-        . '<p style="margin:0 0 12px">購入すると、この本をサイト上で読めます。版が上がっても、同じリンクでずっと読めます。</p>'
-        . mind_buy_button($b) . '</div>';
-    if ($v && (int)$v['is_draft'] === 1) {
-        echo '<div class="panel"><p style="margin:0 0 12px">購入の前に、いまの下書きの版を読んでみたい方は、招待をお申し込みください。お一人ずつの読むリンクを、メールでお送りします。</p>'
-            . '<a class="btn" href="' . h(mind_url('invite/' . $slug)) . '">招待を申し込む</a></div>';
+    if ($b['description'] !== '') { echo '<div class="bk-desc">' . nl2br(h($b['description'])) . '</div>'; }
+    echo '</div>';
+    // 右: 買う
+    echo '<div class="bk-buy"><p class="price" style="margin:0">' . number_format((int)$b['price_yen']) . '円<small>（税込）</small></p>'
+        . '<p style="margin:6px 0 12px;font-size:14.5px">' . h(mind_forever_text($v)) . '</p>'
+        . mind_buy_button($b, $draft ? '応援して購入する' : '購入する')
+        . '<p class="src" style="margin:8px 0 0">何口でも、何回でも応援できます。応援のたびに「応援証明書」をお出しします。</p>';
+    if ($draft) {
+        echo '<hr style="border:0;border-top:1px solid #e3eaef;margin:14px 0">'
+            . '<p style="margin:0 0 8px;font-size:14.5px">購入の前に、いまの下書きの版を読んでみたい方は、招待をお申し込みください。お一人ずつの読むリンクを、メールでお送りします。</p>'
+            . '<a class="btn" style="width:100%" href="' . h(mind_url('invite/' . $slug)) . '">招待を申し込む</a>';
     }
+    echo '<p class="src" style="margin:12px 0 0">招待のリンクやご購入のリンクをお持ちの方は、そのリンクから開いてください。</p></div>';
+    echo '</div>';   // .bk
     if ($toc) {
         echo '<h2>目次</h2><div class="panel"><ol class="toc">';
         foreach ($toc as $t) { echo '<li>' . h($t) . '</li>'; }
         echo '</ol></div>';
     }
+    // 登録情報（2列）
+    $info = [['書名', $b['title']]];
+    if ($sub !== '') { $info[] = ['副題', $sub]; }
+    if ($author !== '') { $info[] = ['著者', $author]; }
+    $info[] = ['出版社', '株式会社エクスブリッジ（' . MIND_NAME . '）'];
+    $info[] = ['形式', '電子書籍。スマホ・パソコンのブラウザで、サイト上で読みます。画面と印刷に、お名前の透かしが入ります。'];
+    if ($v) { $info[] = ['いまの版', $v['label'] . '（' . mind_date_ja((string)$v['published_at']) . '）']; }
+    if (($fn = mind_fig_count($v)) > 0) { $info[] = ['図', $fn . '点']; }
+    $info[] = ['言語', '日本語'];
+    $info[] = ['購入したあと', mind_forever_text($v)];
+    echo '<h2>登録情報</h2><div class="panel" style="padding:4px 18px"><table class="bk-info">';
+    foreach ($info as [$k, $val]) { echo '<tr><th>' . h($k) . '</th><td>' . h($val) . '</td></tr>'; }
+    echo '</table></div>';
     if (!empty(MIND_RELATED[$slug])) {
         echo '<h2>この本のもとになった記事</h2><div class="panel"><ul class="mrel">';
         foreach (MIND_RELATED[$slug] as [$t, $u]) { echo '<li><a href="' . h(mind_ref($u, 'mind-book-' . $slug)) . '">' . h($t) . '</a></li>'; }
         echo '</ul></div>';
     }
-    echo '<h2>書いている人</h2><div class="panel mauthor"><img src="https://kurage.exbridge.jp/images/bittensorman.webp" width="400" height="400" loading="lazy" alt="小嶋 篤（BittensorMan）のアイコン">'
+    echo '<h2>著者について</h2><div class="panel mauthor"><img src="https://kurage.exbridge.jp/images/bittensorman.webp" width="400" height="400" loading="lazy" alt="小嶋 篤（BittensorMan）のアイコン">'
         . '<div class="t"><p style="margin:0 0 4px;font-weight:800">小嶋 篤（株式会社エクスブリッジ 代表取締役）</p>'
         . '<p style="margin:0 0 8px">1995年から業務システムを作り、いまは名古屋で、AIとシステム開発で社会の課題を解くシステムを開発しています。自社の通販 X-Direct は、この本に書いた「AIシステム基盤」の上で、AIが受注や発注、お客様へのご連絡を進めています。</p>'
         . '<p style="margin:0" class="src"><a href="' . h(mind_ref('https://x.com/xb_bittensor', 'mind-author')) . '" target="_blank" rel="noopener">X（@xb_bittensor）</a>　<a href="' . h(mind_ref('https://kurage.exbridge.jp/', 'mind-author')) . '">開発しているシステム（Kurage）</a>　<a href="' . h(mind_ref('https://exbridge.jp/profile.html', 'mind-author')) . '">会社概要</a></p></div></div>';
-    echo '<p class="src">招待のリンクやご購入のリンクをお持ちの方は、そのリンクから開いてください。</p></div>';
+    echo '</div>';
     mind_foot();
 }
 
@@ -693,7 +784,7 @@ function mind_page_read(string $slug): void
         . $body
         . '<div class="mdbk-foot">この電子書籍（' . h($v['label']) . '）は、' . h($who) . '（' . $kindJa . '・' . $no . '）の閲覧用です。'
         . '複製・転載・社外への共有はご遠慮ください。'
-        . ($r['kind'] === 'purchase' ? '<br>版が上がっても、このリンクで読めます。' : '')
+        . ($r['kind'] === 'purchase' ? '<br>' . ((int)$v['is_draft'] === 1 ? '完全版（1.0版）が出たあとも、そのあとの改訂版も、' : 'このあとの改訂版も、') . 'このリンクでずっと読めます。' : '')
         . '<br>© ' . date('Y') . ' 株式会社エクスブリッジ</div>'
         . mind_footer_html('mind-read')
         . $wm
@@ -1019,7 +1110,7 @@ function mind_page_buy(string $slug): void
         . '<div class="panel"><p style="margin:0 0 4px;font-weight:800">『' . h($b['title']) . '』</p>'
         . ($v ? '<p style="margin:0 0 6px"><span class="ver">' . h($v['label']) . '</span></p>' : '')
         . '<p style="margin:0 0 6px">' . mind_price_html($b) . '</p>'
-        . '<p style="margin:0 0 6px">購入すると、この本をサイト上で読めます。版が上がっても、同じリンクでずっと読めます。読むリンクは、購入のあとの画面とメールでお知らせします。</p>'
+        . '<p style="margin:0 0 6px">' . h(mind_forever_text($v)) . '読むリンクは、購入のあとの画面とメールでお知らせします。</p>'
         . '<p style="margin:0">購入は、この本を書き上げるための応援です。何口でも、何回でも応援できます。応援のたびに、どの版のときに、いつ、何口応援したかを示す「応援証明書」をお出しします。</p></div>';
     if ($err !== '') { echo '<div class="alert">' . h($err) . '</div>'; }
     echo '<form class="f panel" method="post" action="' . h(mind_url('buy/' . $slug)) . '">'
@@ -1121,7 +1212,7 @@ function mind_purchase_mail(array $r, ?array $p = null, bool $first = true): boo
         . "『" . $b['title'] . "』をご購入（応援）いただき、ありがとうございます。\n"
         . ($first ? "下のリンクから、サイト上でお読みいただけます。\n\n" : "読むリンクは、これまでと同じです。\n\n")
         . mind_reader_url($r) . "\n\n"
-        . "版が上がってもこの URL で読めます。\n\n"
+        . "完全版（1.0版）が出たあとも、そのあとの改訂版も、追加の料金なしで、この URL でずっと読めます。\n\n"
         . ($p ? "今回の応援証明書（" . $p['version_label'] . "・" . (int)$p['qty'] . "口・応援者 " . mind_supporter_no((int)$r['id']) . "）\n"
                . mind_abs('cert/' . $p['cert_token']) . "\n\n" : '')
         . "--\n" . MIND_NAME . "（X-Direct・株式会社エクスブリッジ）\n" . MIND_MAIL_FROM . "\n";
@@ -1318,7 +1409,7 @@ function mind_page_done(string $slug): void
     $url = mind_reader_url($r);
     mind_head('ご購入ありがとうございます｜' . MIND_NAME, ['noindex' => true]);
     echo '<div class="wrap" style="max-width:760px"><h1>ご購入ありがとうございます</h1>'
-        . '<div class="panel"><p style="margin:0 0 8px">『' . h($b['title']) . '』を、下のリンクからいつでもお読みいただけます。<b>版が上がっても、このリンクで読めます。</b></p>'
+        . '<div class="panel"><p style="margin:0 0 8px">『' . h($b['title']) . '』を、下のリンクからいつでもお読みいただけます。<b>完全版（1.0版）が出たあとも、そのあとの改訂版も、このリンクでずっと読めます。</b></p>'
         . '<p style="margin:0 0 12px"><a class="btn" href="' . h($url) . '">いま読む</a></p>'
         . '<p style="margin:0 0 4px" class="src">ずっと読めるリンク（同じものをメールでもお送りしました）</p>'
         . '<p style="margin:0;padding:8px 10px;background:#f1f5f8;border-radius:8px;font-size:13.5px;overflow-wrap:anywhere;word-break:break-all"><a href="' . h($url) . '">' . h($url) . '</a></p>'

@@ -75,7 +75,8 @@ function mind_api_dispatch(array $in): array
             return ['ok' => true, 'id' => (int)$r['id'], 'no' => mind_reader_no($r), 'url' => mind_reader_url($r), 'expires_at' => $r['expires_at']];
         case 'book':
             $b = mind_book_save((string)($in['slug'] ?? ''), (string)($in['title'] ?? ''), (int)($in['price_yen'] ?? 0),
-                (string)($in['status'] ?? 'public'), isset($in['description']) ? (string)$in['description'] : null);
+                (string)($in['status'] ?? 'public'), isset($in['description']) ? (string)$in['description'] : null,
+                isset($in['subtitle']) ? (string)$in['subtitle'] : null, isset($in['author']) ? (string)$in['author'] : null);
             return ['ok' => true, 'book' => $b];
         case 'version':
             $v = mind_version_add((string)($in['book'] ?? ''), (string)($in['version'] ?? ''), (string)($in['label'] ?? ''),

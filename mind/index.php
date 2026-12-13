@@ -42,6 +42,8 @@ try {
         mind_page_img($m[1], $m[2]);
     } elseif (preg_match('#^/invite/(' . $S . ')/?$#', $path, $m)) {
         mind_page_invite($m[1]);
+    } elseif (preg_match('#^/pub/(' . $S . ')/([a-z0-9][a-z0-9._-]{0,80})$#', $path, $m)) {
+        mind_page_public_img($m[1], $m[2]);
     } elseif (preg_match('#^/cert/([a-f0-9]{32})\.png$#', $path, $m)) {
         mind_page_cert_png($m[1]);
     } elseif (preg_match('#^/cert/([a-f0-9]{32})/?$#', $path, $m)) {
@@ -50,7 +52,7 @@ try {
         mind_page_buy($m[1]);
     } elseif (preg_match('#^/buy/(' . $S . ')/done$#', $path, $m)) {
         mind_page_done($m[1]);
-    } elseif (preg_match('#^/(' . $S . ')/?$#', $path, $m) && !in_array($m[1], ['read', 'buy', 'invite', 'cert', 'admin', 'data', 'inc'], true)) {
+    } elseif (preg_match('#^/(' . $S . ')/?$#', $path, $m) && !in_array($m[1], ['read', 'buy', 'invite', 'cert', 'pub', 'admin', 'data', 'inc'], true)) {
         mind_page_book($m[1]);
     } else {
         mind_nocache();

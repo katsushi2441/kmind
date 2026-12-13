@@ -262,9 +262,17 @@ try:
     for path in ("/mind/", f"/mind/{SLUG}"):
         st, hd, h = get(path)
         check(f"紹介 {path}: 200・書名・版・価格（税込）・購入ボタン", st == 200 and TITLE in h and "下書き 0.1版" in h and "3,000円" in h and "（税込）" in h
-              and "この本を応援して購入する" in h and f'href="/mind/buy/{SLUG}"' in h, f"HTTP {st}")
+              and "応援して購入する" in h and f'href="/mind/buy/{SLUG}"' in h, f"HTTP {st}")
         if path != "/mind/":   # 本が2冊（試験の別の本）あるので /mind/ は一覧。1冊ならその本の紹介になる
             check(f"紹介 {path}: 目次（h1 の一覧）", "第1章　人をむしばむ働き方" in h and "付録D　失敗と決まり集" in h)
+        if path != "/mind/":
+            check(f"紹介 {path}: 商品ページの形（表紙・著者・登録情報・ずっと読める文・OGP）", f'src="{ORIGIN}/mind/pub/{SLUG}/cover.jpg"' in h and "登録情報" in h
+                  and "いまの下書き 0.1版から、完全版（1.0版）が出たあとも、そのあとの改訂版も、追加の料金なしで、同じリンクからずっと読めます。" in h
+                  and 'og:image" content="' in h and "summary_large_image" in h and "図</th><td>" in h)
+            st2, hd2, im = req("GET", f"/mind/pub/{SLUG}/cover.jpg")
+            check("表紙は誰でも見られる（JPEG）", st2 == 200 and im[:3] == b"\xff\xd8\xff", f"HTTP {st2}")
+            st2, _, _ = req("GET", f"/mind/pub/{SLUG}/fig01.png")
+            check("本文の図は公開の経路では出ない", st2 == 404, f"HTTP {st2}")
         check(f"紹介 {path}: 本文が出ない", PHRASE not in h and "mdbk-wm" not in h and "/read/" not in h and "<main" not in h)
         check(f"紹介 {path}: 検索に出してよい（noindex なし・canonical あり）", "noindex" not in h and not hget(hd, "X-Robots-Tag") and 'rel="canonical"' in h)
         check(f"紹介 {path}: ヘッダーにロゴと「X-Direct Kurage Mind」", '/img/brand/exbridge-logo.svg' in h and "X-Direct Kurage Mind" in h)
@@ -422,7 +430,7 @@ try:
     stripe_paid(sid1)
     st, hd, h = get(f"/mind/buy/{SLUG}/done?session_id={sid1}")
     m = re.search(rf"{re.escape(ORIGIN)}/mind/read/{SLUG}\?k=([a-f0-9]{{40}})", h)
-    check("paid なら購入ができ、ずっと読める URL が出る", st == 200 and bool(m) and "版が上がっても、このリンクで読めます" in h, f"HTTP {st}")
+    check("paid なら購入ができ、ずっと読める URL が出る", st == 200 and bool(m) and "完全版（1.0版）が出たあとも、そのあとの改訂版も、このリンクでずっと読めます" in h, f"HTTP {st}")
     pur = m.group(1) if m else ""
     prow = db().execute("SELECT * FROM readers WHERE token=?", (pur,)).fetchone()
     check("購入の読む権利（kind=purchase・名前・会社・メール・期限なし）", prow is not None and prow["kind"] == "purchase" and prow["name"] == NM
@@ -442,7 +450,7 @@ try:
         (TD / "mail_body.txt").write_text(f"To: {mm['To']}\nFrom: {mm['From']}\nBcc: {mm['Bcc']}\nSubject: {subj}\n\n{body}", encoding="utf-8")
         print("---- 購入メール（試験で捕まえたもの）----\n" + (TD / "mail_body.txt").read_text(encoding="utf-8") + "----")
         check("購入メール: 宛先・差出人 info@exdirect.net・BCC info@exdirect.net", mm["To"] == EM and "info@exdirect.net" in str(mm["From"]) and mm["Bcc"] == "info@exdirect.net")
-        check("購入メール: 本文に URL と「版が上がってもこの URL で読めます」", f"{ORIGIN}/mind/read/{SLUG}?k={pur}" in body and "版が上がってもこの URL で読めます" in body)
+        check("購入メール: 本文に URL と「完全版（1.0版）が出たあとも…ずっと読めます」", f"{ORIGIN}/mind/read/{SLUG}?k={pur}" in body and "完全版（1.0版）が出たあとも、そのあとの改訂版も、追加の料金なしで、この URL でずっと読めます" in body)
         check("購入メール: 件名", TITLE in subj and "X-Direct Kurage Mind" in subj, subj)
     check("購入メールを送れた印", q1("SELECT mail_ok FROM purchases WHERE session_id=?", sid1) == 1)
 
