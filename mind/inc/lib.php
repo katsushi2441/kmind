@@ -454,7 +454,7 @@ if (!defined('MIND_RELATED')) define('MIND_RELATED', [
 /**
  * 本ごとの売り（紹介ページ・購入ページ・招待の人の読むページで目立たせる）。2026-12-14 ユーザー
  * 「MCPに対応したから、claude codeに読ませれば、AIに解説してもらいながら、紹介してるシステムをAIに導入してもらえるのが売り」。
- * steps の2つ目の本文に {slug} を書くと本の slug になる。config.php で上書きできる（[] で出さない）
+ * steps の2つ目の本文に {slug} を書くと AI に登録する名前（mcp_name、無ければ本の slug）になる。config.php で上書きできる（[] で出さない）
  */
 if (!defined('MIND_FEATURE')) define('MIND_FEATURE', [
     'ai-kiban' => [
@@ -473,6 +473,8 @@ if (!defined('MIND_FEATURE')) define('MIND_FEATURE', [
     ],
     // 2026-12-14 ユーザー「Sculta の導入手順とか使いかたとか、解説を電子書籍にできないか？」→ 案「この案でよい」
     'sculta' => [
+        // AI に登録する名前。Sculta 本体の窓口（キット・本の第4章で claude mcp add sculta …）と重ならないように分ける
+        'mcp_name' => 'sculta-book',
         'title' => 'Claude Code に読ませて、AI と一緒に部品の3D CADデータを作れる本',
         'value' => ['この本を読ませた AI が、Sculta の導入から、部品の形を書いて STEP・3MF・STL に書き出すところまで、本の手順どおりに一緒に進めます。',
                     'Sculta はオープンソース（GPL-3.0）です。本と AI があれば、自社で始められます。'],
@@ -485,6 +487,11 @@ if (!defined('MIND_FEATURE')) define('MIND_FEATURE', [
         'note' => 'ChatGPT や Claude のアプリにも足せます。本の中を探して読み、要約や解説をしてくれます。',
     ],
 ]);
+/** AI（Claude Code など）に本を登録するときの名前。MIND_FEATURE の mcp_name があればそれ、無ければ本の slug */
+function mind_mcp_name(string $slug): string
+{
+    return (string)(MIND_FEATURE[$slug]['mcp_name'] ?? $slug);
+}
 /** 本ごとの売りの帯（MIND_FEATURE）。無ければ空 */
 function mind_feature_html(string $slug, string $h = 'h2'): string
 {
@@ -494,7 +501,7 @@ function mind_feature_html(string $slug, string $h = 'h2'): string
         . (!empty($f['value']) ? '<div class="mfeat-value"><p>' . h($f['value'][0]) . '</p>' . (isset($f['value'][1]) ? '<p class="s">' . h($f['value'][1]) . '</p>' : '') . '</div>' : '')
         . '<p class="mfeat-lead">' . h($f['lead']) . '</p><ol class="mfeat-steps">';
     foreach ($f['steps'] ?? [] as $i => [$t, $d]) {
-        $d = str_replace('{slug}', $slug, $d);
+        $d = str_replace('{slug}', mind_mcp_name($slug), $d);
         $o .= '<li><b>' . h($t) . '</b>' . ($i === 1 ? '<code>' . h($d) . '</code>' : '<span>' . h($d) . '</span>') . '</li>';
     }
     return $o . '</ol>' . (!empty($f['note']) ? '<p class="mfeat-note">' . h($f['note']) . '</p>' : '') . '</section>';
