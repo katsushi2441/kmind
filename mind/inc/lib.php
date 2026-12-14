@@ -158,7 +158,8 @@ function mind_db(): PDO
         if (!in_array($c, $cols, true)) { $db->exec("ALTER TABLE purchases ADD COLUMN $c $def"); }
     }
     $bcols = array_column($db->query('PRAGMA table_info(books)')->fetchAll(), 'name');
-    foreach (['subtitle' => "TEXT NOT NULL DEFAULT ''", 'author' => "TEXT NOT NULL DEFAULT ''"] as $c => $def) {
+    // price_limit: いまの価格（先行応援価格）で売る本数の上限。0 は上限なし（2026-12-14）
+    foreach (['subtitle' => "TEXT NOT NULL DEFAULT ''", 'author' => "TEXT NOT NULL DEFAULT ''", 'price_limit' => 'INTEGER NOT NULL DEFAULT 0'] as $c => $def) {
         if (!in_array($c, $bcols, true)) { $db->exec("ALTER TABLE books ADD COLUMN $c $def"); }
     }
     $db->exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_purchases_cert ON purchases(cert_token)');
@@ -208,8 +209,9 @@ function mind_version_dir(array $v): string
 }
 
 /** 本を作る・直す（slug が同じなら上書き）。 */
-function mind_book_save(string $slug, string $title, int $price, string $status = 'public', ?string $desc = null, ?string $subtitle = null, ?string $author = null): array
+function mind_book_save(string $slug, string $title, int $price, string $status = 'public', ?string $desc = null, ?string $subtitle = null, ?string $author = null, ?int $limit = null): array
 {
+    if ($limit !== null && ($limit < 0 || $limit > 100000)) { throw new InvalidArgumentException('先行応援価格の本数が正しくありません'); }
     if (!preg_match(MIND_SLUG_RE, $slug)) { throw new InvalidArgumentException('slug は英小文字・数字・ハイフンで（先頭は英数字・60字まで）'); }
     if (trim($title) === '') { throw new InvalidArgumentException('書名を入れてください'); }
     if ($price < 0 || $price > 10000000) { throw new InvalidArgumentException('価格が正しくありません'); }
@@ -226,6 +228,7 @@ function mind_book_save(string $slug, string $title, int $price, string $status 
         mind_db()->prepare('INSERT INTO books (slug,title,description,price_yen,status,created_at) VALUES (?,?,?,?,?,?)')
             ->execute([$slug, trim($title), (string)$desc, $price, $status, mind_now()]);
     }
+    if ($limit !== null) { mind_db()->prepare('UPDATE books SET price_limit=? WHERE slug=?')->execute([$limit, $slug]); }
     return mind_book($slug);
 }
 
@@ -391,6 +394,8 @@ const MIND_CSS = '*{box-sizing:border-box}body{margin:0;font-family:"Hiragino Sa
     . '.btn{display:inline-block;padding:12px 20px;font-size:16px;font-weight:800;color:#fff;background:#0a9a8f;border:0;border-radius:10px;cursor:pointer;text-decoration:none;max-width:100%;white-space:normal;text-align:center;line-height:1.5}'
     . '.btn.buy{background:#e07a00}.btn.gray{background:#e7edf2;color:#3c4a55}'
     . '.src{color:#5b6b78;font-size:13.5px}.price{font-size:22px;font-weight:900}.price small{font-size:13px;font-weight:600;color:#5b6b78}'
+    . '.mlimit{display:block;margin:8px 0 0;padding:6px 12px;border:2px solid #c0392b;border-radius:10px;background:#fff;color:#c0392b;font-weight:800;font-size:15px;line-height:1.5}'
+    . '.mlimit small{display:block;font-weight:400;font-size:12px;color:#5b6b78;margin-top:2px}.mlimit.end{border-color:#d5dee6;color:#1f2d3a}'
     . '.toc{margin:0;padding:0 0 0 1.4em}.toc li{margin:2px 0}'
     . '.alert{background:#fde8e7;border:1px solid #f3b7b2;border-radius:10px;padding:10px 14px;margin:10px 0}'
     . '.note{background:#eef8f6;border:1px solid #bfe3dd;border-radius:10px;padding:10px 14px;margin:10px 0}'
@@ -557,11 +562,49 @@ function mind_deny(int $code, string $title, string $msg, string $extra = ''): v
 
 function mind_price_html(array $b): string
 {
-    return '<span class="price">' . number_format((int)$b['price_yen']) . '円<small>（税込）</small></span>';
+    return '<span class="price">' . number_format((int)$b['price_yen']) . '円<small>（税込）</small></span>' . mind_limit_html($b);
+}
+
+/* ------------------------------------------------------------------
+ * 先行応援価格（2026-12-14 ユーザー「kappstore の限定価格・残り1本のように、残り10本にしたい」「応援して購入だから、限定価格って表現は？」→「先行応援価格・残り10本」）
+ * 本ごとの price_limit（0 は上限なし）までを、いまの価格で売る。1口を1本と数える。
+ *   - 数えるのは支払いが済んだ応援（purchases）で、1口の値段がいまの価格のもの。価格を上げれば、新しい価格でまた数え直す
+ *   - 購入の画面では、口数を残りの本数までにする。0本になったら、その価格では決済の画面を開かない
+ *   - 決済の画面を開いたまま払っていない人は数えないので、同時に払うと上限を少し超えることがある（払ったものは取り消さない）
+ * ------------------------------------------------------------------ */
+function mind_limit_applies(array $b): bool
+{
+    return (int)($b['price_limit'] ?? 0) > 0 && (int)$b['price_yen'] > 0;
+}
+function mind_sold_at_price(array $b): int
+{
+    $st = mind_db()->prepare('SELECT COALESCE(SUM(qty),0) FROM purchases WHERE book_slug=? AND amount = qty * ?');
+    $st->execute([(string)$b['slug'], (int)$b['price_yen']]);
+    return (int)$st->fetchColumn();
+}
+/** いまの価格で、あと何本（何口）売れるか。上限の無い本は null */
+function mind_left_at_price(array $b): ?int
+{
+    static $memo = [];
+    if (!mind_limit_applies($b)) { return null; }
+    $k = $b['slug'] . ':' . (int)$b['price_yen'] . ':' . (int)$b['price_limit'];
+    if (!array_key_exists($k, $memo)) { $memo[$k] = max(0, (int)$b['price_limit'] - mind_sold_at_price($b)); }
+    return $memo[$k];
+}
+function mind_limit_html(array $b): string
+{
+    $left = mind_left_at_price($b);
+    if ($left === null) { return ''; }
+    $n = (int)$b['price_limit'];
+    if ($left === 0) {
+        return '<span class="mlimit end">この価格での応援は終了しました<small>先行応援価格（先着' . $n . '本）は終わりました。次の価格は準備中です。</small></span>';
+    }
+    return '<span class="mlimit">先行応援価格・残り' . $left . '本<small>制作を応援してくださる最初の' . $n . '本の価格です（1口を1本と数えます）。' . $n . '本を超えると価格が上がります。</small></span>';
 }
 
 function mind_buy_button(array $b, string $label = 'この本を応援して購入する'): string
 {
+    if (mind_left_at_price($b) === 0) { return ''; }
     return '<a class="btn buy" href="' . h(mind_url('buy/' . $b['slug'])) . '">' . h($label) . '</a>';
 }
 
@@ -642,7 +685,7 @@ function mind_read_hub_html(array $b, array $v, array $r): string
         } else {
             $o .= '<div class="panel mhub-cta"><p style="margin:0 0 6px;font-weight:800">読んでみて、よかったら応援してください</p>'
                 . '<p style="margin:0 0 10px">' . h(mind_forever_text($v)) . '何口でも、何回でも応援できます。</p>'
-                . '<a class="btn buy" href="' . h(mind_url('buy/' . $slug)) . '">この本を応援して購入する（1口 ' . number_format((int)$b['price_yen']) . '円・税込）</a></div>'
+                . (mind_left_at_price($b) === 0 ? mind_limit_html($b) : mind_limit_html($b) . '<a class="btn buy" style="margin-top:10px" href="' . h(mind_url('buy/' . $slug)) . '">この本を応援して購入する（1口 ' . number_format((int)$b['price_yen']) . '円・税込）</a>') . '</div>'
                 . mind_benefits_html($b, $v, 'h3')
                 . mind_epub_panel_html($r, $v)   // 招待は、管理で印を付けた人だけ出る
                 . mind_mcp_panel_html($r);
@@ -719,7 +762,7 @@ function mind_page_book(string $slug, bool $asHome = false): void
     $ld = ['@context' => 'https://schema.org', '@type' => 'Book', 'name' => $b['title'], 'url' => $canon,
            'inLanguage' => 'ja', 'bookFormat' => 'https://schema.org/EBook', 'description' => preg_replace('/\s+/u', ' ', $desc),
            'publisher' => ['@type' => 'Organization', 'name' => MIND_PUBLISHER, 'url' => MIND_PUBLISHER_URL],
-           'offers' => ['@type' => 'Offer', 'price' => (int)$b['price_yen'], 'priceCurrency' => 'JPY', 'availability' => 'https://schema.org/InStock', 'url' => mind_abs('buy/' . $slug)]];
+           'offers' => ['@type' => 'Offer', 'price' => (int)$b['price_yen'], 'priceCurrency' => 'JPY', 'availability' => mind_left_at_price($b) === 0 ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock', 'url' => mind_abs('buy/' . $slug)]];
     if ($sub !== '') { $ld['alternativeHeadline'] = $sub; }
     if ($author !== '') { $ld['author'] = ['@type' => 'Person', 'name' => $author]; }
     if ($cover !== '') { $ld['image'] = $cover; }
@@ -749,6 +792,7 @@ function mind_page_book(string $slug, bool $asHome = false): void
     echo '</div>';
     // 右: 買う
     echo '<div class="bk-buy"><p class="price" style="margin:0">' . number_format((int)$b['price_yen']) . '円<small>（税込）</small></p>'
+        . mind_limit_html($b)
         . '<p style="margin:6px 0 12px;font-size:14.5px">' . h(mind_forever_text($v)) . '</p>'
         . mind_buy_button($b, $draft ? '応援して購入する' : '購入する')
         . '<p class="src" style="margin:8px 0 0">何口でも、何回でも応援できます。応援のたびに「応援証明書」をお出しします。</p>';
@@ -1170,6 +1214,8 @@ function mind_page_buy(string $slug): void
         elseif (!filter_var($f['email'], FILTER_VALIDATE_EMAIL) || strlen($f['email']) > 200) { $err = 'メールアドレスを正しく入れてください。'; }
         elseif (mb_strlen($f['cert_name']) > 40) { $err = '証明書に載せるお名前は40字までにしてください。'; }
         elseif ($qty < 1 || $qty > MIND_QTY_MAX) { $err = '口数は1から' . MIND_QTY_MAX . 'までで選んでください。'; }
+        elseif (($left = mind_left_at_price($b)) !== null && $left === 0) { $err = 'この価格での応援は終了しました。次の価格は準備中です。'; }
+        elseif ($left !== null && $qty > $left) { $err = '先行応援価格は、残り' . $left . '本です。口数を' . $left . '口までにしてください。'; }
         elseif ((int)$b['price_yen'] < 50) { $err = 'この本はいま購入できません。'; }
         elseif (!mind_latest($slug)) { $err = 'この本はまだ読めるようになっていないため、購入できません。'; }
         else {
@@ -1222,16 +1268,23 @@ function mind_page_buy(string $slug): void
         . '<p style="margin:0 0 6px">' . h(mind_forever_text($v)) . '読むリンクは、購入のあとの画面とメールでお知らせします。</p>'
         . '<p style="margin:0">購入は、この本を書き上げるための応援です。何口でも、何回でも応援できます。応援のたびに、どの版のときに、いつ、何口応援したかを示す「応援証明書」をお出しします。</p></div>';
     echo mind_benefits_html($b, $v, 'h2', $mine ? '購入した方ができること' : '購入（応援）すると、できること');
+    $left = mind_left_at_price($b);
+    if ($left === 0) {
+        echo '<h2>お申し込み</h2><div class="panel"><p style="margin:0">この価格（先行応援価格）での応援は終了しました。次の価格での応援は準備中です。</p></div></div>';
+        mind_foot();
+        return;
+    }
+    $qmax = $left === null ? MIND_QTY_MAX : min(MIND_QTY_MAX, $left);
     echo '<h2>お申し込み</h2>';
     if ($err !== '') { echo '<div class="alert">' . h($err) . '</div>'; }
     echo '<form class="f panel" method="post" action="' . h(mind_url('buy/' . $slug)) . '">'
         . '<label>お名前（必須）<input type="text" name="name" required maxlength="80" autocomplete="name" value="' . h($f['name']) . '"></label>'
         . '<label>会社名（任意）<input type="text" name="company" maxlength="120" autocomplete="organization" value="' . h($f['company']) . '"></label>'
         . '<label>メールアドレス（必須）<input type="email" name="email" required maxlength="200" autocomplete="email" value="' . h($f['email']) . '"></label>'
-        . '<label>口数（1口 ' . number_format((int)$b['price_yen']) . '円・税込）<input type="number" name="qty" min="1" max="' . MIND_QTY_MAX . '" step="1" required value="' . (int)$qty . '" style="max-width:9em"></label>'
+        . '<label>口数（1口 ' . number_format((int)$b['price_yen']) . '円・税込）<input type="number" name="qty" min="1" max="' . $qmax . '" step="1" required value="' . min((int)$qty, $qmax) . '" style="max-width:9em"></label>'
         . '<label>応援証明書に載せるお名前（任意・空ならお名前）<input type="text" name="cert_name" maxlength="40" value="' . h($f['cert_name']) . '"></label>'
         . '<p class="src" style="margin:12px 0 0">画面と印刷には、お名前・会社名が透かしで入ります。応援証明書は、そのリンクを知っている人が見られます（会社名とメールアドレスは載りません）。</p>'
-        . '<p style="margin:14px 0 0"><button class="btn buy" type="submit">カードで支払う（合計 <span id="mdtot">' . number_format((int)$b['price_yen'] * (int)$qty) . '</span>円・税込）</button></p>'
+        . '<p style="margin:14px 0 0"><button class="btn buy" type="submit">カードで支払う（合計 <span id="mdtot">' . number_format((int)$b['price_yen'] * min((int)$qty, $qmax)) . '</span>円・税込）</button></p>'
         . '<p class="src" style="margin:10px 0 0">デジタルの中身のため、購入後の返品はできません。</p>'
         . '<p class="src" style="margin:4px 0 0"><a href="' . h(MIND_LEGAL_URL) . '">特定商取引法に基づく表示</a></p>'
         . '</form></div>'

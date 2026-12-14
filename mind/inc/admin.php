@@ -76,7 +76,8 @@ function mind_api_dispatch(array $in): array
         case 'book':
             $b = mind_book_save((string)($in['slug'] ?? ''), (string)($in['title'] ?? ''), (int)($in['price_yen'] ?? 0),
                 (string)($in['status'] ?? 'public'), isset($in['description']) ? (string)$in['description'] : null,
-                isset($in['subtitle']) ? (string)$in['subtitle'] : null, isset($in['author']) ? (string)$in['author'] : null);
+                isset($in['subtitle']) ? (string)$in['subtitle'] : null, isset($in['author']) ? (string)$in['author'] : null,
+                isset($in['price_limit']) && $in['price_limit'] !== '' ? (int)$in['price_limit'] : null);
             return ['ok' => true, 'book' => $b];
         case 'mcp':   // 招待の人に AI の入口を許す・止める（token か id）。返すのは AI 用の URL
             mind_mcp_tables();
@@ -150,7 +151,7 @@ function mind_admin(): void
                     return;
                 } elseif ($a === 'book') {
                     mind_book_save(strtolower(trim((string)$_POST['slug'])), (string)$_POST['title'], (int)$_POST['price_yen'],
-                        (string)($_POST['status'] ?? 'public'), (string)($_POST['description'] ?? ''));
+                        (string)($_POST['status'] ?? 'public'), (string)($_POST['description'] ?? ''), null, null, (int)($_POST['price_limit'] ?? 0));
                     $msg = '本を保存しました。';
                 } elseif ($a === 'version') {
                     $pub = trim(str_replace('T', ' ', (string)($_POST['published_at'] ?? '')));
@@ -214,20 +215,21 @@ function mind_admin(): void
                 . ($has ? '' : ' <span class="warn">本文がない</span>');
         }
         $lv = $latest[$b['slug']];
-        echo '<tr><td><a href="' . h(mind_url($b['slug'])) . '">' . h($b['slug']) . '</a></td><td>' . h($b['title']) . '</td><td>' . number_format((int)$b['price_yen']) . '円</td>'
+        echo '<tr><td><a href="' . h(mind_url($b['slug'])) . '">' . h($b['slug']) . '</a></td><td>' . h($b['title']) . '</td><td>' . number_format((int)$b['price_yen']) . '円' . (mind_limit_applies($b) ? '<br><span class="src">先行応援価格 ' . (int)$b['price_limit'] . '本・残り ' . (int)mind_left_at_price($b) . '本</span>' : '') . '</td>'
             . '<td>' . ($b['status'] === 'public' ? '公開' : '紹介を出さない') . '</td><td style="font-size:13px">' . ($vs ? implode('<br>', $vs) : '<span class="src">まだ無い</span>') . '</td>'
             . '<td>' . ($lv ? h($lv['label']) . ((int)$lv['is_draft'] ? '（招待も読める）' : '（購入の人だけ）') : '—') . '</td></tr>';
     }
     echo '</table></div>';
     $bookOpts = '';
     foreach ($books as $b) { $bookOpts .= '<option value="' . h($b['slug']) . '">' . h($b['slug'] . '：' . $b['title']) . '</option>'; }
-    $first = $books[0] ?? ['slug' => '', 'title' => '', 'price_yen' => 3000, 'status' => 'public', 'description' => ''];
+    $first = $books[0] ?? ['slug' => '', 'title' => '', 'price_yen' => 3000, 'status' => 'public', 'description' => '', 'price_limit' => 0];
     echo '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px">'
         . '<form class="f panel" method="post" action="' . h(mind_url('admin')) . '#books">' . mind_csrf_field() . '<input type="hidden" name="do" value="book">'
         . '<b>本を作る・直す（同じ slug は上書き）</b>'
         . '<label>slug<input name="slug" required pattern="[a-z0-9][a-z0-9\-]{0,59}" value="' . h($first['slug']) . '"></label>'
         . '<label>書名<input name="title" required value="' . h($first['title']) . '"></label>'
         . '<label>価格（円・税込）<input type="number" name="price_yen" min="0" step="1" required value="' . (int)$first['price_yen'] . '"></label>'
+        . '<label>先行応援価格の本数（この価格で売る本数・1口で1本。0 は上限なし）<input type="number" name="price_limit" min="0" step="1" value="' . (int)($first['price_limit'] ?? 0) . '"></label>'
         . '<label>状態<select name="status"><option value="public"' . ($first['status'] === 'public' ? ' selected' : '') . '>公開（紹介と購入を出す）</option>'
         . '<option value="hidden"' . ($first['status'] === 'hidden' ? ' selected' : '') . '>紹介を出さない（読む権利は生きる）</option></select></label>'
         . '<label>説明（紹介ページに出す・本文は出さない）<textarea name="description" rows="4">' . h($first['description']) . '</textarea></label>'

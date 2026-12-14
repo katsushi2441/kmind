@@ -607,6 +607,35 @@ try:
     check("EPUB: 止めたら 403", req("GET", f"/mind/epub/{SLUG}?k={itok}")[0] == 403)
     api({"action": "epub", "token": itok, "on": True})   # 1.0 のあとは渡さないことを、あとで確かめる
 
+    # ---------------------------------------------------------------- 先行応援価格（本ごとの本数の上限・2026-12-14）
+    bk = dict(db().execute("SELECT * FROM books WHERE slug=?", (SLUG,)).fetchone())
+    sold = q1("SELECT COALESCE(SUM(qty),0) FROM purchases WHERE book_slug=? AND amount = qty * ?", SLUG, bk["price_yen"])
+    def set_limit(n):
+        return api({"action": "book", "slug": SLUG, "title": bk["title"], "price_yen": bk["price_yen"], "status": bk["status"], "price_limit": n})
+    st, _, h = get(f"/mind/{SLUG}")
+    check("先行応援価格: 上限なし（0）のときは出さない", st == 200 and "先行応援価格" not in h)
+    st, j = set_limit(sold + 2)
+    check("先行応援価格: API で本数を入れられる", st == 200 and j.get("ok") and j["book"]["price_limit"] == sold + 2, str(j)[:160])
+    st, _, h = get(f"/mind/{SLUG}")
+    check("先行応援価格: 紹介ページに「先行応援価格・残り2本」と最初の◯本", "先行応援価格・残り2本" in h and f"最初の{sold + 2}本の価格です" in h and "InStock" in h)
+    st, _, h = get(f"/mind/buy/{SLUG}", pcookie)
+    check("先行応援価格: 購入画面の口数の上限は残りの本数", 'name="qty" min="1" max="2"' in h and "先行応援価格・残り2本" in h)
+    n_log = len(stripe_log())
+    st, _, b = req("POST", f"/mind/buy/{SLUG}", body={"name": NM, "company": CO, "email": EM, "qty": "3"}, headers={"Cookie": pcookie})
+    check("先行応援価格: 残りより多い口数は Stripe を呼ばない", "残り2本です" in b.decode() and len(stripe_log()) == n_log)
+    st, _, h = get(read_url(SLUG, itok))
+    check("先行応援価格: 招待の人の読むページにも残りの本数", "先行応援価格・残り2本" in h)
+    st, j = set_limit(sold)
+    st, _, h = get(f"/mind/{SLUG}")
+    check("先行応援価格: 売り切れたら紹介ページは終了・購入ボタンなし・SoldOut", "この価格での応援は終了しました" in h and f'href="/mind/buy/{SLUG}"' not in h and "SoldOut" in h)
+    st, _, h = get(f"/mind/buy/{SLUG}", pcookie)
+    check("先行応援価格: 売り切れたら購入画面にフォームを出さない", st == 200 and 'name="qty"' not in h and "次の価格での応援は準備中です" in h)
+    st, _, b = req("POST", f"/mind/buy/{SLUG}", body={"name": NM, "company": CO, "email": EM, "qty": "1"}, headers={"Cookie": pcookie})
+    check("先行応援価格: 売り切れたら POST でも Stripe を呼ばない", len(stripe_log()) == n_log)
+    st, j = set_limit(0)
+    st, _, h = get(f"/mind/{SLUG}")
+    check("先行応援価格: 0 に戻すと上限なしに", j.get("ok") and "先行応援価格" not in h and f'href="/mind/buy/{SLUG}"' in h)
+
     # ---------------------------------------------------------------- 1.0（完全版）を出す
     r = run([PY, "scripts/put_version.py", "--book", SLUG, "--version", "1.0", "--label", "1.0版", "--final", "--data", str(DATA), "--site", ORIGIN])
     check("put_version.py --final で 1.0 を置いて登録", r.returncode == 0 and "登録 version: OK" in r.stdout)
