@@ -619,6 +619,31 @@ try:
     st, _, h = get(read_url(SLUG, pur))
     check("売り: 購入した人の AI の入口に Claude Code の1行（その人の URL）", f"claude mcp add --transport http {SLUG} {ORIGIN}/mind/mcp/" in h and "<script" not in h.lower())
 
+    # ---------------------------------------------------------------- 招待を受け付けない本（購入した人だけ・2026-12-15）
+    bk0 = dict(db().execute("SELECT * FROM books WHERE slug=?", (SLUG,)).fetchone())
+    def set_invite(on):
+        return api({"action": "book", "slug": SLUG, "title": bk0["title"], "price_yen": bk0["price_yen"], "status": bk0["status"], "invite_open": on})
+    st, j = set_invite(False)
+    check("招待を閉じる: API で invite_open を 0 に", st == 200 and j.get("ok") and int(j["book"]["invite_open"]) == 0, str(j)[:160])
+    st, _, h = get(f"/mind/{SLUG}")
+    check("招待を閉じる: 紹介ページに招待の申し込みが出ない", st == 200 and f"/mind/invite/{SLUG}" not in h and "購入した方だけがお読みいただけます" in h and "招待（お試し）では" not in h)
+    st, _, h = get(f"/mind/invite/{SLUG}")
+    check("招待を閉じる: 申し込みページは 404・購入の入口", st == 404 and "招待を受け付けていません" in h and f"/mind/buy/{SLUG}" in h)
+    st, _, b = req("POST", f"/mind/invite/{SLUG}", body={"name": "閉じた", "company": "", "email": "closed@example.invalid"})
+    check("招待を閉じる: 申し込みを送っても作られない", st == 404 and q1("SELECT COUNT(*) FROM readers WHERE email='closed@example.invalid'") == 0)
+    st, _, h = get(read_url(SLUG, itok))
+    check("招待を閉じる: 招待のリンクでは読めない", st != 200 and "購入した方だけがお読みいただけます" in h, f"HTTP {st}")
+    st, _, b = req("POST", f"/mind/mcp/{ikey}", body=json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "search", "arguments": {"query": PHRASE}}}),
+                   headers={"Content-Type": "application/json"})
+    tx = "".join(c.get("text", "") for c in ((json.loads(b).get("result") or {}).get("content") or [])) if st == 200 else ""
+    check("招待を閉じる: 招待の人の AI の入口でも本文が出ない", PHRASE not in tx, f"HTTP {st} {tx[:100]}")
+    check("招待を閉じる: 招待の人の EPUB も 403", req("GET", f"/mind/epub/{SLUG}?k={itok}")[0] == 403)
+    st, _, h = get(read_url(SLUG, pur))
+    check("招待を閉じる: 購入した人は読める", st == 200 and PHRASE in h, f"HTTP {st}")
+    st, j = set_invite(True)
+    st, _, h = get(read_url(SLUG, itok))
+    check("招待を開き直すと、招待の人はまた読める", st == 200 and f"/mind/invite/{SLUG}" in get(f"/mind/{SLUG}")[2], f"HTTP {st}")
+
     # ---------------------------------------------------------------- 先行応援価格（本ごとの本数の上限・2026-12-14）
     bk = dict(db().execute("SELECT * FROM books WHERE slug=?", (SLUG,)).fetchone())
     sold = q1("SELECT COALESCE(SUM(qty),0) FROM purchases WHERE book_slug=? AND amount = qty * ?", SLUG, bk["price_yen"])

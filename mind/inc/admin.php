@@ -77,7 +77,8 @@ function mind_api_dispatch(array $in): array
             $b = mind_book_save((string)($in['slug'] ?? ''), (string)($in['title'] ?? ''), (int)($in['price_yen'] ?? 0),
                 (string)($in['status'] ?? 'public'), isset($in['description']) ? (string)$in['description'] : null,
                 isset($in['subtitle']) ? (string)$in['subtitle'] : null, isset($in['author']) ? (string)$in['author'] : null,
-                isset($in['price_limit']) && $in['price_limit'] !== '' ? (int)$in['price_limit'] : null);
+                isset($in['price_limit']) && $in['price_limit'] !== '' ? (int)$in['price_limit'] : null,
+                isset($in['invite_open']) && $in['invite_open'] !== '' ? (bool)$in['invite_open'] : null);
             return ['ok' => true, 'book' => $b];
         case 'mcp':   // 招待の人に AI の入口を許す・止める（token か id）。返すのは AI 用の URL
             mind_mcp_tables();
@@ -151,7 +152,7 @@ function mind_admin(): void
                     return;
                 } elseif ($a === 'book') {
                     mind_book_save(strtolower(trim((string)$_POST['slug'])), (string)$_POST['title'], (int)$_POST['price_yen'],
-                        (string)($_POST['status'] ?? 'public'), (string)($_POST['description'] ?? ''), null, null, (int)($_POST['price_limit'] ?? 0));
+                        (string)($_POST['status'] ?? 'public'), (string)($_POST['description'] ?? ''), null, null, (int)($_POST['price_limit'] ?? 0), !empty($_POST['invite_open']));
                     $msg = '本を保存しました。';
                 } elseif ($a === 'version') {
                     $pub = trim(str_replace('T', ' ', (string)($_POST['published_at'] ?? '')));
@@ -222,7 +223,7 @@ function mind_admin(): void
     echo '</table></div>';
     $bookOpts = '';
     foreach ($books as $b) { $bookOpts .= '<option value="' . h($b['slug']) . '">' . h($b['slug'] . '：' . $b['title']) . '</option>'; }
-    $first = $books[0] ?? ['slug' => '', 'title' => '', 'price_yen' => 3000, 'status' => 'public', 'description' => '', 'price_limit' => 0];
+    $first = $books[0] ?? ['slug' => '', 'title' => '', 'price_yen' => 3000, 'status' => 'public', 'description' => '', 'price_limit' => 0, 'invite_open' => 1];
     echo '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px">'
         . '<form class="f panel" method="post" action="' . h(mind_url('admin')) . '#books">' . mind_csrf_field() . '<input type="hidden" name="do" value="book">'
         . '<b>本を作る・直す（同じ slug は上書き）</b>'
@@ -230,6 +231,7 @@ function mind_admin(): void
         . '<label>書名<input name="title" required value="' . h($first['title']) . '"></label>'
         . '<label>価格（円・税込）<input type="number" name="price_yen" min="0" step="1" required value="' . (int)$first['price_yen'] . '"></label>'
         . '<label>先行応援価格の本数（この価格で売る本数・1口で1本。0 は上限なし）<input type="number" name="price_limit" min="0" step="1" value="' . (int)($first['price_limit'] ?? 0) . '"></label>'
+        . '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="invite_open" value="1" style="width:auto"' . ((int)($first['invite_open'] ?? 1) === 1 ? ' checked' : '') . '>招待（下書きを無料で読む）を受け付ける。外すと購入した人だけが読める</label>'
         . '<label>状態<select name="status"><option value="public"' . ($first['status'] === 'public' ? ' selected' : '') . '>公開（紹介と購入を出す）</option>'
         . '<option value="hidden"' . ($first['status'] === 'hidden' ? ' selected' : '') . '>紹介を出さない（読む権利は生きる）</option></select></label>'
         . '<label>説明（紹介ページに出す・本文は出さない）<textarea name="description" rows="4">' . h($first['description']) . '</textarea></label>'

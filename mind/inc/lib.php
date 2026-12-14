@@ -159,7 +159,9 @@ function mind_db(): PDO
     }
     $bcols = array_column($db->query('PRAGMA table_info(books)')->fetchAll(), 'name');
     // price_limit: いまの価格（先行応援価格）で売る本数の上限。0 は上限なし（2026-12-14）
-    foreach (['subtitle' => "TEXT NOT NULL DEFAULT ''", 'author' => "TEXT NOT NULL DEFAULT ''", 'price_limit' => 'INTEGER NOT NULL DEFAULT 0'] as $c => $def) {
+    foreach (['subtitle' => "TEXT NOT NULL DEFAULT ''", 'author' => "TEXT NOT NULL DEFAULT ''", 'price_limit' => 'INTEGER NOT NULL DEFAULT 0',
+              // invite_open: 招待（下書きを無料で読む）を受け付ける本か。0 は購入した人だけが読める（2026-12-15 sculta）
+              'invite_open' => 'INTEGER NOT NULL DEFAULT 1'] as $c => $def) {
         if (!in_array($c, $bcols, true)) { $db->exec("ALTER TABLE books ADD COLUMN $c $def"); }
     }
     $db->exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_purchases_cert ON purchases(cert_token)');
@@ -209,7 +211,7 @@ function mind_version_dir(array $v): string
 }
 
 /** 本を作る・直す（slug が同じなら上書き）。 */
-function mind_book_save(string $slug, string $title, int $price, string $status = 'public', ?string $desc = null, ?string $subtitle = null, ?string $author = null, ?int $limit = null): array
+function mind_book_save(string $slug, string $title, int $price, string $status = 'public', ?string $desc = null, ?string $subtitle = null, ?string $author = null, ?int $limit = null, ?bool $inviteOpen = null): array
 {
     if ($limit !== null && ($limit < 0 || $limit > 100000)) { throw new InvalidArgumentException('先行応援価格の本数が正しくありません'); }
     if (!preg_match(MIND_SLUG_RE, $slug)) { throw new InvalidArgumentException('slug は英小文字・数字・ハイフンで（先頭は英数字・60字まで）'); }
@@ -229,7 +231,13 @@ function mind_book_save(string $slug, string $title, int $price, string $status 
             ->execute([$slug, trim($title), (string)$desc, $price, $status, mind_now()]);
     }
     if ($limit !== null) { mind_db()->prepare('UPDATE books SET price_limit=? WHERE slug=?')->execute([$limit, $slug]); }
+    if ($inviteOpen !== null) { mind_db()->prepare('UPDATE books SET invite_open=? WHERE slug=?')->execute([$inviteOpen ? 1 : 0, $slug]); }
     return mind_book($slug);
+}
+/** 招待（下書きを無料で読む）を受け付ける本か。閉じた本は、購入した人だけが読める */
+function mind_invite_open(?array $b): bool
+{
+    return $b !== null && (int)($b['invite_open'] ?? 1) === 1;
 }
 
 /** 版を足す（本文は先に data/books/<slug>/<version>/index.html に置いておく）。同じ版は label・is_draft・published_at を直す。 */
@@ -358,6 +366,9 @@ function mind_access(?array $r, ?array $v): array
         return ['ok' => false, 'code' => 'expired', 'msg' => 'このリンクの期限（' . substr((string)$r['expires_at'], 0, 10) . '）が過ぎました。'];
     }
     if (!$v) { return ['ok' => false, 'code' => 'no_version', 'msg' => 'この本はまだ読めるようになっていません。']; }
+    if ($r['kind'] === 'invite' && !mind_invite_open(mind_book((string)$r['book_slug']))) {
+        return ['ok' => false, 'code' => 'need_purchase', 'msg' => 'この本は、購入した方だけがお読みいただけます。招待のリンクでは読めなくなりました。'];
+    }
     if ($r['kind'] === 'invite' && (int)$v['is_draft'] !== 1) {
         return ['ok' => false, 'code' => 'need_purchase', 'msg' => '下書きの公開は終わり、完全版（' . $v['label'] . '）になりました。完全版は購入した方が読めます。'];
     }
@@ -834,7 +845,7 @@ function mind_benefits_html(array $b, ?array $v, string $h = 'h2', string $title
         . $card('🤖', 'AI と一緒に読める（MCP）', 'あなた専用の URL を Claude Code・ChatGPT・Claude に足すと、AI が本の中を探して読み、要約や解説をしてくれます。Claude Code なら、本に書かれた手順を AI と一緒に進められます。')
         . $card('🏅', '応援証明書がもらえる', 'いつ・どの版のときに・何口応援したかと、応援者の番号を記した証明書（画像）をお出しします。X などで共有でき、早くから応援した証しになります。')
         . $card('⭐', '星とレビューを書ける', '読んだ感想を、星（1〜5）とレビューで、これから読む方に伝えられます。')
-        . '</div><p class="mben-note">招待（お試し）では、書いている途中の下書きの版を、サイト上で読めます。完全版が出ると、招待のリンクでは読めなくなります。くわしくは <a href="' . h(mind_url('help')) . '">ご利用案内</a> をご覧ください。</p>';
+        . '</div>' . (!mind_invite_open($b) ? '' : '<p class="mben-note">招待（お試し）では、書いている途中の下書きの版を、サイト上で読めます。完全版が出ると、招待のリンクでは読めなくなります。くわしくは <a href="' . h(mind_url('help')) . '">ご利用案内</a> をご覧ください。</p>');
 }
 /** 買った人が、いつまで・どの版まで読めるかの1文（「版が上がっても」だけでは完全版も読めるか分からないので、版の名前で言う） */
 function mind_forever_text(?array $v): string
@@ -929,12 +940,13 @@ function mind_page_book(string $slug, bool $asHome = false): void
         . '<p style="margin:6px 0 12px;font-size:14.5px">' . h(mind_forever_text($v)) . '</p>'
         . mind_buy_button($b, $draft ? '応援して購入する' : '購入する')
         . '<p class="src" style="margin:8px 0 0">何口でも、何回でも応援できます。応援のたびに「応援証明書」をお出しします。</p>';
-    if ($draft) {
+    $inviteOk = $draft && mind_invite_open($b);
+    if ($inviteOk) {
         echo '<hr style="border:0;border-top:1px solid #e3eaef;margin:14px 0">'
             . '<p style="margin:0 0 8px;font-size:14.5px">購入の前に、いまの下書きの版を読んでみたい方は、招待をお申し込みください。お一人ずつの読むリンクを、メールでお送りします。</p>'
             . '<a class="btn" style="width:100%" href="' . h(mind_url('invite/' . $slug)) . '">招待を申し込む</a>';
     }
-    echo '<p class="src" style="margin:12px 0 0">招待のリンクやご購入のリンクをお持ちの方は、そのリンクから開いてください。</p>'
+    echo '<p class="src" style="margin:12px 0 0">' . (mind_invite_open($b) ? '招待のリンクやご購入のリンクをお持ちの方は、そのリンクから開いてください。' : 'この本は、購入した方だけがお読みいただけます。ご購入のリンクをお持ちの方は、そのリンクから開いてください。') . '</p>'
         . '<p class="src" style="margin:6px 0 0"><a href="' . h(mind_url('help')) . '">ご利用案内（応援のしくみ・AI と一緒に読む）</a></p></div>';
     echo '</div>';   // .bk
     echo mind_feature_html($slug);
@@ -975,7 +987,7 @@ function mind_page_read(string $slug): void
     if (!$b) { mind_deny(404, '電子書籍', 'この本は見つかりません。'); return; }
     $tok = mind_token_of($slug);
     if ($tok === '') {
-        mind_deny(403, $b['title'], 'この本は、招待された方とご購入の方がお読みいただけます。お送りしたリンクから開いてください。',
+        mind_deny(403, $b['title'], (mind_invite_open($b) ? 'この本は、招待された方とご購入の方がお読みいただけます。' : 'この本は、購入した方だけがお読みいただけます。') . 'お送りしたリンクから開いてください。',
             $b['status'] === 'public' ? '<p style="margin:12px 0 0">' . mind_buy_button($b) . '</p>' : '');
         return;
     }
@@ -1256,6 +1268,11 @@ function mind_page_invite(string $slug): void
     $b = mind_book($slug);
     $v = $b ? mind_latest($slug) : null;
     if (!$b || $b['status'] !== 'public') { mind_deny(404, 'ページが見つかりません', 'この本は見つかりません。'); return; }
+    if (!mind_invite_open($b)) {   // 招待を受け付けない本: ページごと無い（サイトマップにも出さない）
+        mind_deny(404, $b['title'], 'この本は招待を受け付けていません。購入した方だけがお読みいただけます。',
+            '<p style="margin:12px 0 0">' . mind_buy_button($b) . '</p><p style="margin:8px 0 0"><a href="' . h(mind_url($slug)) . '">本の紹介を見る</a></p>');
+        return;
+    }
     $src = preg_replace('/[^a-z0-9._-]/', '', strtolower((string)($_POST['src'] ?? $_GET['src'] ?? '')));
     $src = substr($src, 0, 80);
     $f = ['name' => '', 'company' => '', 'email' => ''];
