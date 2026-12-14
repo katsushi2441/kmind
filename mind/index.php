@@ -10,6 +10,7 @@
  *   /mind/buy/<slug>/done          Checkout から戻る（支払い済みを確かめて読む権利を作る）
  *   /mind/epub/<slug>              購入した人に電子書籍のファイル（EPUB）を渡す
  *   /mind/help                     ご利用案内（検索に出す）
+ *   /mind/llms.txt                 AI 検索向けの要約（本の一覧・AI が読めるとは・ページの案内）
  *   /mind/review/<slug>            購入した人の評価を受ける（POST）
  *   /mind/mcp/<鍵>                 購入した人の AI の入口（MCP）
  *   /mind/admin                    管理画面
@@ -50,6 +51,8 @@ try {
         mind_page_epub($m[1]);
     } elseif (preg_match('#^/demo-pay/(cs_demo_[a-f0-9]{40})$#', $path, $m)) {
         mind_page_demo_pay($m[1]);
+    } elseif ($path === '/llms.txt') {
+        mind_page_llms();
     } elseif ($path === '/help' || $path === '/help/') {
         mind_page_help();
     } elseif (preg_match('#^/review/(' . $S . ')/?$#', $path, $m)) {

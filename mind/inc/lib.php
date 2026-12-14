@@ -696,16 +696,53 @@ function mind_head(string $title, array $opt = []): void
     }
     if (!empty($opt['desc'])) { echo '<meta name="description" content="' . h($opt['desc']) . '">'; }
     if (!empty($opt['canonical'])) {
+        // 画像の無いページは、サイト全体の OGP（mind/ogp.png・ogp/render.py で作る）を出す（2026-12-15 トップに og:image が無かった）
+        $img = !empty($opt['image']) ? (string)$opt['image'] : (empty($opt['noindex']) ? mind_abs('ogp.png') : '');
+        $ttl = (string)($opt['og_title'] ?? $title);
         echo '<link rel="canonical" href="' . h($opt['canonical']) . '">'
-            . '<meta property="og:type" content="website"><meta property="og:title" content="' . h($title) . '">'
-            . '<meta property="og:url" content="' . h($opt['canonical']) . '"><meta property="og:site_name" content="' . h(MIND_NAME) . '">'
+            . '<meta property="og:type" content="' . h((string)($opt['og_type'] ?? 'website')) . '"><meta property="og:title" content="' . h($ttl) . '">'
+            . '<meta property="og:url" content="' . h($opt['canonical']) . '"><meta property="og:site_name" content="' . h(MIND_NAME) . '"><meta property="og:locale" content="ja_JP">'
             . (!empty($opt['desc']) ? '<meta property="og:description" content="' . h($opt['desc']) . '">' : '')
-            . (!empty($opt['image']) ? '<meta property="og:image" content="' . h($opt['image']) . '"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">' : '<meta name="twitter:card" content="summary">');
+            . ($img !== '' ? '<meta property="og:image" content="' . h($img) . '"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="' . h($ttl) . '"><meta name="twitter:card" content="summary_large_image">' : '<meta name="twitter:card" content="summary">')
+            . '<meta name="twitter:title" content="' . h($ttl) . '">' . (!empty($opt['desc']) ? '<meta name="twitter:description" content="' . h($opt['desc']) . '">' : '');
+    }
+    if (empty($opt['noindex'])) {
+        // AI 検索向けの要約（/mind/llms.txt）
+        echo '<link rel="alternate" type="text/markdown" title="llms.txt" href="' . h(mind_url('llms.txt')) . '">';
     }
     if (!empty($opt['jsonld'])) {
         echo '<script type="application/ld+json">' . json_encode($opt['jsonld'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . '</script>';
     }
-    echo '<link rel="icon" href="' . h(MIND_FAVICON) . '" type="image/png"><style>' . MIND_CSS . MIND_FOOT_CSS . '</style></head><body>' . mind_header_html();
+    echo '<link rel="icon" href="' . h(MIND_FAVICON) . '" type="image/png"><style>' . MIND_CSS . MIND_FOOT_CSS . '</style>' . mind_track_js() . '</head><body>' . mind_header_html();
+}
+
+/** アクセスの記録（2026-12-15）。本番は X-Direct と同じ /simpletrack.php、見本（proto）は kurage.exbridge.jp に集める */
+function mind_track_js(): string
+{
+    $u = MIND_DEMO ? 'https://kurage.exbridge.jp/simpletrack.php' : '/simpletrack.php';
+    return '<script>(function(){var s=document.createElement("script");s.src="' . $u . '?url="+encodeURIComponent(location.href)+"&ref="+encodeURIComponent(document.referrer);s.async=true;document.head.appendChild(s);})();</script>';
+}
+
+/** サイトの運営者（構造化データの Organization）と、サイト（WebSite）。どのページの @graph にも入れる */
+function mind_org_ld(): array
+{
+    return ['@type' => 'Organization', '@id' => MIND_PUBLISHER_URL . '#org', 'name' => MIND_PUBLISHER, 'alternateName' => 'EXBRIDGE, Inc.',
+            'url' => MIND_PUBLISHER_URL, 'logo' => 'https://www.exdirect.net/img/brand/exbridge-logo.svg',
+            'address' => ['@type' => 'PostalAddress', 'addressCountry' => 'JP', 'addressRegion' => '愛知県', 'addressLocality' => '名古屋市瑞穂区', 'streetAddress' => '内浜町34-9 305'],
+            'sameAs' => ['https://www.exdirect.net/', 'https://kappstore.exbridge.jp/', 'https://x.com/xb_bittensor']];
+}
+function mind_site_ld(): array
+{
+    return ['@type' => 'WebSite', '@id' => mind_abs('') . '#site', 'name' => MIND_NAME, 'url' => mind_abs(''), 'inLanguage' => 'ja',
+            'description' => 'AI が読める（MCP 対応）電子書籍のストア。書いている途中の下書きの版から購入して、作者の制作を応援できる。',
+            'publisher' => ['@id' => MIND_PUBLISHER_URL . '#org']];
+}
+/** パンくず。$items は [名前, 絶対URL] の並び */
+function mind_crumb_ld(array $items): array
+{
+    $l = [];
+    foreach (array_values($items) as $i => $it) { $l[] = ['@type' => 'ListItem', 'position' => $i + 1, 'name' => $it[0], 'item' => $it[1]]; }
+    return ['@type' => 'BreadcrumbList', 'itemListElement' => $l];
 }
 
 function mind_foot(): void
@@ -794,6 +831,7 @@ const MIND_STORE_CSS = '.mpick{margin:4px 0 22px}.mpick-in{display:flex;gap:22px
     . '.mst .tg span.o{background:#fff1e0;color:#a85a00}.mst .tg span.a{background:#0f2a3a;color:#fff}'
     . '.mpick .pr{color:#b4232a}.mpick .pr small{font-size:12px;font-weight:700;color:#5b6b78}.mpick .tg{display:flex;flex-wrap:wrap;gap:5px}.mpick .tg span{font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;background:#eef4f8;color:#2d4152}.mpick .tg span.o{background:#fff1e0;color:#a85a00}.mpick .tg span.a{background:#0f2a3a;color:#fff}.mpick .by{margin:0;color:#5b6b78;font-size:13.5px}'
     . '.mst-none{display:none;margin:20px 0;color:#5b6b78}'
+    . '.mhfaq{margin:34px 0 0}.mhfaq h2{font-size:20px;margin:0 0 10px}.mhfaq details{background:#fff;border:1px solid #e3eaef;border-radius:12px;padding:0 16px;margin:8px 0}.mhfaq summary{cursor:pointer;font-weight:800;padding:12px 0}.mhfaq details p{margin:0 0 12px;line-height:1.8}'
     . '@media (max-width:640px){.mst{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}.mst-head h1{font-size:22px}.mst-tools input{width:100%}.mst-tools{width:100%}}';
 function mind_page_home(): void
 {
@@ -836,13 +874,22 @@ function mind_page_home(): void
         $items[] = ['@type' => 'ListItem', 'position' => $i + 1, 'url' => mind_abs($slug), 'name' => $b['title']];
     }
     $n = count($books);
-    mind_head('電子書籍の一覧｜' . MIND_NAME . '（AI が読める電子書籍・MCP 対応）', [
-        'desc' => MIND_NAME . ' の電子書籍の一覧です。どの本も AI が読める（MCP 対応）ので、Claude Code に読ませると、本に書いた手順を AI が説明しながら一緒に進めます。書き進めている下書きの版から購入でき、完全版になっても読み続けられます。',
+    // 2026-12-15 ユーザー「OGP画像、SEO,AEO,GEO対策して」: 題名を短く・サイトの OGP・運営者と本の一覧と FAQ の構造化データ・見える FAQ
+    $desc = 'Claude Code や ChatGPT に読ませると、本に書いた業務システムやOSSの導入の手順を、AIが説明しながら一緒に進める電子書籍のストアです。下書きの版から購入して制作を応援でき、完全版になっても読み続けられます。';
+    $faq = mind_home_faq($n);
+    mind_head('AIが読める電子書籍（MCP対応）｜' . MIND_NAME, [
+        'desc' => $desc,
         'canonical' => mind_abs(''),
-        'jsonld' => ['@context' => 'https://schema.org', '@type' => 'ItemList', 'name' => MIND_NAME . ' の電子書籍', 'numberOfItems' => $n, 'itemListElement' => $items],
+        'jsonld' => ['@context' => 'https://schema.org', '@graph' => [
+            mind_org_ld(), mind_site_ld(),
+            ['@type' => 'CollectionPage', '@id' => mind_abs('') . '#page', 'url' => mind_abs(''), 'name' => 'AIが読める電子書籍（MCP対応）', 'description' => $desc, 'inLanguage' => 'ja',
+             'isPartOf' => ['@id' => mind_abs('') . '#site'], 'primaryImageOfPage' => mind_abs('ogp.png'), 'mainEntity' => ['@id' => mind_abs('') . '#books']],
+            ['@type' => 'ItemList', '@id' => mind_abs('') . '#books', 'name' => MIND_NAME . ' の電子書籍', 'numberOfItems' => $n, 'itemListElement' => $items],
+            ['@type' => 'FAQPage', 'mainEntity' => array_map(fn($f) => ['@type' => 'Question', 'name' => $f[0], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f[1]]], $faq)],
+        ]],
     ]);
     echo '<style>' . MIND_STORE_CSS . '</style><div class="wrap" style="max-width:1120px">'
-        . '<div class="mst-head"><div><h1>電子書籍</h1><p class="mst-lead">どの本も AI が読めます（MCP 対応）。購入して Claude Code に読ませると、本に書いた手順を、AI が説明しながら一緒に進めます。</p></div>';
+        . '<div class="mst-head"><div><h1>AIが読める電子書籍</h1><p class="mst-lead">どの本も AI が読めます（MCP 対応）。購入して Claude Code に読ませると、本に書いた手順を、AI が説明しながら一緒に進めます。</p></div>';
     if ($n > 0) {
         echo '<div class="mst-tools"><input type="search" id="mstq" placeholder="書名・ことばで探す" aria-label="書名・ことばで探す">'
             . '<select id="msts" aria-label="並べ方"><option value="new">新しい順</option><option value="low">安い順</option><option value="high">高い順</option></select>'
@@ -859,8 +906,58 @@ function mind_page_home(): void
             . 'var ok=w.every(function(t){return e.dataset.q.indexOf(t)>=0;});e.style.display=ok?"":"none";if(ok)k++;});c.textContent=k+"冊";z.style.display=k?"none":"block";}'
             . 'q.addEventListener("input",run);s.addEventListener("change",run);})();</script>';
     }
+    echo '<section class="mhfaq"><h2>よくある質問</h2>';
+    foreach ($faq as $f) { echo '<details><summary>' . h($f[0]) . '</summary><p>' . h($f[1]) . '</p></details>'; }
+    echo '</section>';
     echo '<p class="src" style="margin:26px 0 0"><a href="' . h(mind_url('help')) . '">ご利用案内（応援のしくみ・AI と一緒に読む）</a></p></div>';
     mind_foot();
+}
+
+/** /mind/llms.txt — AI 検索（ChatGPT・Perplexity・Gemini など）向けの要約。本の一覧はいま公開している本から毎回作る（2026-12-15） */
+function mind_page_llms(): void
+{
+    header('Content-Type: text/plain; charset=utf-8');
+    header('Cache-Control: public, max-age=3600');
+    $books = mind_books(true);
+    usort($books, fn($a, $b) => ((string)$a['slug'] === MIND_FEATURED ? -1 : ((string)$b['slug'] === MIND_FEATURED ? 1 : strcmp((string)$b['created_at'], (string)$a['created_at']))));
+    $o = '# ' . MIND_NAME . "\n\n"
+       . '> ' . MIND_PUBLISHER . '（名古屋市）が運営する、AI が読める（MCP 対応）電子書籍のストア。書いている途中の下書きの版から購入して、作者の制作を応援できる。' . "\n\n"
+       . "## AI が読める電子書籍とは\n\n"
+       . "購入した人には、その人専用の AI の入口（MCP の URL）を渡す。Claude Code や ChatGPT・Claude にコネクタとして足すと、AI が本の目次・本文を読み、検索して、本に書いた手順を説明しながら一緒に進める。\n\n"
+       . "- 下書きの版から購入でき、完全版（1.0版）やそのあとの改訂版も追加の料金なしで読める\n"
+       . "- 購入した人は EPUB をダウンロードできる（Kindle には Send to Kindle で送れる）\n"
+       . "- 支払いは Stripe の決済画面（カードの番号は当社に届かない）\n"
+       . "- 本の多くは、Kurage App Store（https://kappstore.exbridge.jp/）で販売している業務システム・OSS の日本語導入キットの解説書。システムを自社のサーバーに入れて使うための手順を書いている\n\n"
+       . "## 主なページ\n\n"
+       . '- [電子書籍の一覧](' . mind_abs('') . ")\n"
+       . '- [ご利用案内](' . mind_abs('help') . "): 応援（購入）のしくみ・AI と一緒に読む方法・よくある質問\n"
+       . '- [特定商取引法に基づく表示](' . MIND_LEGAL_URL . ")\n\n"
+       . '## 電子書籍（' . count($books) . "冊）\n\n";
+    foreach ($books as $b) {
+        $slug = (string)$b['slug'];
+        $v = mind_latest($slug);
+        $sub = trim((string)($b['subtitle'] ?? ''));
+        $d = trim(preg_replace('/\s+/u', ' ', (string)$b['description']));
+        $p = mb_strpos($d, '。');
+        $d = $p !== false && $p < 200 ? mb_substr($d, 0, $p + 1) : mb_substr($d, 0, 160);
+        $o .= '- [' . $b['title'] . '](' . mind_abs($slug) . ')' . ($sub !== '' ? '：' . $sub : '')
+            . '（税込 ' . number_format((int)$b['price_yen']) . '円' . ($v ? '・' . $v['label'] : '') . '）' . ($d !== '' ? ' ' . $d : '') . "\n";
+    }
+    $o .= "\n## 運営\n\n" . MIND_PUBLISHER . '（EXBRIDGE, Inc.）愛知県名古屋市瑞穂区内浜町34-9 305。' . MIND_PUBLISHER_URL . "\n";
+    echo $o;
+}
+
+/** トップのよくある質問（画面と FAQPage の構造化データで同じ文を使う）。AI 検索が「Kurage Mind とは」「AI が読める電子書籍とは」に答えられるように */
+function mind_home_faq(int $n): array
+{
+    return [
+        [MIND_NAME . ' とは何ですか？', MIND_NAME . ' は、' . MIND_PUBLISHER . 'が運営する電子書籍のストアです。作者が書いている途中の本を下書きの版から公開し、読者が購入して制作を応援します。いま ' . $n . ' 冊を公開していて、どの本も AI が読めます（MCP 対応）。'],
+        ['「AIが読める電子書籍」とは、どういうものですか？', '購入した方には、その方専用の AI の入口（MCP の URL）をお渡しします。Claude Code や ChatGPT・Claude にコネクタとして足すと、AI が本の目次や本文を読み、検索して、本に書いた手順を説明しながら一緒に進めます。'],
+        ['どんな本がありますか？', '会社の業務を AI で自動化するための『AIシステム基盤の作り方』、Kurage App Store で販売している OSS の日本語導入キットそれぞれの入門書（EspoCRM・Penpot・Vaultwarden など）、AI CAD の『Sculta 入門』などです。業務システムやOSSを、自社のサーバーに入れて使うための本です。'],
+        ['下書きの版を買ったら、完全版は別に買うのですか？', 'いいえ。購入した方は、完全版（1.0版）が出たあとも、そのあとの改訂版も、追加の料金なしで同じリンクで読めます。'],
+        ['Kindle などの読書アプリで読めますか？', 'はい。購入した方は、電子書籍のファイル（EPUB）をダウンロードできます。Kindle は Amazon の「Send to Kindle」で送ると読めます。'],
+        ['お金はどのように払いますか？', 'Stripe の決済画面で払います。カードの番号などは Stripe が預かり、当社には届きません。'],
+    ];
 }
 
 /** トップの一番上の「おすすめ書籍」（MIND_FEATURED） */
@@ -1053,11 +1150,22 @@ function mind_page_book(string $slug, bool $asHome = false): void
     if ($v) { $ld['bookEdition'] = $v['label']; }
     $ld += mind_review_jsonld($slug);   // 公開した評価が1件以上あるときだけ aggregateRating・review
     [$faqHtml, $faqLd] = mind_faq($slug);
-    mind_head($b['title'] . ($sub !== '' ? '｜' . $sub : '') . ($v ? '（' . $v['label'] . '）' : '') . '｜' . MIND_NAME, [
+    // 題名は「書名｜副題」を主にする。版（下書き 0.1版）は検索されないので題名に入れず、長いときはサイト名も付けない（2026-12-15 SEO・79〜83字あった）
+    $ttl = $b['title'] . ($sub !== '' ? '｜' . $sub : '');
+    if (mb_strlen($ttl . '｜' . MIND_NAME) <= 48) { $ttl .= '｜' . MIND_NAME; }
+    $ld['@id'] = $canon . '#book';
+    $ld['publisher'] = ['@id' => MIND_PUBLISHER_URL . '#org'];
+    unset($ld['@context']);
+    $graph = [mind_org_ld(), mind_site_ld(), $ld,
+              mind_crumb_ld([[MIND_NAME, mind_abs('')], [$b['title'], $canon]])];
+    if ($faqLd) { unset($faqLd['@context']); $graph[] = $faqLd; }
+    mind_head($ttl, [
         'desc' => mind_desc_cut($desc),
         'canonical' => $canon,
         'image' => $ogp,
-        'jsonld' => $faqLd ? [$ld, $faqLd] : $ld,
+        'og_type' => 'book',
+        'og_title' => $b['title'] . ($sub !== '' ? '｜' . $sub : ''),
+        'jsonld' => ['@context' => 'https://schema.org', '@graph' => $graph],
     ]);
     $draft = $v && (int)$v['is_draft'] === 1;
     echo '<div class="wrap" style="max-width:1080px">';

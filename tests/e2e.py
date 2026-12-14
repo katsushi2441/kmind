@@ -910,6 +910,7 @@ try:
     st, _, h = get(f"/mind/{SLUG}")
     ld = [json.loads(x) for x in re.findall(r'<script type="application/ld\+json">(.*?)</script>', h, re.S)]
     ld = [y for x in ld for y in (x if isinstance(x, list) else [x])]   # 本と FAQPage を配列で出すことがある
+    ld = [y for x in ld for y in (x.get("@graph", [x]) if isinstance(x, dict) else [x])]   # 2026-12-15 から @graph にまとめて出す
     book = next((x for x in ld if x.get("@type") == "Book"), {})
     ar = book.get("aggregateRating", {})
     check("評価: 公開すると紹介ページに星・題・表示名・版", "購入した方の評価" in h and "★★★★☆" in h and "社内の説明に使えた" in h and "名古屋の読者" in h and "1.0版を読んで" in h)

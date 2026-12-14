@@ -44,11 +44,11 @@ function mind_page_help(): void
     $canon = mind_abs('help');
     $title = 'ご利用案内｜電子書籍の制作を応援し、AI と一緒に読む｜' . MIND_NAME;
     $desc = MIND_NAME . ' は、書いている途中の電子書籍を読んで、作者の制作を応援（購入）できる場所です。応援した方は完全版もずっと読め、ChatGPT や Claude に MCP でつないで、AI に解説してもらいながら読めます。';
-    $faqLd = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => array_map(fn($f) => ['@type' => 'Question', 'name' => $f[0], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f[1]]], MIND_HELP_FAQ)];
+    $faqLd = ['@type' => 'FAQPage', 'mainEntity' => array_map(fn($f) => ['@type' => 'Question', 'name' => $f[0], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f[1]]], MIND_HELP_FAQ)];
     $books = mind_books(true);
-    $first = $books[0]['slug'] ?? '';
-    $ogp = ($first !== '' && mind_public_file($first, 'ogp.png')) ? mind_abs('pub/' . $first . '/ogp.png') : '';
-    mind_head($title, ['desc' => $desc, 'canonical' => $canon, 'image' => $ogp, 'jsonld' => $faqLd]);
+    // OGP はサイト全体のもの（mind/ogp.png）。以前は1冊目の本の OGP を借りていた（2026-12-15）
+    mind_head($title, ['desc' => $desc, 'canonical' => $canon, 'jsonld' => ['@context' => 'https://schema.org', '@graph' => [
+        mind_org_ld(), mind_site_ld(), $faqLd, mind_crumb_ld([[MIND_NAME, mind_abs('')], ['ご利用案内', $canon]])]]]);
     echo '<style>' . MIND_HELP_CSS . '</style><div class="wrap" style="max-width:1000px">';
     echo '<p class="src" style="margin:0"><a href="' . h(mind_url('')) . '">' . h(MIND_NAME) . '</a> ＞ ご利用案内</p>';
 
