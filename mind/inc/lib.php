@@ -644,6 +644,9 @@ function mind_desc_cut(string $desc, int $max = 120): string
     if (mb_strlen($t) <= $max) { return $t; }
     $c = mb_substr($t, 0, $max);
     $p = mb_strrpos($c, '。');
+    // 120字の中で切ると短すぎる（80字未満）ときは、160字までの次の文の終わりまで出す（2026-12-15 sculta が1文45字だった）
+    $p2 = mb_strrpos(mb_substr($t, 0, 160), '。');
+    if ($p !== false && $p < 80 && $p2 !== false && $p2 > $p) { return mb_substr($t, 0, $p2 + 1); }
     if ($p !== false && $p >= 40) { return mb_substr($c, 0, $p + 1); }
     // 最初の文が長いときは、160字までならその文の終わりまで出す（2026-12-15 ai-kiban が「構築…」で切れていた）
     $p = mb_strpos($t, '。');
