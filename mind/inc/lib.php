@@ -39,6 +39,7 @@ if (!defined('MIND_LOGO')) { define('MIND_LOGO', '/img/brand/exbridge-logo.svg')
 if (!defined('MIND_MASCOT')) { define('MIND_MASCOT', '/img/brand/kurage-mascot.webp'); }
 if (!defined('MIND_IP_DAYS')) { define('MIND_IP_DAYS', 7); }     // 何日の間の IP を数えるか
 if (!defined('MIND_FULL_PRICES')) { define('MIND_FULL_PRICES', []); }   // 完全版の価格（税込）。例 ['ai-kiban' => 99000]。完全版を実際に売り出すまでは空（将来の価格と並べる二重価格表示を避ける・2026-12-14 ユーザー指示で外した）
+if (!defined('MIND_FEATURED')) { define('MIND_FEATURED', 'ai-kiban'); }   // トップの一番上に「おすすめ書籍」として大きく出す本（2026-12-15 ユーザー指示『AIシステム基盤の作り方』）。'' なら出さない
 if (!defined('MIND_QTY_MAX')) { define('MIND_QTY_MAX', 100); }   // 1回の購入で選べる口数の上限
 if (!defined('MIND_IP_WARN')) { define('MIND_IP_WARN', 5); }     // いくつ以上の IP で印を付けるか
 // ---- 運営する会社・見た目（Kurage Mind-Store として別の会社が使うときは config.php で上書きする） ----
@@ -769,7 +770,8 @@ function mind_buy_button(array $b, string $label = 'この本を応援して購�
  * ------------------------------------------------------------------ */
 
 /** 一覧（電子書籍ストアの商品一覧の形）。2026-12-15 ユーザー「表紙の画像つけたい。kappstoreの日本語キットをすべて電子書籍化するので量が増える。電子書籍ストアの商品一覧のようなデザインがいい」 */
-const MIND_STORE_CSS = '.mst-head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;justify-content:space-between;margin:6px 0 14px}'
+const MIND_STORE_CSS = '.mfeat{margin:4px 0 22px}.mfeat-in{display:flex;gap:22px;align-items:flex-start;padding:20px;border:2px solid #f0b429;border-radius:16px;background:#fffbeb;color:#12202f;text-decoration:none}.mfeat-in:hover{box-shadow:0 4px 18px rgba(0,0,0,.08)}.mfeat-cv{flex:0 0 200px}.mfeat-cv img{width:200px;height:auto;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.15);display:block}.mfeat-t{flex:1;min-width:0}.mfeat-k{display:inline-block;margin:0 0 8px;padding:3px 10px;border-radius:999px;background:#f0b429;color:#3b2a00;font-weight:800;font-size:13px}.mfeat-ti{margin:0;font-size:24px;font-weight:800;line-height:1.35}.mfeat-st{margin:4px 0 6px;color:#3c4a55;font-size:15px}.mfeat-d{margin:8px 0 10px;font-size:14.5px;line-height:1.75;color:#24313d}.mfeat .pr{margin:6px 0;font-size:18px;font-weight:800}.mfeat .tg{margin:6px 0 12px}.mfeat-b{display:inline-block}@media(max-width:640px){.mfeat-in{flex-direction:column;align-items:center;padding:16px}.mfeat-cv{flex:none}.mfeat-cv img{width:160px}.mfeat-ti{font-size:20px}}'
+    . '.mst-head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;justify-content:space-between;margin:6px 0 14px}'
     . '.mst-head h1{margin:0;font-size:26px}.mst-lead{margin:4px 0 0;color:#3c4a55;font-size:14.5px;max-width:640px}'
     . '.mst-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mst-tools input,.mst-tools select{font:inherit;font-size:14.5px;padding:8px 12px;border:1px solid #cfdbe3;border-radius:10px;background:#fff;color:#12202f}'
     . '.mst-tools input{width:220px;max-width:100%}.mst-count{color:#5b6b78;font-size:13.5px}'
@@ -786,6 +788,7 @@ const MIND_STORE_CSS = '.mst-head{display:flex;flex-wrap:wrap;gap:10px 16px;alig
     . '.mst .pr{margin:4px 0 0;font-size:17px;font-weight:900;color:#b4232a}.mst .pr small{font-size:11.5px;font-weight:700;color:#5b6b78}'
     . '.mst .tg{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 0}.mst .tg span{font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;background:#eef4f8;color:#2d4152}'
     . '.mst .tg span.o{background:#fff1e0;color:#a85a00}.mst .tg span.a{background:#0f2a3a;color:#fff}'
+    . '.mfeat .pr{color:#b4232a}.mfeat .pr small{font-size:12px;font-weight:700;color:#5b6b78}.mfeat .tg{display:flex;flex-wrap:wrap;gap:5px}.mfeat .tg span{font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;background:#eef4f8;color:#2d4152}.mfeat .tg span.o{background:#fff1e0;color:#a85a00}.mfeat .tg span.a{background:#0f2a3a;color:#fff}.mfeat .by{margin:0;color:#5b6b78;font-size:13.5px}'
     . '.mst-none{display:none;margin:20px 0;color:#5b6b78}'
     . '@media (max-width:640px){.mst{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}.mst-head h1{font-size:22px}.mst-tools input{width:100%}.mst-tools{width:100%}}';
 function mind_page_home(): void
@@ -797,6 +800,9 @@ function mind_page_home(): void
     }
     // 新しい本から並べる（同じ日なら slug 順）
     usort($books, fn($a, $b) => strcmp((string)$b['created_at'], (string)$a['created_at']) ?: strcmp((string)$a['slug'], (string)$b['slug']));
+    // おすすめの本は一覧でも先頭に置く
+    $feat = null;
+    foreach ($books as $k => $fb) { if ((string)$fb['slug'] === MIND_FEATURED) { $feat = $fb; unset($books[$k]); array_unshift($books, $fb); $books = array_values($books); break; } }
     $items = []; $cards = '';
     foreach ($books as $i => $b) {
         $slug = (string)$b['slug'];
@@ -839,6 +845,7 @@ function mind_page_home(): void
             . '<span class="mst-count" id="mstn">' . $n . '冊</span></div>';
     }
     echo '</div>';
+    if ($feat) { echo mind_featured_html($feat); }
     if (!$books) { echo '<div class="panel">まだ本がありません。</div>'; }
     else {
         echo '<ul class="mst" id="mstl">' . $cards . '</ul><p class="mst-none" id="mst0">見つかりませんでした。ほかのことばで探してください。</p>'
@@ -852,6 +859,31 @@ function mind_page_home(): void
     mind_foot();
 }
 
+/** トップの一番上の「おすすめ書籍」（MIND_FEATURED） */
+function mind_featured_html(array $b): string
+{
+    $slug = (string)$b['slug'];
+    $sub = trim((string)($b['subtitle'] ?? ''));
+    $author = trim((string)($b['author'] ?? ''));
+    $cover = mind_public_file($slug, 'cover.jpg') ? mind_url('pub/' . $slug . '/cover.jpg') : '';
+    $paras = preg_split('/\n\s*\n/u', trim((string)$b['description']));
+    $lead = trim((string)($paras[0] ?? ''));
+    if (mb_strlen($lead) > 220) { $lead = mb_substr($lead, 0, 218) . '…'; }
+    $left = mind_left_at_price($b);
+    $tags = !empty(mind_feature_of($slug)) ? '<span class="a">🤖 AI が読める</span>' : '';
+    if ($left !== null) { $tags .= $left > 0 ? '<span class="o">先行応援価格・残り' . $left . '本</span>' : '<span>先行応援は終了</span>'; }
+    $v = mind_latest($slug);
+    if ($v) { $tags .= '<span>' . h($v['label']) . '</span>'; }
+    return '<section class="mfeat" aria-label="おすすめ書籍"><a class="mfeat-in" href="' . h(mind_url($slug)) . '">'
+        . ($cover !== '' ? '<div class="mfeat-cv"><img src="' . h($cover) . '" width="960" height="1536" loading="eager" alt="『' . h($b['title']) . '』の表紙"></div>' : '')
+        . '<div class="mfeat-t"><p class="mfeat-k">おすすめ書籍</p><p class="mfeat-ti">' . h($b['title']) . '</p>'
+        . ($sub !== '' ? '<p class="mfeat-st">' . h($sub) . '</p>' : '')
+        . ($author !== '' ? '<p class="by">' . h($author) . '（著）</p>' : '')
+        . ($lead !== '' ? '<p class="mfeat-d">' . h($lead) . '</p>' : '')
+        . '<p class="pr">' . number_format((int)$b['price_yen']) . '円<small>（税込）</small></p>'
+        . ($tags !== '' ? '<div class="tg">' . $tags . '</div>' : '')
+        . '<span class="btn buy mfeat-b">この本の紹介を見る</span></div></a></section>';
+}
 /** 共有（X・コピー）。リンクは本の紹介ページ（読むリンクは渡さない） */
 function mind_share_html(array $b, ?array $v, bool $copy = true): string
 {
