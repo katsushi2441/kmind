@@ -78,12 +78,22 @@ function mind_api_dispatch(array $in): array
                 (string)($in['status'] ?? 'public'), isset($in['description']) ? (string)$in['description'] : null,
                 isset($in['subtitle']) ? (string)$in['subtitle'] : null, isset($in['author']) ? (string)$in['author'] : null);
             return ['ok' => true, 'book' => $b];
+        case 'mcp':   // 招待の人に AI の入口を許す・止める（token か id）。返すのは AI 用の URL
+            mind_mcp_tables();
+            $st = mind_db()->prepare('SELECT * FROM readers WHERE token=? OR id=?');
+            $st->execute([(string)($in['token'] ?? ''), (int)($in['id'] ?? 0)]);
+            $r = $st->fetch();
+            if (!$r) { throw new InvalidArgumentException('その読者はいません'); }
+            $on = !isset($in['on']) || !empty($in['on']);
+            mind_db()->prepare('UPDATE readers SET mcp_ok=? WHERE id=?')->execute([$on ? 1 : 0, (int)$r['id']]);
+            $k = mind_mcp_key($r);
+            return ['ok' => true, 'no' => mind_reader_no($r), 'kind' => $r['kind'], 'mcp_ok' => $on, 'mcp_url' => $k ? mind_mcp_url($k) : null];
         case 'version':
             $v = mind_version_add((string)($in['book'] ?? ''), (string)($in['version'] ?? ''), (string)($in['label'] ?? ''),
                 !empty($in['is_draft']), (string)($in['published_at'] ?? ''));
             return ['ok' => true, 'version' => $v];
     }
-    return ['ok' => false, 'error' => 'action は invite・book・version のどれか'];
+    return ['ok' => false, 'error' => 'action は invite・book・version・mcp のどれか'];
 }
 
 /* ------------------------------------------------------------------
@@ -142,6 +152,10 @@ function mind_admin(): void
                     $r = mind_reader_create((string)$_POST['book'], 'invite', (string)$_POST['name'], (string)($_POST['company'] ?? ''),
                         (string)($_POST['email'] ?? ''), $days === '' ? null : (int)$days, (string)($_POST['note'] ?? ''));
                     $msg = '招待を作りました（' . mind_reader_no($r) . '）。URL: ' . mind_reader_url($r) . '　※メールは送っていません。';
+                } elseif ($a === 'mcp_on' || $a === 'mcp_off') {
+                    mind_mcp_tables();
+                    mind_db()->prepare('UPDATE readers SET mcp_ok=? WHERE id=?')->execute([$a === 'mcp_on' ? 1 : 0, (int)$_POST['id']]);
+                    $msg = mind_reader_no(['id' => (int)$_POST['id']]) . ($a === 'mcp_on' ? ' に AI の入口を許しました。' : ' の AI の入口を止めました。');
                 } elseif ($a === 'revoke' || $a === 'unrevoke') {
                     mind_db()->prepare('UPDATE readers SET revoked=? WHERE id=?')->execute([$a === 'revoke' ? 1 : 0, (int)$_POST['id']]);
                     $msg = mind_reader_no(['id' => (int)$_POST['id']]) . ($a === 'revoke' ? ' を取り消しました。' : ' を元に戻しました。');
@@ -153,6 +167,7 @@ function mind_admin(): void
     }
 
     $books = mind_books();
+    mind_mcp_tables();   // 一覧に mcp_ok の列を出すため
     $since = date('Y-m-d H:i:s', time() - MIND_IP_DAYS * 86400);
     $st = mind_db()->prepare('SELECT r.*, COUNT(v.id) n, MAX(v.viewed_at) last_at,
                                      COUNT(DISTINCT CASE WHEN v.viewed_at>=? THEN v.ip END) ip7, COUNT(DISTINCT v.ip) ip_all
@@ -240,6 +255,8 @@ function mind_admin(): void
             . '<td style="white-space:nowrap"><form method="post" action="' . h(mind_url('admin')) . '#readers">' . mind_csrf_field() . '<input type="hidden" name="id" value="' . (int)$r['id'] . '">'
             . ((int)$r['revoked'] ? '<button class="btn gray" style="padding:4px 10px;font-size:13px" name="do" value="unrevoke">戻す</button>'
                                    : '<button class="btn gray" style="padding:4px 10px;font-size:13px" name="do" value="revoke" onclick="return confirm(\'取り消しますか？\')">取り消す</button>')
+            . ($r['kind'] === 'invite' ? (!empty($r['mcp_ok']) ? ' <button class="btn gray" style="padding:4px 10px;font-size:13px" name="do" value="mcp_off">AI を止める</button>'
+                                                               : ' <button class="btn gray" style="padding:4px 10px;font-size:13px" name="do" value="mcp_on">AI を許す</button>') : '')
             . '</form></td></tr>';
     }
     echo '</table></div>';

@@ -568,6 +568,27 @@ try:
     for i in range(6):
         st, _, b = req("POST", f"/mind/invite/{SLUG}", body={"name": f"連続{i}", "company": "", "email": f"renzoku{i}@example.invalid"})
     check("申し込み: 同じ IP から1日に6件目は断る", "受け付けられません" in b.decode() and q1("SELECT COUNT(*) FROM readers WHERE email LIKE 'renzoku%'") == 4)
+    # ---------------------------------------------------------------- 招待の人にも、管理で印を付ければ AI の入口（下書きのあいだ）
+    itok = row.split("|")[0]
+    st, _, h = get(read_url(SLUG, itok))
+    check("MCP: 招待の人には、印が無ければ出ない", "/mind/mcp/" not in h)
+    def api(payload):
+        st, _, b = req("POST", "/mind/admin/api", body=json.dumps(payload), headers={"Content-Type": "application/json", "X-Mind-Token": API_TOKEN})
+        return st, json.loads(b)
+    st, j = api({"action": "mcp", "token": itok, "on": True})
+    ikey = (j.get("mcp_url") or "").rsplit("/", 1)[-1]
+    check("MCP: API で招待の人に許すと AI 用の URL が返る", st == 200 and j.get("ok") and re.fullmatch(r"[a-f0-9]{40}", ikey) is not None, str(j)[:160])
+    st, _, h = get(read_url(SLUG, itok))
+    check("MCP: 許した招待の人の読むページに URL・script なし", f"/mind/mcp/{ikey}" in h and "<script" not in h.lower())
+    st, _, b = req("POST", f"/mind/mcp/{ikey}", body=json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "search", "arguments": {"query": PHRASE}}}),
+                   headers={"Content-Type": "application/json"})
+    tx = "".join(c.get("text", "") for c in ((json.loads(b).get("result") or {}).get("content") or [])) if st == 200 else ""
+    check("MCP: 招待の人の入口が使え、頭に「招待」と名前", st == 200 and "（招待・" in tx[:200] and "申込 一郎" in tx[:200], f"HTTP {st} {tx[:100]}")
+    st, j = api({"action": "mcp", "token": itok, "on": False})
+    st, _, _ = req("POST", f"/mind/mcp/{ikey}", body=json.dumps({"jsonrpc": "2.0", "id": 1, "method": "ping"}), headers={"Content-Type": "application/json"})
+    check("MCP: 止めたら 401", st == 401, f"HTTP {st}")
+    api({"action": "mcp", "token": itok, "on": True})   # 1.0 のあとは下書きが読めないので使えないことを、あとで確かめる
+
     # ---------------------------------------------------------------- 1.0（完全版）を出す
     r = run([PY, "scripts/put_version.py", "--book", SLUG, "--version", "1.0", "--label", "1.0版", "--final", "--data", str(DATA), "--site", ORIGIN])
     check("put_version.py --final で 1.0 を置いて登録", r.returncode == 0 and "登録 version: OK" in r.stdout)
@@ -608,7 +629,9 @@ try:
     st, _, h = get(f"/mind/buy/{SLUG}/done?session_id={sid1}")
     check("MCP: 購入のあとの画面にも同じ URL", f"/mind/mcp/{mkey}" in h)
     st, _, h = get(read_url(SLUG, row.split("|")[0]))
-    check("MCP: 招待の人には出さない（鍵も作らない）", "/mind/mcp/" not in h and q1("SELECT COUNT(*) FROM readers WHERE kind='invite' AND mcp_key IS NOT NULL AND mcp_key<>''") == 0)
+    check("MCP: 印の無い招待の人には鍵を作らない", q1("SELECT COUNT(*) FROM readers WHERE kind='invite' AND mcp_ok=0 AND mcp_key IS NOT NULL AND mcp_key<>''") == 0)
+    st, _, _ = req("POST", f"/mind/mcp/{ikey}", body=json.dumps({"jsonrpc": "2.0", "id": 1, "method": "ping"}), headers={"Content-Type": "application/json"})
+    check("MCP: 招待の人は、完全版になったら印があっても 401", st == 401, f"HTTP {st}")
     st, j, _ = mcp(mkey, None, method="GET")
     check("MCP: GET は 405", st == 405, f"HTTP {st}")
     st, j, _ = mcp("1" * 40, {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})

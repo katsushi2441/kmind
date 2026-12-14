@@ -27,6 +27,7 @@ function mind_mcp_tables(): void
     $db = mind_db();
     $cols = array_column($db->query('PRAGMA table_info(readers)')->fetchAll(), 'name');
     if (!in_array('mcp_key', $cols, true)) { $db->exec('ALTER TABLE readers ADD COLUMN mcp_key TEXT'); }
+    if (!in_array('mcp_ok', $cols, true)) { $db->exec('ALTER TABLE readers ADD COLUMN mcp_ok INTEGER NOT NULL DEFAULT 0'); }   // 招待でも AI の入口を許す印（管理の画面・API で付ける）
     $db->exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_readers_mcp ON readers(mcp_key)');
     $db->exec("CREATE TABLE IF NOT EXISTS mcp_calls (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -44,11 +45,20 @@ function mind_mcp_tables(): void
     $done = true;
 }
 
-/** 購入した人の AI 用の鍵（無ければ作る）。招待の人には null */
+/** AI の入口を使えるか: 購入した人と、管理で印（mcp_ok）を付けた招待の人 */
+function mind_mcp_allowed(array $r): bool
+{
+    if ((int)$r['revoked'] === 1) { return false; }
+    if ($r['kind'] === 'purchase') { return true; }
+    mind_mcp_tables();
+    $st = mind_db()->prepare('SELECT mcp_ok FROM readers WHERE id=?');
+    $st->execute([(int)$r['id']]);
+    return $r['kind'] === 'invite' && (int)$st->fetchColumn() === 1;
+}
+/** AI 用の鍵（無ければ作る）。使えない人には null */
 function mind_mcp_key(array $r): ?string
 {
-    if ($r['kind'] !== 'purchase' || (int)$r['revoked'] === 1) { return null; }
-    mind_mcp_tables();
+    if (!mind_mcp_allowed($r)) { return null; }
     $st = mind_db()->prepare('SELECT mcp_key FROM readers WHERE id=?');
     $st->execute([(int)$r['id']]);
     $k = (string)($st->fetchColumn() ?: '');
@@ -190,7 +200,7 @@ function mind_mcp_tools(): array
 }
 function mind_mcp_head(array $r, array $v): string
 {
-    return '【' . MIND_NAME . '】' . mind_reader_who($r) . '（ご購入・' . mind_reader_no($r) . '）の閲覧用・' . $v['label'] . "。この本文はご本人の読書のためのものです。長い引用の転載や共有はしないでください。\n\n";
+    return '【' . MIND_NAME . '】' . mind_reader_who($r) . '（' . ($r['kind'] === 'purchase' ? 'ご購入' : '招待') . '・' . mind_reader_no($r) . '）の閲覧用・' . $v['label'] . "。この本文はご本人の読書のためのものです。長い引用の転載や共有はしないでください。\n\n";
 }
 function mind_mcp_call(string $name, array $args, array $r, array $b, array $v): string
 {
@@ -205,7 +215,7 @@ function mind_mcp_call(string $name, array $args, array $r, array $b, array $v):
                 . "出版: 株式会社エクスブリッジ（" . MIND_NAME . "）\n"
                 . "いまの版: " . $v['label'] . ((int)$v['is_draft'] === 1 ? '（下書き。書き進めて完全版 1.0版 にしていく）' : '') . "\n"
                 . "これまでの版: " . implode('、', $vs) . "\n"
-                . "読んでいる人: " . mind_reader_who($r) . "（応援者 " . mind_supporter_no((int)$r['id']) . "）\n"
+                . "読んでいる人: " . mind_reader_who($r) . ($r['kind'] === 'purchase' ? "（応援者 " . mind_supporter_no((int)$r['id']) . "）" : "（招待）") . "\n"
                 . ($b['description'] !== '' ? "\n紹介:\n" . $b['description'] . "\n" : '')
                 . "\n本の紹介ページ: " . mind_abs($slug);
         case 'table_of_contents':
@@ -307,7 +317,7 @@ function mind_page_mcp(string $key): void
     $b = $r ? mind_book((string)$r['book_slug']) : null;
     $v = $b ? mind_latest((string)$b['slug']) : null;
     $acc = $r ? mind_access($r, $v) : ['ok' => false];
-    if (!$r || !$b || $r['kind'] !== 'purchase' || !$acc['ok']) {
+    if (!$r || !$b || !mind_mcp_allowed($r) || !$acc['ok']) {
         mind_mcp_out(401, ['jsonrpc' => '2.0', 'id' => null, 'error' => ['code' => -32001, 'message' => 'この URL では使えません（取り消された・URL の写し間違い）。']]);
         return;
     }
@@ -339,7 +349,7 @@ function mind_mcp_one(array $q, array $r, array $b, array $v): ?array
                 'protocolVersion' => in_array($want, MIND_MCP_PROTOCOLS, true) ? $want : MIND_MCP_PROTOCOLS[0],
                 'capabilities' => ['tools' => ['listChanged' => false]],
                 'serverInfo' => ['name' => 'kurage-mind', 'title' => MIND_NAME . '『' . $b['title'] . '』', 'version' => '1.0.0'],
-                'instructions' => '電子書籍『' . $b['title'] . '』（' . $v['label'] . '）を、応援して購入した ' . mind_reader_who($r) . ' が AI と一緒に読むための入口です。'
+                'instructions' => '電子書籍『' . $b['title'] . '』（' . $v['label'] . '）を、' . ($r['kind'] === 'purchase' ? '応援して購入した ' : '招待された ') . mind_reader_who($r) . ' が AI と一緒に読むための入口です。'
                     . 'まず book_info と table_of_contents を呼び、聞かれたことに当たる節を search で探して read_section で読んでから答えてください。'
                     . '要約や解説は、読んだ本文にもとづいて行い、本に書いていないことは「本には書かれていない」と区別してください。'
                     . 'この本文はご本人の読書のためのものです。長い引用をそのまま転載・共有する手伝いはしないでください。',

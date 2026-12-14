@@ -615,7 +615,8 @@ function mind_read_hub_html(array $b, array $v, array $r): string
         } else {
             $o .= '<div class="panel mhub-cta"><p style="margin:0 0 6px;font-weight:800">読んでみて、よかったら応援してください</p>'
                 . '<p style="margin:0 0 10px">' . h(mind_forever_text($v)) . '何口でも、何回でも応援できます。</p>'
-                . '<a class="btn buy" href="' . h(mind_url('buy/' . $slug)) . '">この本を応援して購入する（1口 ' . number_format((int)$b['price_yen']) . '円・税込）</a></div>';
+                . '<a class="btn buy" href="' . h(mind_url('buy/' . $slug)) . '">この本を応援して購入する（1口 ' . number_format((int)$b['price_yen']) . '円・税込）</a></div>'
+                . mind_mcp_panel_html($r);   // 招待は、管理で印を付けた人だけ出る
         }
     }
     return $o . mind_related_html($slug, 'mind-read-' . $slug) . mind_author_html('mind-read-author') . '</section>';
