@@ -486,7 +486,7 @@ function mind_footer_html(string $ref = 'mind-foot'): string
         . '<div class="mlegal">' . h(MIND_NAME) . '（X-Direct・株式会社エクスブリッジ）｜<a href="' . h(MIND_LEGAL_URL) . '">特定商取引法に基づく表示</a></div></div>'
         . '</div></footer>';
 }
-function mind_header_html(string $sub = '電子書籍の下書きを、サイトで読む'): string
+function mind_header_html(string $sub = '電子書籍の制作を応援する'): string
 {
     return '<header class="mh"><div class="in">'
         . '<a class="logo" href="' . h(mind_url('')) . '"><img src="' . h(MIND_LOGO) . '" width="205" height="44" alt="株式会社エクスブリッジ"></a>'
@@ -552,8 +552,8 @@ function mind_page_home(): void
         mind_page_book($books[0]['slug'], true);
         return;
     }
-    mind_head(MIND_NAME . '｜電子書籍の下書きを、サイトで読む', [
-        'desc' => 'X-Direct Kurage Mind は、株式会社エクスブリッジの電子書籍を、下書きの版からサイト上で読める場所です。',
+    mind_head(MIND_NAME . '｜電子書籍の制作を応援する', [
+        'desc' => 'X-Direct Kurage Mind は、電子書籍の制作を応援する場所です。書き進めている下書きの版から読めて、応援した人は完全版になっても読み続けられます。',
         'canonical' => mind_abs(''),
     ]);
     echo '<div class="wrap"><h1>' . h(MIND_NAME) . '</h1>';
