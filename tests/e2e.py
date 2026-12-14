@@ -607,6 +607,17 @@ try:
     check("EPUB: 止めたら 403", req("GET", f"/mind/epub/{SLUG}?k={itok}")[0] == 403)
     api({"action": "epub", "token": itok, "on": True})   # 1.0 のあとは渡さないことを、あとで確かめる
 
+    # ---------------------------------------------------------------- 本ごとの売り（Claude Code に読ませて導入できる・2026-12-14）
+    st, _, h = get(f"/mind/{SLUG}")
+    check("売り: 紹介ページに帯（Claude Code・付録E・1行のコマンド）と書名の下の印", 'id="ai-feature"' in h and "Claude Code に読ませて、AI と一緒にシステムを導入できる本" in h
+          and f"claude mcp add --transport http {SLUG}" in h and 'href="#ai-feature"' in h and "付録E" in h)
+    st, _, h = get(f"/mind/{SLUG2}") if q1("SELECT COUNT(*) FROM books WHERE slug=? AND status='public'", SLUG2) else (0, None, "")
+    check("売り: 設定の無い本には帯を出さない", 'id="ai-feature"' not in h)
+    st, _, h = get(f"/mind/buy/{SLUG}")
+    check("売り: 購入画面（はじめての人）に帯", 'id="ai-feature"' in h)
+    st, _, h = get(read_url(SLUG, pur))
+    check("売り: 購入した人の AI の入口に Claude Code の1行（その人の URL）", f"claude mcp add --transport http {SLUG} {ORIGIN}/mind/mcp/" in h and "<script" not in h.lower())
+
     # ---------------------------------------------------------------- 先行応援価格（本ごとの本数の上限・2026-12-14）
     bk = dict(db().execute("SELECT * FROM books WHERE slug=?", (SLUG,)).fetchone())
     sold = q1("SELECT COALESCE(SUM(qty),0) FROM purchases WHERE book_slug=? AND amount = qty * ?", SLUG, bk["price_yen"])

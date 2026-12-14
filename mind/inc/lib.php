@@ -395,6 +395,15 @@ const MIND_CSS = '*{box-sizing:border-box}body{margin:0;font-family:"Hiragino Sa
     . '.btn.buy{background:#e07a00}.btn.gray{background:#e7edf2;color:#3c4a55}'
     . '.src{color:#5b6b78;font-size:13.5px}.price{font-size:22px;font-weight:900}.price small{font-size:13px;font-weight:600;color:#5b6b78}'
     . '.mlimit{display:block;margin:8px 0 0;padding:6px 12px;border:2px solid #c0392b;border-radius:10px;background:#fff;color:#c0392b;font-weight:800;font-size:15px;line-height:1.5}'
+    . '.mfeat{margin:22px 0;padding:20px 22px;border-radius:14px;background:linear-gradient(135deg,#0f2a3a,#0b6fa8);color:#fff}'
+    . '.mfeat-k{margin:0 0 4px;font-size:13px;font-weight:800;color:#ffd86b}.mfeat h2,.mfeat h3{margin:0 0 10px;font-size:22px;line-height:1.45;color:#fff;border:0;padding:0}'
+    . '.mfeat-lead{margin:0 0 14px;font-size:15px;line-height:1.85}'
+    . '.mfeat-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;counter-reset:mf}'
+    . '.mfeat-steps li{counter-increment:mf;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.7}'
+    . '.mfeat-steps li b{display:block;font-size:15px;margin-bottom:4px}.mfeat-steps li b:before{content:counter(mf) ". ";color:#ffd86b}'
+    . '.mfeat-steps code{display:block;background:#071a26;color:#e6f2fa;border-radius:6px;padding:6px 8px;font-size:12.5px;overflow-wrap:anywhere;word-break:break-all}'
+    . '.mfeat-note{margin:12px 0 0;font-size:13px;color:#d6e6f0}'
+    . '.mfeat-badge{display:inline-block;padding:5px 12px;border-radius:999px;background:#0f2a3a;color:#ffd86b;font-weight:800;font-size:13.5px;text-decoration:none}'
     . '.mlimit small{display:block;font-weight:400;font-size:12px;color:#5b6b78;margin-top:2px}.mlimit.end{border-color:#d5dee6;color:#1f2d3a}'
     . '.toc{margin:0;padding:0 0 0 1.4em}.toc li{margin:2px 0}'
     . '.alert{background:#fde8e7;border:1px solid #f3b7b2;border-radius:10px;padding:10px 14px;margin:10px 0}'
@@ -436,6 +445,40 @@ if (!defined('MIND_RELATED')) define('MIND_RELATED', [
         ['カブアンドの株価と上場｜株引換券の原資は料金の上乗せ', 'https://exbridge.jp/vibeblog/2026-11-02-kabuand-kabuka-jojo-shikumi.html'],
     ],
 ]);
+/**
+ * 本ごとの売り（紹介ページ・購入ページ・招待の人の読むページで目立たせる）。2026-12-14 ユーザー
+ * 「MCPに対応したから、claude codeに読ませれば、AIに解説してもらいながら、紹介してるシステムをAIに導入してもらえるのが売り」。
+ * steps の2つ目の本文に {slug} を書くと本の slug になる。config.php で上書きできる（[] で出さない）
+ */
+if (!defined('MIND_FEATURE')) define('MIND_FEATURE', [
+    'ai-kiban' => [
+        'title' => 'Claude Code に読ませて、AI と一緒にシステムを導入できる本',
+        'lead' => 'この本は、AI が読める電子書籍です（MCP 対応）。応援（購入）すると、あなた専用の URL をお渡しします。Claude Code に足せば、AI がこの本を読んで解説しながら、本で紹介しているシステム（付録E「公開しているシステムと、入れ方の入口」）を、御社のパソコンやサーバーに入れる作業を一緒に進められます。読んで終わりにせず、その日から手を動かせる本です。',
+        'steps' => [
+            ['応援（購入）する', '購入のあとの画面とメールで、あなた専用の URL をお知らせします。'],
+            ['Claude Code に1行で足す', 'claude mcp add --transport http {slug} <あなた専用の URL>'],
+            ['AI に頼む', '「この本の AI 手順書の仕組みを、うちの会社に入れたい。解説しながら一緒に進めて」'],
+        ],
+        'note' => 'ChatGPT や Claude のアプリにも足せます。本の中を探して読み、要約や解説をしてくれます。',
+    ],
+]);
+/** 本ごとの売りの帯（MIND_FEATURE）。無ければ空 */
+function mind_feature_html(string $slug, string $h = 'h2'): string
+{
+    $f = MIND_FEATURE[$slug] ?? null;
+    if (!$f) { return ''; }
+    $o = '<section class="mfeat" id="ai-feature"><p class="mfeat-k">🤖 AI が読める本（MCP 対応）</p><' . $h . '>' . h($f['title']) . '</' . $h . '><p class="mfeat-lead">' . h($f['lead']) . '</p><ol class="mfeat-steps">';
+    foreach ($f['steps'] ?? [] as $i => [$t, $d]) {
+        $d = str_replace('{slug}', $slug, $d);
+        $o .= '<li><b>' . h($t) . '</b>' . ($i === 1 ? '<code>' . h($d) . '</code>' : '<span>' . h($d) . '</span>') . '</li>';
+    }
+    return $o . '</ol>' . (!empty($f['note']) ? '<p class="mfeat-note">' . h($f['note']) . '</p>' : '') . '</section>';
+}
+/** 紹介ページの書名の下に出す印（売りの帯へ飛ぶ） */
+function mind_feature_badge(string $slug): string
+{
+    return empty(MIND_FEATURE[$slug]) ? '' : '<p style="margin:0 0 10px"><a class="mfeat-badge" href="#ai-feature">🤖 Claude Code が読める本・AI と一緒に導入できる</a></p>';
+}
 const MIND_FOOT_CSS = '.mnav{background:#0f2a3a}.mnav .in{max-width:1080px;margin:0 auto;padding:0 10px;display:flex;gap:2px;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch}'
     . '.mnav a{display:block;padding:9px 12px;color:#fff;text-decoration:none;font-size:13.5px;font-weight:700}.mnav a:hover{background:#18425a}'
     . 'footer.mf2{margin-top:40px;background:#fff;border-top:1px solid #e3eaef;color:#12202f;font-size:14px;line-height:1.8}'
@@ -686,6 +729,7 @@ function mind_read_hub_html(array $b, array $v, array $r): string
             $o .= '<div class="panel mhub-cta"><p style="margin:0 0 6px;font-weight:800">読んでみて、よかったら応援してください</p>'
                 . '<p style="margin:0 0 10px">' . h(mind_forever_text($v)) . '何口でも、何回でも応援できます。</p>'
                 . (mind_left_at_price($b) === 0 ? mind_limit_html($b) : mind_limit_html($b) . '<a class="btn buy" style="margin-top:10px" href="' . h(mind_url('buy/' . $slug)) . '">この本を応援して購入する（1口 ' . number_format((int)$b['price_yen']) . '円・税込）</a>') . '</div>'
+                . mind_feature_html($slug, 'h3')
                 . mind_benefits_html($b, $v, 'h3')
                 . mind_epub_panel_html($r, $v)   // 招待は、管理で印を付けた人だけ出る
                 . mind_mcp_panel_html($r);
@@ -700,7 +744,7 @@ function mind_benefits_html(array $b, ?array $v, string $h = 'h2', string $title
     return '<' . $h . ' id="merit">' . h($title) . '</' . $h . '><div class="mben">'
         . $card('📖', 'ずっと読める', mind_forever_text($v) . 'スマホでもパソコンでも、ブラウザで開くだけです。')
         . $card('📱', '電子書籍のアプリで読める（EPUB）', '電子書籍のファイル（EPUB）をダウンロードして、Kindle（Send to Kindle で送る）、iPhone の「ブック」、Google Play ブックスなどで読めます。電波の無いところでも読めます。')
-        . $card('🤖', 'AI と一緒に読める（MCP）', 'あなた専用の URL を ChatGPT や Claude に足すと、AI が本の中を探して読み、要約や解説をしてくれます。「この章を3行で」「うちの会社なら何から？」と対話しながら理解を深められます。')
+        . $card('🤖', 'AI と一緒に読める（MCP）', 'あなた専用の URL を Claude Code・ChatGPT・Claude に足すと、AI が本の中を探して読み、要約や解説をしてくれます。Claude Code なら、本に書かれた手順を AI と一緒に進められます。')
         . $card('🏅', '応援証明書がもらえる', 'いつ・どの版のときに・何口応援したかと、応援者の番号を記した証明書（画像）をお出しします。X などで共有でき、早くから応援した証しになります。')
         . $card('⭐', '星とレビューを書ける', '読んだ感想を、星（1〜5）とレビューで、これから読む方に伝えられます。')
         . '</div><p class="mben-note">招待（お試し）では、書いている途中の下書きの版を、サイト上で読めます。完全版が出ると、招待のリンクでは読めなくなります。くわしくは <a href="' . h(mind_url('help')) . '">ご利用案内</a> をご覧ください。</p>';
@@ -785,7 +829,8 @@ function mind_page_book(string $slug, bool $asHome = false): void
     echo '<div class="bk-main"><h1>' . h($b['title']) . '</h1>'
         . ($sub !== '' ? '<p class="bk-sub">' . h($sub) . '</p>' : '')
         . '<p class="bk-by">' . ($author !== '' ? '<b>' . h($author) . '</b>（著）・' : '') . h(MIND_PUBLISHER) . '</p>'
-        . '<p class="bk-fmt">電子書籍（サイト上で読む）' . ($v ? '　<span class="ver">' . h($v['label']) . '</span>' : '') . '</p>';
+        . '<p class="bk-fmt">電子書籍（サイト上で読む）' . ($v ? '　<span class="ver">' . h($v['label']) . '</span>' : '') . '</p>'
+        . mind_feature_badge($slug);
     if ($draft) { echo '<p class="src" style="margin:0 0 8px">いまは下書きの版です。書き進めて、同じ場所で完全版（1.0版）にしていきます。</p>'; }
     echo mind_share_html($b, $v);
     if ($b['description'] !== '') { echo '<div class="bk-desc">' . nl2br(h($b['description'])) . '</div>'; }
@@ -804,6 +849,7 @@ function mind_page_book(string $slug, bool $asHome = false): void
     echo '<p class="src" style="margin:12px 0 0">招待のリンクやご購入のリンクをお持ちの方は、そのリンクから開いてください。</p>'
         . '<p class="src" style="margin:6px 0 0"><a href="' . h(mind_url('help')) . '">ご利用案内（応援のしくみ・AI と一緒に読む）</a></p></div>';
     echo '</div>';   // .bk
+    echo mind_feature_html($slug);
     echo mind_benefits_html($b, $v);
     if ($toc) {
         echo '<h2>目次</h2><div class="panel"><ol class="toc">';
@@ -1267,6 +1313,7 @@ function mind_page_buy(string $slug): void
         . '<p style="margin:0 0 6px">' . mind_price_html($b) . '</p>'
         . '<p style="margin:0 0 6px">' . h(mind_forever_text($v)) . '読むリンクは、購入のあとの画面とメールでお知らせします。</p>'
         . '<p style="margin:0">購入は、この本を書き上げるための応援です。何口でも、何回でも応援できます。応援のたびに、どの版のときに、いつ、何口応援したかを示す「応援証明書」をお出しします。</p></div>';
+    if (!$mine) { echo mind_feature_html($slug); }
     echo mind_benefits_html($b, $v, 'h2', $mine ? '購入した方ができること' : '購入（応援）すると、できること');
     $left = mind_left_at_price($b);
     if ($left === 0) {
