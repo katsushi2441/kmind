@@ -9,7 +9,7 @@ declare(strict_types=1);
  *                         支払いの署名（PAYMENT-SIGNATURE / X-PAYMENT）が付いていれば、facilitator に確かめて送ってもらい、
  *                         取引ハッシュで購入を作って、読むリンク・本の AI の入口・応援証明書を返す。
  *
- * - 暗号の計算と送金はしない（秘密鍵をこのサーバーに置かない）。facilitator（kmind/x402/facilitator.mjs・0.3）を呼ぶ。
+ * - 暗号の計算と送金はしない（秘密鍵をこのサーバーに置かない）。facilitator（Kurage JPYC Pay の facilitator.mjs・0.3）を呼ぶ。
  * - 支払いのキーは「払う人の住所＋nonce」。facilitator に送る前に x402_orders に控え、送ったあとに落ちても、
  *   同じ支払いの署名でもう一度呼べば、取引ハッシュを引き直して購入を作る（二重に払わせない・取りこぼさない）。
  * - 購入は、カードと同じ mind_purchase_record（purchases.session_id = x402:polygon:<取引ハッシュ>）。残り◯本も同じ表で数える。
