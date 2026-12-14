@@ -13,6 +13,8 @@
  *   /mind/llms.txt                 AI 検索向けの要約（本の一覧・AI が読めるとは・ページの案内）
  *   /mind/review/<slug>            購入した人の評価を受ける（POST）
  *   /mind/mcp/<鍵>                 購入した人の AI の入口（MCP）
+ *   /mind/mcp                      鍵の要らない AI の入口（本を選ぶ・買い方・カードの決済画面を作る）（inc/agent.php）
+ *   /mind/x402/<slug>              AI が JPYC（Polygon）で払う口（x402）（inc/agent.php）
  *   /mind/admin                    管理画面
  *   /mind/admin/api                道具（scripts/invite.py --api など）の入口
  */
@@ -57,6 +59,14 @@ try {
         mind_page_help();
     } elseif (preg_match('#^/review/(' . $S . ')/?$#', $path, $m)) {
         mind_page_review_post($m[1]);
+    } elseif ($path === '/mcp' || $path === '/mcp/') {
+        require_once __DIR__ . '/inc/mcp.php';
+        require_once __DIR__ . '/inc/agent.php';
+        mind_page_agent_mcp();
+    } elseif (preg_match('#^/x402/(' . $S . ')/?$#', $path, $m)) {
+        require_once __DIR__ . '/inc/mcp.php';
+        require_once __DIR__ . '/inc/agent.php';
+        mind_page_x402($m[1]);
     } elseif (preg_match('#^/mcp/([a-f0-9]{40})/?$#', $path, $m)) {
         mind_page_mcp($m[1]);
     } elseif (preg_match('#^/pub/(' . $S . ')/([a-z0-9][a-z0-9._-]{0,80})$#', $path, $m)) {
@@ -69,7 +79,7 @@ try {
         mind_page_buy($m[1]);
     } elseif (preg_match('#^/buy/(' . $S . ')/done$#', $path, $m)) {
         mind_page_done($m[1]);
-    } elseif (preg_match('#^/(' . $S . ')/?$#', $path, $m) && !in_array($m[1], ['read', 'buy', 'invite', 'cert', 'pub', 'mcp', 'help', 'review', 'epub', 'demo-pay', 'admin', 'data', 'inc'], true)) {
+    } elseif (preg_match('#^/(' . $S . ')/?$#', $path, $m) && !in_array($m[1], ['read', 'buy', 'invite', 'cert', 'pub', 'mcp', 'help', 'review', 'epub', 'demo-pay', 'admin', 'data', 'inc', 'x402'], true)) {
         mind_page_book($m[1]);
     } else {
         mind_nocache();

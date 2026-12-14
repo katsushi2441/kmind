@@ -4,3 +4,10 @@ mind/data/
 # 試験の写し・画面の写真（本文が写る）
 outputs/
 __pycache__/
+
+# x402 facilitator（Node）の依存と秘密
+x402/node_modules/
+x402/.env
+x402/data/
+x402/cache/
+x402/outputs/

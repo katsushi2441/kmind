@@ -928,6 +928,11 @@ function mind_page_llms(): void
        . "- 購入した人は EPUB をダウンロードできる（Kindle には Send to Kindle で送れる）\n"
        . "- 支払いは Stripe の決済画面（カードの番号は当社に届かない）\n"
        . "- 本の多くは、Kurage App Store（https://kappstore.exbridge.jp/）で販売している業務システム・OSS の日本語導入キットの解説書。システムを自社のサーバーに入れて使うための手順を書いている\n\n"
+       . "## AI に本を選んでもらう・買ってもらう\n\n"
+       . '- 鍵の要らない MCP: ' . mind_agent_mcp_url() . '（Claude Code なら `claude mcp add --transport http ' . MIND_AGENT_SERVER . ' ' . mind_agent_mcp_url() . "`）。本の一覧・紹介・目次・価格と残り・買い方を返す\n"
+       . (mind_x402_on() ? '- AI が JPYC（Polygon）で払う口（x402）: ' . mind_abs('x402/') . "<slug> に POST（本文は name・email・qty）。最初は 402 で支払いの条件を返す。1 JPYC＝1円、ガス代は当社持ち\n" : '')
+       . "- カードのときは、MCP の card_checkout_url が、注文の情報を入れた決済画面（Stripe）の URL を作る。人がその画面で払う\n"
+       . "- 払う前に、書名・口数・金額（税込）・お名前・メールを利用者に確かめること\n\n"
        . "## 主なページ\n\n"
        . '- [電子書籍の一覧](' . mind_abs('') . ")\n"
        . '- [ご利用案内](' . mind_abs('help') . "): 応援（購入）のしくみ・AI と一緒に読む方法・よくある質問\n"
@@ -1493,6 +1498,51 @@ function mind_stripe_call(string $method, string $path, array $params = [], stri
     return $j;
 }
 
+/**
+ * 注文の入力を点検する（カードの購入フォーム・AI の注文（x402）・AI のカード決済の URL 作りで同じものを使う）。
+ * $f: name・company・email・cert_name。問題が無ければ ''。
+ */
+function mind_order_error(array $b, array $f, int $qty): string
+{
+    if ($b['status'] !== 'public') { return 'この本はいま購入できません。'; }
+    if ($f['name'] === '' || mb_strlen($f['name']) > 80) { return 'お名前を入れてください（80字まで）。'; }
+    if (mb_strlen($f['company']) > 120) { return '会社名は120字までにしてください。'; }
+    if (!filter_var($f['email'], FILTER_VALIDATE_EMAIL) || strlen($f['email']) > 200) { return 'メールアドレスを正しく入れてください。'; }
+    if (mb_strlen($f['cert_name']) > 40) { return '証明書に載せるお名前は40字までにしてください。'; }
+    if ($qty < 1 || $qty > MIND_QTY_MAX) { return '口数は1から' . MIND_QTY_MAX . 'までで選んでください。'; }
+    if (($left = mind_left_at_price($b)) !== null && $left === 0) { return 'この価格での応援は終了しました。次の価格は準備中です。'; }
+    if ($left !== null && $qty > $left) { return '先行応援価格は、残り' . $left . '本です。口数を' . $left . '口までにしてください。'; }
+    if ((int)$b['price_yen'] < 50) { return 'この本はいま購入できません。'; }
+    if (!mind_latest((string)$b['slug'])) { return 'この本はまだ読めるようになっていないため、購入できません。'; }
+    return '';
+}
+
+/** Stripe Checkout のセッションを作り、カードで払う画面の URL を返す（点検は mind_order_error で済ませてから呼ぶ） */
+function mind_card_checkout_url(array $b, array $f, int $qty, ?array $r = null, string $via = ''): string
+{
+    $slug = (string)$b['slug'];
+    $s = mind_stripe_call('POST', '/checkout/sessions', [
+        'mode' => 'payment',
+        'line_items' => [['price_data' => ['currency' => 'jpy', 'unit_amount' => (int)$b['price_yen'],
+                          'product_data' => ['name' => '電子書籍『' . $b['title'] . '』の応援 1口（' . MIND_NAME . '・税込）']], 'quantity' => $qty]],
+        'customer_email' => $f['email'],
+        'client_reference_id' => 'mind-' . $slug,
+        'metadata' => ['mind_book' => $slug, 'mind_name' => mb_substr($f['name'], 0, 80), 'mind_company' => mb_substr($f['company'], 0, 120),
+                       'mind_email' => $f['email'], 'mind_from_reader' => $r ? (string)$r['id'] : '',
+                       'mind_qty' => (string)$qty, 'mind_unit' => (string)(int)$b['price_yen'],
+                       'mind_version' => (string)(mind_latest($slug)['version'] ?? ''), 'mind_cert_name' => mb_substr($f['cert_name'], 0, 40),
+                       'mind_via' => $via],
+        'payment_intent_data' => ['description' => MIND_NAME . ' 電子書籍『' . $b['title'] . '』',
+                                  'metadata' => ['mind_book' => $slug]],
+        'locale' => 'ja',
+        'success_url' => mind_abs('buy/' . $slug . '/done') . '?session_id={CHECKOUT_SESSION_ID}',
+        'cancel_url' => mind_abs($slug) . '?canceled=1',
+    ], 'mind-cs-' . bin2hex(random_bytes(8)));
+    $u = (string)($s['url'] ?? '');
+    if ($u === '' || !preg_match('#^https?://#', $u)) { throw new RuntimeException('決済の画面の URL がありません'); }
+    return $u;
+}
+
 /** /mind/buy/<slug>（GET: 入力・POST: Checkout へ） */
 function mind_invite_mail(array $r): bool
 {
@@ -1613,35 +1663,10 @@ function mind_page_buy(string $slug): void
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         foreach ($f as $k => $_) { $f[$k] = trim(str_replace(["\r", "\n"], ' ', (string)($_POST[$k] ?? ''))); }
         $qty = (int)($_POST['qty'] ?? 1);
-        if ($f['name'] === '' || mb_strlen($f['name']) > 80) { $err = 'お名前を入れてください（80字まで）。'; }
-        elseif (mb_strlen($f['company']) > 120) { $err = '会社名は120字までにしてください。'; }
-        elseif (!filter_var($f['email'], FILTER_VALIDATE_EMAIL) || strlen($f['email']) > 200) { $err = 'メールアドレスを正しく入れてください。'; }
-        elseif (mb_strlen($f['cert_name']) > 40) { $err = '証明書に載せるお名前は40字までにしてください。'; }
-        elseif ($qty < 1 || $qty > MIND_QTY_MAX) { $err = '口数は1から' . MIND_QTY_MAX . 'までで選んでください。'; }
-        elseif (($left = mind_left_at_price($b)) !== null && $left === 0) { $err = 'この価格での応援は終了しました。次の価格は準備中です。'; }
-        elseif ($left !== null && $qty > $left) { $err = '先行応援価格は、残り' . $left . '本です。口数を' . $left . '口までにしてください。'; }
-        elseif ((int)$b['price_yen'] < 50) { $err = 'この本はいま購入できません。'; }
-        elseif (!mind_latest($slug)) { $err = 'この本はまだ読めるようになっていないため、購入できません。'; }
-        else {
+        $err = mind_order_error($b, $f, $qty);
+        if ($err === '') {
             try {
-                $s = mind_stripe_call('POST', '/checkout/sessions', [
-                    'mode' => 'payment',
-                    'line_items' => [['price_data' => ['currency' => 'jpy', 'unit_amount' => (int)$b['price_yen'],
-                                      'product_data' => ['name' => '電子書籍『' . $b['title'] . '』の応援 1口（' . MIND_NAME . '・税込）']], 'quantity' => $qty]],
-                    'customer_email' => $f['email'],
-                    'client_reference_id' => 'mind-' . $slug,
-                    'metadata' => ['mind_book' => $slug, 'mind_name' => mb_substr($f['name'], 0, 80), 'mind_company' => mb_substr($f['company'], 0, 120),
-                                   'mind_email' => $f['email'], 'mind_from_reader' => $r ? (string)$r['id'] : '',
-                                   'mind_qty' => (string)$qty, 'mind_unit' => (string)(int)$b['price_yen'],
-                                   'mind_version' => (string)(mind_latest($slug)['version'] ?? ''), 'mind_cert_name' => mb_substr($f['cert_name'], 0, 40)],
-                    'payment_intent_data' => ['description' => MIND_NAME . ' 電子書籍『' . $b['title'] . '』',
-                                              'metadata' => ['mind_book' => $slug]],
-                    'locale' => 'ja',
-                    'success_url' => mind_abs('buy/' . $slug . '/done') . '?session_id={CHECKOUT_SESSION_ID}',
-                    'cancel_url' => mind_abs($slug) . '?canceled=1',
-                ], 'mind-cs-' . bin2hex(random_bytes(8)));
-                $u = (string)($s['url'] ?? '');
-                if ($u === '' || !preg_match('#^https?://#', $u)) { throw new RuntimeException('決済の画面の URL がありません'); }
+                $u = mind_card_checkout_url($b, $f, $qty, $r);
                 header('Location: ' . $u, true, 303);
                 return;
             } catch (Throwable $e) {
@@ -1726,20 +1751,45 @@ function mind_purchase_from_session(string $slug, string $sid): array
     if (($s['payment_status'] ?? '') !== 'paid' || ($s['status'] ?? '') !== 'complete') {
         return ['ok' => false, 'reader' => null, 'new' => false, 'msg' => 'お支払いがまだ完了していません。完了したら、このページを開き直すと読むリンクが出ます。'];
     }
-    $amount = (int)($s['amount_total'] ?? 0);
     $email = (string)($md['mind_email'] ?? '');
     if ($email === '') { $email = (string)($s['customer_details']['email'] ?? ($s['customer_email'] ?? '')); }
+    $name = (string)($md['mind_name'] ?? '');
+    if ($name === '') { $name = (string)($s['customer_details']['name'] ?? 'ご購入者'); }
+    $x = mind_purchase_record($slug, $sid, [
+        'amount' => (int)($s['amount_total'] ?? 0), 'email' => $email, 'name' => $name, 'company' => (string)($md['mind_company'] ?? ''),
+        'qty' => (int)($md['mind_qty'] ?? 1), 'version' => (string)($md['mind_version'] ?? ''), 'cert_name' => (string)($md['mind_cert_name'] ?? ''),
+        'payment_ref' => (string)(is_string($s['payment_intent'] ?? null) ? $s['payment_intent'] : ''),
+        'note' => 'Stripe ' . $sid . (($md['mind_from_reader'] ?? '') !== '' ? '（招待 No.' . sprintf('%05d', (int)$md['mind_from_reader']) . ' から）' : ''),
+    ]);
+    return ['ok' => true, 'reader' => $x['reader'], 'new' => $x['new'], 'msg' => ''];
+}
+
+/**
+ * 支払いが確かめられた注文を、購入（purchases）と読む権利（readers）にする。メールも送る。
+ * $sid は支払いごとに1つのキー（カードは Stripe の cs_…、JPYC の x402 は x402:polygon:<取引ハッシュ>）。同じキーでは2つ作らない。
+ * $o: amount・email・name・company・qty・version・cert_name・payment_ref・note
+ * 戻り値: ['reader' => 行, 'new' => このよびだしで作ったか, 'purchase' => 行]
+ */
+function mind_purchase_record(string $slug, string $sid, array $o): array
+{
+    $find = function () use ($sid): ?array {
+        $st = mind_db()->prepare('SELECT * FROM purchases WHERE session_id=?');
+        $st->execute([$sid]);
+        return $st->fetch() ?: null;
+    };
+    if ($p = $find()) { return ['reader' => mind_reader_by_id((int)$p['reader_id']), 'new' => false, 'purchase' => $p]; }
+    $amount = (int)$o['amount'];
+    $email = (string)$o['email'];
     $db = mind_db();
     $db->exec('BEGIN IMMEDIATE');
     try {
         if ($p = $find()) {   // 同時に開かれたとき
             $db->exec('COMMIT');
-            return ['ok' => true, 'reader' => mind_reader_by_id((int)$p['reader_id']), 'new' => false, 'msg' => ''];
+            return ['reader' => mind_reader_by_id((int)$p['reader_id']), 'new' => false, 'purchase' => $p];
         }
-        $name = (string)($md['mind_name'] ?? '');
-        if ($name === '') { $name = (string)($s['customer_details']['name'] ?? 'ご購入者'); }
-        $qty = max(1, min(MIND_QTY_MAX, (int)($md['mind_qty'] ?? 1)));
-        $ver = (string)($md['mind_version'] ?? '');
+        $name = (string)$o['name'];
+        $qty = max(1, min(MIND_QTY_MAX, (int)$o['qty']));
+        $ver = (string)$o['version'];
         $vr = null;
         foreach (mind_versions($slug) as $vv) { if ($vv['version'] === $ver) { $vr = $vv; } }
         if (!$vr) { $vr = mind_latest($slug); }
@@ -1752,22 +1802,22 @@ function mind_purchase_from_session(string $slug, string $sid): array
         }
         $isNewReader = !$r;
         if (!$r) {
-            $note = 'Stripe ' . $sid . (($md['mind_from_reader'] ?? '') !== '' ? '（招待 No.' . sprintf('%05d', (int)$md['mind_from_reader']) . ' から）' : '');
-            $r = mind_reader_create($slug, 'purchase', $name, (string)($md['mind_company'] ?? ''), filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : '', null, $note);
+            $r = mind_reader_create($slug, 'purchase', $name, (string)$o['company'], filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : '', null, (string)$o['note']);
         }
-        $certName = trim((string)($md['mind_cert_name'] ?? ''));
+        $certName = trim((string)$o['cert_name']);
         $db->prepare('INSERT INTO purchases (session_id,reader_id,book_slug,amount,email,payment_intent,created_at,qty,version,version_label,cert_token,cert_name) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
-           ->execute([$sid, (int)$r['id'], $slug, $amount, $email, (string)(is_string($s['payment_intent'] ?? null) ? $s['payment_intent'] : ''), mind_now(),
+           ->execute([$sid, (int)$r['id'], $slug, $amount, $email, (string)$o['payment_ref'], mind_now(),
                       $qty, (string)($vr['version'] ?? ''), (string)($vr['label'] ?? ''), bin2hex(random_bytes(16)), mb_substr($certName !== '' ? $certName : $name, 0, 40)]);
         $db->exec('COMMIT');
     } catch (Throwable $e) {
         $db->exec('ROLLBACK');
-        if ($p = $find()) { return ['ok' => true, 'reader' => mind_reader_by_id((int)$p['reader_id']), 'new' => false, 'msg' => '']; }
+        if ($p = $find()) { return ['reader' => mind_reader_by_id((int)$p['reader_id']), 'new' => false, 'purchase' => $p]; }
         throw $e;
     }
-    $ok = mind_purchase_mail($r, $find(), $isNewReader);
+    $p = $find();
+    $ok = mind_purchase_mail($r, $p, $isNewReader);
     $db->prepare('UPDATE purchases SET mail_ok=? WHERE session_id=?')->execute([$ok ? 1 : 0, $sid]);
-    return ['ok' => true, 'reader' => $r, 'new' => true, 'msg' => ''];
+    return ['reader' => $r, 'new' => true, 'purchase' => $find()];
 }
 
 /** 購入者にずっと読める URL を送る（kvcart の kv_mail と同じく、本番は SMTP）。 */
@@ -2000,6 +2050,7 @@ function mind_page_done(string $slug): void
 }
 
 require_once __DIR__ . '/mcp.php';   // 購入した人の AI の入口（/mind/mcp/<鍵>）
+require_once __DIR__ . '/agent.php'; // AI が本を選んで買う入口（/mind/mcp・/mind/x402/<slug>）
 require_once __DIR__ . '/review.php';   // 購入した人の評価（星とレビュー）
 require_once __DIR__ . '/help.php';     // ご利用案内（/mind/help）
 require_once __DIR__ . '/demo.php';     // 見本（デモ）の決済の見本（MIND_DEMO のときだけ使う）

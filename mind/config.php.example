@@ -49,3 +49,8 @@ define('MIND_API_TOKEN', '');
 // AI の入口（MCP）の1日の上限
 // define('MIND_MCP_DAY_CALLS', 400);
 // define('MIND_MCP_DAY_CHARS', 400000);
+
+// AI が JPYC（Polygon）で払う口（x402・/mind/x402/<slug>）。3つとも入れたときだけ開く（空なら「準備中」）
+// define('MIND_X402_FACILITATOR', 'https://exbridge.ddns.net:8012/kmind-x402');   // kmind/x402/facilitator.mjs
+// define('MIND_X402_TOKEN', '');      // facilitator の合言葉（x402/.env の KMIND_X402_TOKEN）
+// define('MIND_X402_PAY_TO', '');     // JPYC を受け取る財布の住所
