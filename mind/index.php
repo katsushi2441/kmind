@@ -8,6 +8,7 @@
  *   /mind/read/<slug>/img/<file>   本の画像（読む条件を確かめてから、番号を焼き込んで出す）
  *   /mind/buy/<slug>               応援購入（Stripe Checkout へ）
  *   /mind/buy/<slug>/done          Checkout から戻る（支払い済みを確かめて読む権利を作る）
+ *   /mind/epub/<slug>              購入した人に電子書籍のファイル（EPUB）を渡す
  *   /mind/help                     ご利用案内（検索に出す）
  *   /mind/review/<slug>            購入した人の評価を受ける（POST）
  *   /mind/mcp/<鍵>                 購入した人の AI の入口（MCP）
@@ -45,6 +46,8 @@ try {
         mind_page_img($m[1], $m[2]);
     } elseif (preg_match('#^/invite/(' . $S . ')/?$#', $path, $m)) {
         mind_page_invite($m[1]);
+    } elseif (preg_match('#^/epub/(' . $S . ')/?$#', $path, $m)) {
+        mind_page_epub($m[1]);
     } elseif ($path === '/help' || $path === '/help/') {
         mind_page_help();
     } elseif (preg_match('#^/review/(' . $S . ')/?$#', $path, $m)) {
@@ -61,7 +64,7 @@ try {
         mind_page_buy($m[1]);
     } elseif (preg_match('#^/buy/(' . $S . ')/done$#', $path, $m)) {
         mind_page_done($m[1]);
-    } elseif (preg_match('#^/(' . $S . ')/?$#', $path, $m) && !in_array($m[1], ['read', 'buy', 'invite', 'cert', 'pub', 'mcp', 'help', 'review', 'admin', 'data', 'inc'], true)) {
+    } elseif (preg_match('#^/(' . $S . ')/?$#', $path, $m) && !in_array($m[1], ['read', 'buy', 'invite', 'cert', 'pub', 'mcp', 'help', 'review', 'epub', 'admin', 'data', 'inc'], true)) {
         mind_page_book($m[1]);
     } else {
         mind_nocache();

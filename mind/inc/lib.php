@@ -611,6 +611,7 @@ function mind_read_hub_html(array $b, array $v, array $r): string
             $o .= '<div class="panel mhub-cta"><p style="margin:0 0 10px">応援していただき、ありがとうございます。' . ($sno !== '' ? 'あなたは応援者 <b>' . h($sno) . '</b> です。' : '')
                 . h(((int)$v['is_draft'] === 1 ? '完全版（1.0版）が出たあとも、そのあとの改訂版も、' : 'このあとの改訂版も、') . 'このリンクでずっと読めます。') . '</p>'
                 . '<a class="btn buy" href="' . h(mind_url('buy/' . $slug)) . '">応援証明書を見る・もう一口応援する</a></div>'
+                . mind_epub_panel_html($r, $v)
                 . mind_mcp_panel_html($r)
                 . mind_review_form_html($b, $v, $r);
         } else {
@@ -1271,7 +1272,8 @@ function mind_purchase_mail(array $r, ?array $p = null, bool $first = true): boo
         . "『" . $b['title'] . "』をご購入（応援）いただき、ありがとうございます。\n"
         . ($first ? "下のリンクから、サイト上でお読みいただけます。\n\n" : "読むリンクは、これまでと同じです。\n\n")
         . mind_reader_url($r) . "\n\n"
-        . "完全版（1.0版）が出たあとも、そのあとの改訂版も、追加の料金なしで、この URL でずっと読めます。\n\n"
+        . "完全版（1.0版）が出たあとも、そのあとの改訂版も、追加の料金なしで、この URL でずっと読めます。\n"
+        . "読むページの下から、電子書籍のファイル（EPUB）もダウンロードできます。Kindle などの読書アプリでも読めます。\n\n"
         . ($p ? "今回の応援証明書（" . $p['version_label'] . "・" . (int)$p['qty'] . "口・応援者 " . mind_supporter_no((int)$r['id']) . "）\n"
                . mind_abs('cert/' . $p['cert_token']) . "\n\n" : '')
         . "--\n" . MIND_NAME . "（X-Direct・株式会社エクスブリッジ）\n" . MIND_MAIL_FROM . "\n";
@@ -1473,6 +1475,7 @@ function mind_page_done(string $slug): void
         . '<p style="margin:0 0 4px" class="src">ずっと読めるリンク（同じものをメールでもお送りしました）</p>'
         . '<p style="margin:0;padding:8px 10px;background:#f1f5f8;border-radius:8px;font-size:13.5px;overflow-wrap:anywhere;word-break:break-all"><a href="' . h($url) . '">' . h($url) . '</a></p>'
         . '<p class="src" style="margin:10px 0 0">読む権利の番号: ' . h(mind_reader_no($r)) . '。画面と印刷には、お名前・会社名が透かしで入ります。社外への共有はご遠慮ください。</p></div>';
+    echo '<h2>電子書籍のアプリで読む</h2>' . mind_epub_panel_html($r, mind_latest($slug));
     echo '<h2>AI と一緒に読む</h2>' . str_replace('class="panel mhub-ai"', 'class="panel"', mind_mcp_panel_html($r));
     $st = mind_db()->prepare('SELECT * FROM purchases WHERE session_id=?');
     $st->execute([(string)($_GET['session_id'] ?? '')]);
@@ -1490,3 +1493,4 @@ function mind_page_done(string $slug): void
 require_once __DIR__ . '/mcp.php';   // 購入した人の AI の入口（/mind/mcp/<鍵>）
 require_once __DIR__ . '/review.php';   // 購入した人の評価（星とレビュー）
 require_once __DIR__ . '/help.php';     // ご利用案内（/mind/help）
+require_once __DIR__ . '/epub.php';     // 購入した人の電子書籍のファイル（/mind/epub/<slug>）

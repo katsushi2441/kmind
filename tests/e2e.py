@@ -687,6 +687,97 @@ try:
     st, j, _ = mcp(mkey, {"jsonrpc": "2.0", "id": 1, "method": "ping"})
     check("MCP: 戻せばまた使える・鍵は同じ", st == 200 and q1("SELECT mcp_key FROM readers WHERE id=?", pur_id) == mkey)
 
+    # ---------------------------------------------------------------- 購入した人の電子書籍のファイル（EPUB）
+    import zipfile, io as _io
+    from lxml import etree
+    st, _, h = get(read_url(SLUG, pur))
+    check("EPUB: 購入した人の読むページにダウンロードのボタン", f'href="/mind/epub/{SLUG}?k={pur}"' in h and "EPUB をダウンロード" in h)
+    st, _, h = get(f"/mind/buy/{SLUG}/done?session_id={sid1}")
+    check("EPUB: 購入のあとの画面にもボタン", f"/mind/epub/{SLUG}?k={pur}" in h)
+    check("EPUB: 購入メールに案内", "電子書籍のファイル（EPUB）" in (mails()[0].get_body(("plain",)).get_content() if mails() else ""))
+    st, _, _ = req("GET", f"/mind/epub/{SLUG}?k={itok}")
+    check("EPUB: 招待の人には渡さない（403）", st == 403, f"HTTP {st}")
+    st, _, _ = req("GET", f"/mind/epub/{SLUG}?k=" + "0" * 40)
+    check("EPUB: 知らないトークンは 403", st == 403, f"HTTP {st}")
+    st, _, _ = req("GET", f"/mind/epub/{SLUG}")
+    check("EPUB: トークンもクッキーも無ければ 403", st == 403, f"HTTP {st}")
+    t0 = time.time()
+    st, hd, ep = req("GET", f"/mind/epub/{SLUG}?k={pur}")
+    took = time.time() - t0
+    (TD / "book.epub").write_bytes(ep)
+    cd = (hget(hd, "Content-Disposition") or [""])[0]
+    check("EPUB: 200・application/epub+zip・ファイル名", st == 200 and (hget(hd, "Content-Type") or [""])[0] == "application/epub+zip"
+          and f'filename="{SLUG}-1.0-No{pur_id:05d}.epub"' in cd and "filename*=UTF-8''" in cd, f"HTTP {st} {len(ep)} バイト {took:.1f}秒 {cd[:80]}")
+    ok_zip = False; names = []
+    try:
+        zf = zipfile.ZipFile(_io.BytesIO(ep)); ok_zip = zf.testzip() is None; names = zf.namelist()
+    except Exception as e:
+        print("zip:", e)
+    check("EPUB: zip として壊れていない（CRC）", ok_zip)
+    check("EPUB: 先頭が無圧縮の mimetype（application/epub+zip）", ep[30:38] == b"mimetype" and ep[38:58] == b"application/epub+zip" and names[:1] == ["mimetype"]
+          and zf.getinfo("mimetype").compress_type == 0)
+    bad_xml = []
+    docs = {}
+    for n in names:
+        if n.endswith((".xhtml", ".opf", ".ncx", ".xml")):
+            try:
+                docs[n] = etree.fromstring(zf.read(n))
+            except Exception as e:
+                bad_xml.append(f"{n}: {e}")
+    check("EPUB: XHTML・opf・ncx はすべて XML として正しい", not bad_xml and len(docs) >= 30, "; ".join(bad_xml[:3]))
+    NS = {"o": "http://www.idpf.org/2007/opf", "dc": "http://purl.org/dc/elements/1.1/", "x": "http://www.w3.org/1999/xhtml"}
+    opf = docs.get("OEBPS/content.opf")
+    man = {i.get("id"): i for i in opf.findall(".//o:manifest/o:item", NS)} if opf is not None else {}
+    hrefs = {"OEBPS/" + i.get("href") for i in man.values()}
+    files = {n for n in names if n not in ("mimetype", "META-INF/container.xml", "OEBPS/content.opf")}
+    check("EPUB: manifest とファイルがぴったり合う", hrefs == files, f"足りない {sorted(files - hrefs)[:3]} 余分 {sorted(hrefs - files)[:3]}")
+    spine = [i.get("idref") for i in opf.findall(".//o:spine/o:itemref", NS)] if opf is not None else []
+    check("EPUB: spine は manifest にある・表紙→本文→奥付", spine and all(x in man for x in spine) and spine[0] == "cover" and spine[-1] == "colophon" and len(spine) >= 25, str(spine[:3]))
+    check("EPUB: nav（properties=nav）・cover-image・dc:title・language・identifier・modified", any(i.get("properties") == "nav" for i in man.values())
+          and any(i.get("properties") == "cover-image" for i in man.values()) and opf.findtext(".//dc:title", namespaces=NS) == TITLE
+          and opf.findtext(".//dc:language", namespaces=NS) == "ja" and (opf.findtext(".//dc:identifier", namespaces=NS) or "").startswith("urn:uuid:")
+          and opf.find(".//o:meta[@property='dcterms:modified']", NS) is not None)
+    # リンクと画像の行き先がすべてある
+    ids = {n: set(d.xpath("//@id")) for n, d in docs.items() if n.endswith(".xhtml")}
+    import posixpath
+    broken = []
+    for n, d in docs.items():
+        if not n.endswith(".xhtml"):
+            continue
+        base = posixpath.dirname(n)
+        for a in d.xpath("//x:a/@href", namespaces=NS) + d.xpath("//x:img/@src", namespaces=NS) + d.xpath("//x:link/@href", namespaces=NS):
+            if a.startswith(("http://", "https://")):
+                continue
+            path, _, frag = a.partition("#")
+            tgt = posixpath.normpath(posixpath.join(base, path)) if path else n
+            if tgt not in names or (frag and frag not in ids.get(tgt, set())):
+                broken.append(f"{n} -> {a}")
+    check("EPUB: 本の中のリンク・画像の行き先がすべてある", not broken, "; ".join(broken[:3]))
+    nimg = len([n for n in names if n.startswith("OEBPS/images/")])
+    check("EPUB: 図が入っている（60点以上）", nimg >= 60, f"{nimg} 点")
+    allx = "".join(etree.tostring(d, encoding="unicode") for n, d in docs.items() if n.endswith(".xhtml"))
+    check("EPUB: 本文が入っている", PHRASE in allx and len(allx) > 140000, f"{len(allx)} 字")
+    colo = etree.tostring(docs.get("OEBPS/text/colophon.xhtml"), encoding="unicode") if "OEBPS/text/colophon.xhtml" in docs else ""
+    wm = f"{NM}様（ご購入・No.{pur_id:05d}）の閲覧用・1.0版"
+    check("EPUB: 奥付にお名前・番号・版、各章の終わりにも", NM in colo and f"No.{pur_id:05d}" in colo and "1.0版" in colo and allx.count(wm) >= 25
+          and wm in (opf.findtext(".//dc:rights", namespaces=NS) or ""), f"章の印 {allx.count(wm)}")
+    check("EPUB: 読むリンク（トークン）・メール・script を入れない", pur not in ep.decode("latin-1") and EM not in allx and "<script" not in allx and "loading=" not in allx and "totop" not in allx)
+    nav = docs.get("OEBPS/nav.xhtml")
+    navn = len(nav.xpath("//x:nav[@*[local-name()='type']='toc']//x:a", namespaces=NS)) if nav is not None else 0
+    check("EPUB: 目次（nav）に章と節", navn >= 150, f"{navn} 項目")
+    check("EPUB: 作るのが速い（10秒未満）", took < 10, f"{took:.1f}秒")
+    check("EPUB: ダウンロードを記録", q1("SELECT COUNT(*) FROM epub_downloads WHERE reader_id=?", pur_id) == 1)
+    st, _, ep2 = req("GET", f"/mind/epub/{SLUG}?k={pur}")
+    check("EPUB: 2回目は取っておいた部品から作る（中身は同じ本文）", st == 200 and abs(len(ep2) - len(ep)) < 200
+          and (TR / "mind" / "data" / "books" / SLUG / "1.0" / "epub_parts.json").exists())
+    with db() as c:
+        for _ in range(20):
+            c.execute("INSERT INTO epub_downloads (reader_id,book_slug,version,bytes,downloaded_at) VALUES (?,?,?,?,datetime('now','localtime'))", (pur_id, SLUG, "1.0", 1))
+    st, _, _ = req("GET", f"/mind/epub/{SLUG}?k={pur}")
+    check("EPUB: 24時間に20回を超えたら 429", st == 429, f"HTTP {st}")
+    with db() as c:
+        c.execute("DELETE FROM epub_downloads WHERE bytes=1")
+
     # ---------------------------------------------------------------- ご利用案内（/mind/help・検索に出す）
     st, hd, h = get("/mind/help")
     check("ご利用案内: 200・noindex なし・canonical・FAQ の構造化データ", st == 200 and "noindex" not in h and f'rel="canonical" href="{ORIGIN}/mind/help"' in h
