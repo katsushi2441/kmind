@@ -409,6 +409,7 @@ try:
     # ---------------------------------------------------------------- 購入
     st, _, h = get(f"/mind/buy/{SLUG}", cookie)
     check("購入の画面: 招待の人の情報が入っている", st == 200 and f'value="{NM}"' in h and f'value="{CO}"' in h and f'value="{EM}"' in h)
+    check("購入の画面: 購入するとできること（ずっと読める・EPUB・MCP・証明書・評価）", all(w in h for w in ["購入（応援）すると、できること", "ずっと読める", "電子書籍のアプリで読める（EPUB）", "AI と一緒に読める（MCP）", "応援証明書がもらえる", "星とレビューを書ける"]))
     check("購入の画面: 価格（税込）・返品の文・特商法のリンク", "3,000円" in h and "税込" in h and "デジタルの中身のため、購入後の返品はできません。" in h
           and 'href="https://www.exdirect.net/info"' in h)
     check("購入の画面は noindex", "noindex" in h)
@@ -588,6 +589,23 @@ try:
     st, _, _ = req("POST", f"/mind/mcp/{ikey}", body=json.dumps({"jsonrpc": "2.0", "id": 1, "method": "ping"}), headers={"Content-Type": "application/json"})
     check("MCP: 止めたら 401", st == 401, f"HTTP {st}")
     api({"action": "mcp", "token": itok, "on": True})   # 1.0 のあとは下書きが読めないので使えないことを、あとで確かめる
+    # 招待の人にも、管理で印を付ければ EPUB（下書きのあいだ）
+    st, _, h = get(read_url(SLUG, itok))
+    check("購入のメリット: 招待の人の読むページに「購入（応援）すると、できること」", 'id="merit"' in h and "電子書籍のアプリで読める（EPUB）" in h and "AI と一緒に読める（MCP）" in h and "応援証明書がもらえる" in h)
+    check("EPUB: 招待の人には、印が無ければボタンを出さない・403", "/mind/epub/" not in h and req("GET", f"/mind/epub/{SLUG}?k={itok}")[0] == 403)
+    st, j = api({"action": "epub", "token": itok, "on": True})
+    check("EPUB: API で招待の人に許す", st == 200 and j.get("ok") and j.get("epub_ok") is True and (j.get("epub_url") or "").endswith(f"/mind/epub/{SLUG}?k={itok}"), str(j)[:120])
+    st, _, h = get(read_url(SLUG, itok))
+    check("EPUB: 許した招待の人の読むページにボタン・script なし", f'/mind/epub/{SLUG}?k={itok}' in h and "<script" not in h.lower())
+    st, hd, ep_i = req("GET", f"/mind/epub/{SLUG}?k={itok}")
+    import zipfile as _zf, io as _io2
+    txt_i = ""
+    if st == 200:
+        z = _zf.ZipFile(_io2.BytesIO(ep_i)); txt_i = z.read("OEBPS/text/colophon.xhtml").decode() + z.read("OEBPS/content.opf").decode()
+    check("EPUB: 招待の人の EPUB は「招待・番号」と下書きの版", st == 200 and "申込 一郎様（招待・No." in txt_i and "下書き 0.1版" in txt_i and "ご購入" not in txt_i, f"HTTP {st}")
+    api({"action": "epub", "token": itok, "on": False})
+    check("EPUB: 止めたら 403", req("GET", f"/mind/epub/{SLUG}?k={itok}")[0] == 403)
+    api({"action": "epub", "token": itok, "on": True})   # 1.0 のあとは渡さないことを、あとで確かめる
 
     # ---------------------------------------------------------------- 1.0（完全版）を出す
     r = run([PY, "scripts/put_version.py", "--book", SLUG, "--version", "1.0", "--label", "1.0版", "--final", "--data", str(DATA), "--site", ORIGIN])
@@ -696,7 +714,7 @@ try:
     check("EPUB: 購入のあとの画面にもボタン", f"/mind/epub/{SLUG}?k={pur}" in h)
     check("EPUB: 購入メールに案内", "電子書籍のファイル（EPUB）" in (mails()[0].get_body(("plain",)).get_content() if mails() else ""))
     st, _, _ = req("GET", f"/mind/epub/{SLUG}?k={itok}")
-    check("EPUB: 招待の人には渡さない（403）", st == 403, f"HTTP {st}")
+    check("EPUB: 招待の人は、完全版になったら印があっても渡さない（403）", st == 403, f"HTTP {st}")
     st, _, _ = req("GET", f"/mind/epub/{SLUG}?k=" + "0" * 40)
     check("EPUB: 知らないトークンは 403", st == 403, f"HTTP {st}")
     st, _, _ = req("GET", f"/mind/epub/{SLUG}")
@@ -782,10 +800,12 @@ try:
     st, hd, h = get("/mind/help")
     check("ご利用案内: 200・noindex なし・canonical・FAQ の構造化データ", st == 200 and "noindex" not in h and f'rel="canonical" href="{ORIGIN}/mind/help"' in h
           and '"@type":"FAQPage"' in h and not any("noindex" in v for v in hget(hd, "X-Robots-Tag")), f"HTTP {st}")
+    check("ご利用案内: 購入するとできること（EPUB・MCP・証明書）と証明書の節", 'id="merit"' in h and 'id="cert"' in h and 'id="epub"' in h and "応援者の番号" in h)
     check("ご利用案内: 応援（購入）・応援証明書・AI と一緒に読む（MCP）・評価・ChatGPT/Claude", all(w in h for w in ["応援（購入）の流れ", "応援証明書", "AI と一緒に読む（MCP）", "星とレビューで評価する", "ChatGPT", "Claude"]))
     check("ご利用案内: 見出しの下に X 共有とコピー・ヘッダーのロゴ・フッター", "x.com/intent/post" in h and "紹介文とリンクをコピー" in h and 'class="logo"' in h and 'class="mf2"' in h)
     check("ご利用案内: 完全版の価格は出さない・「無料」を売りにしない", "99,000" not in h and "無料" not in h)
     st, _, h = get(f"/mind/{SLUG}")
+    check("紹介ページに購入するとできること", 'id="merit"' in h and "電子書籍のアプリで読める（EPUB）" in h)
     check("紹介ページとフッターからご利用案内へ", h.count('href="/mind/help"') >= 2)
 
     # ---------------------------------------------------------------- 購入した人の評価（星とレビュー）

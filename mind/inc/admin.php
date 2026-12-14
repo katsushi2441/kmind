@@ -88,12 +88,21 @@ function mind_api_dispatch(array $in): array
             mind_db()->prepare('UPDATE readers SET mcp_ok=? WHERE id=?')->execute([$on ? 1 : 0, (int)$r['id']]);
             $k = mind_mcp_key($r);
             return ['ok' => true, 'no' => mind_reader_no($r), 'kind' => $r['kind'], 'mcp_ok' => $on, 'mcp_url' => $k ? mind_mcp_url($k) : null];
+        case 'epub':   // 招待の人に EPUB を許す・止める（token か id）
+            mind_epub_tables();
+            $st = mind_db()->prepare('SELECT * FROM readers WHERE token=? OR id=?');
+            $st->execute([(string)($in['token'] ?? ''), (int)($in['id'] ?? 0)]);
+            $r = $st->fetch();
+            if (!$r) { throw new InvalidArgumentException('その読者はいません'); }
+            $on = !isset($in['on']) || !empty($in['on']);
+            mind_db()->prepare('UPDATE readers SET epub_ok=? WHERE id=?')->execute([$on ? 1 : 0, (int)$r['id']]);
+            return ['ok' => true, 'no' => mind_reader_no($r), 'kind' => $r['kind'], 'epub_ok' => $on, 'epub_url' => $on || $r['kind'] === 'purchase' ? mind_abs('epub/' . $r['book_slug']) . '?k=' . $r['token'] : null];
         case 'version':
             $v = mind_version_add((string)($in['book'] ?? ''), (string)($in['version'] ?? ''), (string)($in['label'] ?? ''),
                 !empty($in['is_draft']), (string)($in['published_at'] ?? ''));
             return ['ok' => true, 'version' => $v];
     }
-    return ['ok' => false, 'error' => 'action は invite・book・version・mcp のどれか'];
+    return ['ok' => false, 'error' => 'action は invite・book・version・mcp・epub のどれか'];
 }
 
 /* ------------------------------------------------------------------
@@ -157,6 +166,10 @@ function mind_admin(): void
                     $to = ['rv_approve' => 'approved', 'rv_hide' => 'hidden', 'rv_pending' => 'pending'][$a];
                     mind_db()->prepare('UPDATE reviews SET status=? WHERE id=?')->execute([$to, (int)$_POST['id']]);
                     $msg = '評価 #' . (int)$_POST['id'] . ' を' . ['approved' => '公開しました', 'hidden' => '載せないようにしました', 'pending' => '確認待ちに戻しました'][$to] . '。';
+                } elseif ($a === 'epub_on' || $a === 'epub_off') {
+                    mind_epub_tables();
+                    mind_db()->prepare('UPDATE readers SET epub_ok=? WHERE id=?')->execute([$a === 'epub_on' ? 1 : 0, (int)$_POST['id']]);
+                    $msg = mind_reader_no(['id' => (int)$_POST['id']]) . ($a === 'epub_on' ? ' に EPUB を許しました。' : ' の EPUB を止めました。');
                 } elseif ($a === 'mcp_on' || $a === 'mcp_off') {
                     mind_mcp_tables();
                     mind_db()->prepare('UPDATE readers SET mcp_ok=? WHERE id=?')->execute([$a === 'mcp_on' ? 1 : 0, (int)$_POST['id']]);
@@ -172,7 +185,7 @@ function mind_admin(): void
     }
 
     $books = mind_books();
-    mind_mcp_tables();   // 一覧に mcp_ok の列を出すため
+    mind_mcp_tables(); mind_epub_tables();   // 一覧に mcp_ok・epub_ok の列を出すため
     $since = date('Y-m-d H:i:s', time() - MIND_IP_DAYS * 86400);
     $st = mind_db()->prepare('SELECT r.*, COUNT(v.id) n, MAX(v.viewed_at) last_at,
                                      COUNT(DISTINCT CASE WHEN v.viewed_at>=? THEN v.ip END) ip7, COUNT(DISTINCT v.ip) ip_all
@@ -261,7 +274,9 @@ function mind_admin(): void
             . ((int)$r['revoked'] ? '<button class="btn gray" style="padding:4px 10px;font-size:13px" name="do" value="unrevoke">戻す</button>'
                                    : '<button class="btn gray" style="padding:4px 10px;font-size:13px" name="do" value="revoke" onclick="return confirm(\'取り消しますか？\')">取り消す</button>')
             . ($r['kind'] === 'invite' ? (!empty($r['mcp_ok']) ? ' <button class="btn gray" style="padding:4px 10px;font-size:13px" name="do" value="mcp_off">AI を止める</button>'
-                                                               : ' <button class="btn gray" style="padding:4px 10px;font-size:13px" name="do" value="mcp_on">AI を許す</button>') : '')
+                                                               : ' <button class="btn gray" style="padding:4px 10px;font-size:13px" name="do" value="mcp_on">AI を許す</button>')
+                                         . (!empty($r['epub_ok']) ? ' <button class="btn gray" style="padding:4px 10px;font-size:13px" name="do" value="epub_off">EPUB を止める</button>'
+                                                                  : ' <button class="btn gray" style="padding:4px 10px;font-size:13px" name="do" value="epub_on">EPUB を許す</button>') : '')
             . '</form></td></tr>';
     }
     echo '</table></div>';

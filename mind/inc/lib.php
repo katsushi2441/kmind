@@ -442,6 +442,11 @@ const MIND_FOOT_CSS = '.mnav{background:#0f2a3a}.mnav .in{max-width:1080px;margi
     . '.bk-info{width:100%;border-collapse:collapse}.bk-info th,.bk-info td{text-align:left;vertical-align:top;padding:9px 4px;border-top:1px solid #edf1f4;font-size:14.5px}.bk-info tr:first-child th,.bk-info tr:first-child td{border-top:0}.bk-info th{width:8.5em;color:#5b6b78;font-weight:700;white-space:nowrap}'
     . '@media (max-width:980px){.bk{grid-template-columns:220px minmax(0,1fr)}.bk-buy{grid-column:1/-1;position:static}}'
     . '@media (max-width:640px){.bk{grid-template-columns:1fr}.bk-cover{max-width:240px;margin:0 auto}.bk-main h1{font-size:24px}.bk-info th{width:6em}}'
+    . '.mben{display:grid;grid-template-columns:repeat(auto-fit,minmax(176px,1fr));gap:12px;margin:10px 0 8px}'
+    . '.mben>div{background:#fff;border:1px solid #e3eaef;border-radius:14px;padding:14px 16px;line-height:1.75}'
+    . '.mben .ic{font-size:26px;line-height:1}.mben h3{margin:6px 0 4px;font-size:16px;color:#12202f;border:0;padding:0}.mben p{margin:0;font-size:14.5px;color:#2d3d4a}'
+    . '.mben .tag{display:inline-block;margin:0 0 2px;padding:1px 9px;border-radius:999px;background:#fff1e0;color:#a85a00;font-size:11.5px;font-weight:800}'
+    . '.mben-note{margin:4px 0 0;font-size:13.5px;color:#5b6b78}'
     . '.mauthor{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}.mauthor img{width:84px;height:84px;border-radius:50%;object-fit:cover;flex:0 0 auto}.mauthor .t{flex:1 1 260px;min-width:0}';
 function mind_ref(string $u, string $ref): string
 {
@@ -618,10 +623,24 @@ function mind_read_hub_html(array $b, array $v, array $r): string
             $o .= '<div class="panel mhub-cta"><p style="margin:0 0 6px;font-weight:800">読んでみて、よかったら応援してください</p>'
                 . '<p style="margin:0 0 10px">' . h(mind_forever_text($v)) . '何口でも、何回でも応援できます。</p>'
                 . '<a class="btn buy" href="' . h(mind_url('buy/' . $slug)) . '">この本を応援して購入する（1口 ' . number_format((int)$b['price_yen']) . '円・税込）</a></div>'
-                . mind_mcp_panel_html($r);   // 招待は、管理で印を付けた人だけ出る
+                . mind_benefits_html($b, $v, 'h3')
+                . mind_epub_panel_html($r, $v)   // 招待は、管理で印を付けた人だけ出る
+                . mind_mcp_panel_html($r);
         }
     }
     return $o . mind_related_html($slug, 'mind-read-' . $slug) . mind_author_html('mind-read-author') . '</section>';
+}
+/** 購入（応援）するとできること。購入ページ・本の紹介ページ・ご利用案内・読むページで同じものを出す（script なし） */
+function mind_benefits_html(array $b, ?array $v, string $h = 'h2', string $title = '購入（応援）すると、できること'): string
+{
+    $card = fn(string $ic, string $t, string $p) => '<div><div class="ic">' . $ic . '</div><span class="tag">購入した方だけ</span><h3>' . h($t) . '</h3><p>' . h($p) . '</p></div>';
+    return '<' . $h . ' id="merit">' . h($title) . '</' . $h . '><div class="mben">'
+        . $card('📖', 'ずっと読める', mind_forever_text($v) . 'スマホでもパソコンでも、ブラウザで開くだけです。')
+        . $card('📱', '電子書籍のアプリで読める（EPUB）', '電子書籍のファイル（EPUB）をダウンロードして、Kindle（Send to Kindle で送る）、iPhone の「ブック」、Google Play ブックスなどで読めます。電波の無いところでも読めます。')
+        . $card('🤖', 'AI と一緒に読める（MCP）', 'あなた専用の URL を ChatGPT や Claude に足すと、AI が本の中を探して読み、要約や解説をしてくれます。「この章を3行で」「うちの会社なら何から？」と対話しながら理解を深められます。')
+        . $card('🏅', '応援証明書がもらえる', 'いつ・どの版のときに・何口応援したかと、応援者の番号を記した証明書（画像）をお出しします。X などで共有でき、早くから応援した証しになります。')
+        . $card('⭐', '星とレビューを書ける', '読んだ感想を、星（1〜5）とレビューで、これから読む方に伝えられます。')
+        . '</div><p class="mben-note">招待（お試し）では、書いている途中の下書きの版を、サイト上で読めます。完全版が出ると、招待のリンクでは読めなくなります。くわしくは <a href="' . h(mind_url('help')) . '">ご利用案内</a> をご覧ください。</p>';
 }
 /** 買った人が、いつまで・どの版まで読めるかの1文（「版が上がっても」だけでは完全版も読めるか分からないので、版の名前で言う） */
 function mind_forever_text(?array $v): string
@@ -721,6 +740,7 @@ function mind_page_book(string $slug, bool $asHome = false): void
     echo '<p class="src" style="margin:12px 0 0">招待のリンクやご購入のリンクをお持ちの方は、そのリンクから開いてください。</p>'
         . '<p class="src" style="margin:6px 0 0"><a href="' . h(mind_url('help')) . '">ご利用案内（応援のしくみ・AI と一緒に読む）</a></p></div>';
     echo '</div>';   // .bk
+    echo mind_benefits_html($b, $v);
     if ($toc) {
         echo '<h2>目次</h2><div class="panel"><ol class="toc">';
         foreach ($toc as $t) { echo '<li>' . h($t) . '</li>'; }
@@ -1172,6 +1192,8 @@ function mind_page_buy(string $slug): void
         . '<p style="margin:0 0 6px">' . mind_price_html($b) . '</p>'
         . '<p style="margin:0 0 6px">' . h(mind_forever_text($v)) . '読むリンクは、購入のあとの画面とメールでお知らせします。</p>'
         . '<p style="margin:0">購入は、この本を書き上げるための応援です。何口でも、何回でも応援できます。応援のたびに、どの版のときに、いつ、何口応援したかを示す「応援証明書」をお出しします。</p></div>';
+    echo mind_benefits_html($b, $v, 'h2', $mine ? '購入した方ができること' : '購入（応援）すると、できること');
+    echo '<h2>お申し込み</h2>';
     if ($err !== '') { echo '<div class="alert">' . h($err) . '</div>'; }
     echo '<form class="f panel" method="post" action="' . h(mind_url('buy/' . $slug)) . '">'
         . '<label>お名前（必須）<input type="text" name="name" required maxlength="80" autocomplete="name" value="' . h($f['name']) . '"></label>'

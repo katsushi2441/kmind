@@ -4,7 +4,8 @@
  *
  *   GET /mind/epub/<slug>?k=<購入のトークン>（クッキーでも可）
  *
- *   - 渡すのは、購入した人（readers.kind=purchase）だけ。招待の人には渡さない（ファイルが手元に残るため）。
+ *   - 渡すのは、購入した人（readers.kind=purchase）と、管理で印（readers.epub_ok）を付けた招待の人だけ。
+ *     ほかの招待の人には渡さない（ファイルが手元に残るため）。招待の人は、下書きの版が読めるあいだだけ。
  *   - いまの版の本文（data/books/<slug>/<ver>/index.html と images/）から作る。章ごとの XHTML と目次（nav・ncx）。
  *   - 一人ずつ違う中身にする: 奥付にお名前・番号・版、各章の終わりに「◯◯様（ご購入・No.）の閲覧用」、dc:rights。
  *   - 人によらない部分（章の XHTML・画像の一覧）は版ごとに epub_parts.json に取っておく。
@@ -30,7 +31,23 @@ function mind_epub_tables(): void
       downloaded_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS ix_epub_reader ON epub_downloads(reader_id, downloaded_at);");
+    $cols = array_column(mind_db()->query('PRAGMA table_info(readers)')->fetchAll(), 'name');
+    if (!in_array('epub_ok', $cols, true)) { mind_db()->exec('ALTER TABLE readers ADD COLUMN epub_ok INTEGER NOT NULL DEFAULT 0'); }
     $done = true;
+}
+/** EPUB を渡せるか: 購入した人と、管理で印（epub_ok）を付けた招待の人 */
+function mind_epub_allowed(array $r): bool
+{
+    if ((int)$r['revoked'] === 1) { return false; }
+    if ($r['kind'] === 'purchase') { return true; }
+    mind_epub_tables();
+    $st = mind_db()->prepare('SELECT epub_ok FROM readers WHERE id=?');
+    $st->execute([(int)$r['id']]);
+    return $r['kind'] === 'invite' && (int)$st->fetchColumn() === 1;
+}
+function mind_reader_kind_ja(array $r): string
+{
+    return $r['kind'] === 'purchase' ? 'ご購入' : '招待';
 }
 
 /* ------------------------------------------------------------------
@@ -155,7 +172,7 @@ function mind_epub_build(array $b, array $v, array $r): string
     $dir = mind_version_dir($v);
     $who = mind_reader_who($r);
     $no = mind_reader_no($r);
-    $mark = $who . '（ご購入・' . $no . '）の閲覧用・' . $v['label'];
+    $mark = $who . '（' . mind_reader_kind_ja($r) . '・' . $no . '）の閲覧用・' . $v['label'];
     $now = gmdate('Y-m-d\TH:i:s\Z');
     $uuid = substr(hash('sha256', 'kmind|' . $b['slug'] . '|' . $v['version'] . '|' . $r['id']), 0, 32);
     $uuid = sprintf('%s-%s-5%s-a%s-%s', substr($uuid, 0, 8), substr($uuid, 8, 4), substr($uuid, 13, 3), substr($uuid, 17, 3), substr($uuid, 20, 12));
@@ -181,12 +198,12 @@ function mind_epub_build(array $b, array $v, array $r): string
     if ($author !== '') { $rows[] = ['著者', $author]; }
     $rows[] = ['発行', '株式会社エクスブリッジ（' . MIND_NAME . '）'];
     $rows[] = ['版', $v['label'] . '（' . mind_date_ja((string)$v['published_at']) . '）'];
-    $rows[] = ['このファイル', mind_date_ja(mind_now()) . 'に、' . $who . '（ご購入・' . $no . '）のために作りました。'];
+    $rows[] = ['このファイル', mind_date_ja(mind_now()) . 'に、' . $who . '（' . mind_reader_kind_ja($r) . '・' . $no . '）のために作りました。'];
     $rows[] = ['本の紹介ページ', mind_abs((string)$b['slug'])];
     $tr = '';
     foreach ($rows as [$k, $val]) { $tr .= '<tr><th>' . mind_x($k) . '</th><td>' . mind_x($val) . '</td></tr>'; }
     $colo = '<section class="colophon"><h1>奥付</h1><table>' . $tr . '</table>'
-        . '<p>この電子書籍は、応援（購入）してくださった ' . mind_x($who) . ' お一人の読書のためのものです。ファイルの共有や、長い引用の転載はしないでください。</p>'
+        . '<p>この電子書籍は、' . ($r['kind'] === 'purchase' ? '応援（購入）してくださった ' : '') . mind_x($who) . ' お一人の読書のためのものです。ファイルの共有や、長い引用の転載はしないでください。</p>'
         . '<p>新しい版が出たら、読むページの下から、新しい版のファイルをダウンロードし直してください。読むページと AI と一緒に読む入口は、いつも最新の版です。</p></section>';
     $files[] = ['OEBPS/text/colophon.xhtml', mind_epub_page('奥付', $colo, 'backmatter'), true];
 
@@ -257,7 +274,7 @@ function mind_epub_url(array $r): string
 /** 読むページのハブ・購入のあとの画面に出す欄（購入した人だけ・script なし） */
 function mind_epub_panel_html(array $r, ?array $v): string
 {
-    if ($r['kind'] !== 'purchase' || (int)$r['revoked'] === 1 || !$v) { return ''; }
+    if (!$v || !mind_epub_allowed($r)) { return ''; }
     return '<div class="panel"><p style="margin:0 0 6px;font-weight:800">電子書籍のアプリで読む（EPUB）</p>'
         . '<p style="margin:0 0 10px">いまの版（' . h($v['label']) . '）を、電子書籍のファイル（EPUB）でダウンロードできます。Kindle や iPhone の「ブック」、Google Play ブックスなどの読書アプリで、電波の無いところでも読めます。奥付と各章の終わりに、お名前が入ります。</p>'
         . '<p style="margin:0 0 10px"><a class="btn" href="' . h(mind_epub_url($r)) . '">EPUB をダウンロード</a></p>'
@@ -274,7 +291,7 @@ function mind_page_epub(string $slug): void
     $r = $tok !== '' && preg_match(MIND_TOKEN_RE, $tok) ? mind_reader_by_token($slug, $tok) : null;
     $v = mind_latest($slug);
     $acc = mind_access($r, $v);
-    if (!$r || $r['kind'] !== 'purchase' || !$acc['ok'] || !is_file(mind_version_dir($v) . '/index.html')) {
+    if (!$r || !mind_epub_allowed($r) || !$acc['ok'] || !is_file(mind_version_dir($v) . '/index.html')) {
         mind_deny(403, '電子書籍のファイル（EPUB）', '電子書籍のファイルは、この本を購入（応援）した方がダウンロードできます。',
             $b['status'] === 'public' ? '<p style="margin:12px 0 0">' . mind_buy_button($b) . '</p>' : '');
         return;
