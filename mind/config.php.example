@@ -1,6 +1,6 @@
 <?php
 /**
- * X-Direct Kurage Mind — 設定。**このファイルは Git に入れない**（config.php にコピーして、人が値を入れる）。
+ * Kurage Mind-Store — 設定。**このファイルは Git に入れない**（config.php にコピーして、人が値を入れる）。
  * 書かなかったものは inc/lib.php の既定が使われる。
  */
 declare(strict_types=1);
@@ -25,3 +25,27 @@ define('MIND_API_TOKEN', '');
 // 公開の場所（URL の組み立てとメールに使う）
 // define('MIND_SITE', 'https://www.exdirect.net');
 // define('MIND_BASE', '/mind');
+
+// メールを SMTP で送る（無ければ PHP の mail()）
+// define('MIND_SMTP', ['host' => 'ssl://smtp.example.jp:465', 'user' => 'info@example.jp', 'pass' => '']);
+
+// サイトの名前と、発行・運営する会社（証明書・EPUB・メールの署名・構造化データに出る）
+// define('MIND_NAME', 'Kurage Mind-Store');
+// define('MIND_PUBLISHER', '株式会社◯◯');
+// define('MIND_PUBLISHER_URL', 'https://example.jp/');
+// define('MIND_OPERATOR', '株式会社◯◯');
+// define('MIND_LEGAL_URL', 'https://example.jp/tokusho');   // 特定商取引法に基づく表記
+
+// ヘッダーとフッター
+// define('MIND_LOGO', '/img/logo.svg');
+// define('MIND_LOGO_ALT', '株式会社◯◯');
+// define('MIND_MASCOT', '/img/mascot.webp');
+// define('MIND_FAVICON', '/img/favicon.png');
+// define('MIND_NAV', [['会社のサイト', 'https://example.jp/'], ['お問い合わせ', 'https://example.jp/contact']]);
+// define('MIND_RELATED', []);
+// define('MIND_FOOTER_HTML', '<div class="mco">株式会社◯◯</div>');
+// define('MIND_AUTHOR_HTML', '');   // '' で著者紹介を出さない（HTML を入れればそれを出す）
+
+// AI の入口（MCP）の1日の上限
+// define('MIND_MCP_DAY_CALLS', 400);
+// define('MIND_MCP_DAY_CHARS', 400000);

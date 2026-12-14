@@ -25,14 +25,16 @@ def free_port():
     sys.exit("空きポートが無い")
 
 
-if TR.exists():
+REMOTE = os.environ.get("DEMO_REMOTE", "")   # 置いたあとに https://proto.exbridge.jp で試すとき
+if not REMOTE:
+  if TR.exists():
     shutil.rmtree(TR)
-shutil.copytree(SRC, TR / "kmind")
-PP = free_port()
-proc = subprocess.Popen(["php", "-d", "display_errors=0", "-d", f"error_log={TR / 'php_error.log'}", "-S", f"127.0.0.1:{PP}", "-t", str(TR), str(REPO / "tests/demo_router.php")],
+  shutil.copytree(SRC, TR / "kmind")
+  PP = free_port()
+  proc = subprocess.Popen(["php", "-d", "display_errors=0", "-d", f"error_log={TR / 'php_error.log'}", "-S", f"127.0.0.1:{PP}", "-t", str(TR), str(REPO / "tests/demo_router.php")],
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-time.sleep(0.8)
-BASE = f"http://127.0.0.1:{PP}"
+  time.sleep(0.8)
+BASE = REMOTE or f"http://127.0.0.1:{PP}"
 UA = "Mozilla/5.0 (X11; Linux x86_64) Chrome/130 kmind-demo-test"
 
 
@@ -138,11 +140,16 @@ try:
     # 別の訪問者には購入が見えない
     st, hd, b = req("GET", "/kmind/")
     m2 = re.search(r"kmind_demo=([a-f0-9]{16})", hd.get("Set-Cookie", ""))
-    dbs = sorted(p.name for p in (TR / "kmind/data/visitors").glob("*.sqlite"))
-    check("訪問者ごとに DB が分かれる", m and m2 and f"{m.group(1)}.sqlite" in dbs and m2.group(1) != m.group(1), dbs)
-    log = (TR / "php_error.log").read_text() if (TR / "php_error.log").exists() else ""
-    check("PHP のエラーが無い", "Fatal" not in log and "Warning" not in log, log[-400:])
+    if not REMOTE:
+        dbs = sorted(p.name for p in (TR / "kmind/data/visitors").glob("*.sqlite"))
+        check("訪問者ごとに DB が分かれる", m and m2 and f"{m.group(1)}.sqlite" in dbs and m2.group(1) != m.group(1), dbs)
+        log = (TR / "php_error.log").read_text() if (TR / "php_error.log").exists() else ""
+        check("PHP のエラーが無い", "Fatal" not in log and "Warning" not in log, log[-400:])
+    else:
+        st, _, b = req("GET", f"/kmind/read/sample?k={'0'*40}")
+        check("でたらめの読む鍵は読めない", st in (403, 404), st)
 finally:
-    os.killpg(proc.pid, signal.SIGTERM)
+    if not REMOTE:
+        os.killpg(proc.pid, signal.SIGTERM)
 print("すべて OK" if not NG else f"NG {len(NG)} 件: {NG}")
 sys.exit(1 if NG else 0)

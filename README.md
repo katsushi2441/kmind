@@ -1,12 +1,71 @@
-# X-Direct Kurage Mind（kmind）
+# Kurage Mind-Store（kmind）
 
-電子書籍の下書きを、招待された人は無料で（下書きの版だけ）、買った人は版が上がってもずっと、透かし付きでサイト上で読めるシステム。
-公開の場所 https://www.exdirect.net/mind/ （heteml・kvcart と同じドキュメントルートの mind/）。
+**電子書籍の制作を、ファンに応援してもらうシステムです。**
+書いている途中の本を「下書きの版」から公開し、読者に応援（購入）してもらいながら、同じ場所で完全版まで書き進めます。
+クラウドファンディングやメンバーシップのように、制作の途中そのものを読者と分け合い、作者がさらに書き進められるようにする仕組みです。
 
-- `mind/` … 本番に置くもの（`index.php`・`inc/`・`.htaccess`）。`config.php`（人が作る・Git に入れない）と `data/`（SQLite と本の中身・Git に入れない）
-- `scripts/put_version.py` … kbook-ai-kiban の outputs/index.html から本文と画像を取り出して版を置く（本番は `--ftp --go`）
-- `scripts/invite.py` … 招待を作って URL を出す（メールは送らない）。`--local`／`--data`／`--api`
-- `scripts/deploy.py` … mind/ のプログラムを本番へ（`--go` のときだけ。config.php と data/ は上書きしない）
-- `tests/e2e.py` … 手元の写し（outputs/testroot）・偽の Stripe・php -S で通しの試験
+- 見本（デモ）: https://proto.exbridge.jp/kmind/ （見本の決済で、お金は動きません。管理画面のパスワードは `demo`）
+- 実際の運用: X-Direct Kurage Mind https://www.exdirect.net/mind/
+- 導入のご相談: Kurage App Store https://kappstore.exbridge.jp/
 
-見本: kvcart commit 529f28f（public/kv_ebook.php・scripts/ebook_put.py・tests/ebook_e2e.py）。
+## できること
+
+**作者・運営する側**
+
+- 本を版ごとに置く（下書き 0.1版 → 0.2版 → … → 完全版 1.0版）。版ごとの違いが「制作ノート」として残る
+- 応援（購入）を Stripe Checkout で受ける。口数を選べ、何回でも応援できる
+- 招待（お試し）のリンクを一人ずつ出す。招待で読めるのは下書きの版だけ。取り消し・期限も付けられる
+- 管理画面で、読む人・購入・招待・評価（星とレビュー）を見て、評価は確認してから表に出す
+- 本ごとのページに、目次・登録情報・評価・構造化データ（Book・Offer・AggregateRating）を出し、検索に載せる
+
+**応援（購入）した読者**
+
+- **ずっと読める**: 下書きの版から完全版、そのあとの改訂版まで、同じリンクで読める（サイト上で読む・透かし付き）
+- **EPUB**: 電子書籍のファイルを落として、Kindle（Send to Kindle）・iPhone の「ブック」・Google Play ブックスなどで読める。奥付と各章の終わりに「◯◯様の閲覧用」の印が入る
+- **AI と一緒に読む（MCP）**: その人専用の URL を ChatGPT や Claude にコネクタとして足すと、AI が目次を見て、節を読み、本の中を探し、版ごとの違いをたどれる。要約や対話は読者の AI がする（このシステムでは生成 AI を動かさない）
+- **応援証明書**: いつ・どの版のときに・何口応援したかを記した画像。X などで共有できる
+- **星とレビュー**: 読んだ感想を書ける
+
+## 動く環境
+
+- PHP 8.1 以上（`pdo_sqlite`・`mbstring`・`gd`（WebP・FreeType）・`dom`）。データベースは SQLite のファイル1つ
+- Apache（`.htaccess` の mod_rewrite）。レンタルサーバーで動きます
+- Stripe のアカウント（購入を受けるとき）。webhook は使いません
+
+## 置き方
+
+1. `mind/` をサーバーの公開フォルダに置く（`/mind/` 以外に置くときは `.htaccess` の `RewriteBase` と設定の `MIND_BASE` を合わせる）
+2. `mind/config.php.example` を `mind/config.php` にコピーして値を入れる（Git に入れない）
+3. `mind/data/` を PHP が書けるようにする（SQLite と本の中身が入る。外からは読めない）
+4. 本を置く: `scripts/put_version.py --src <index.html と images/ のあるフォルダ> --book <slug> --version 0.1 --label "下書き 0.1版" --title "…" --price 3000 --data mind/data --site https://…`
+5. 招待を作る: `scripts/invite.py`
+
+### 設定（`mind/config.php`）
+
+| 定数 | 中身 |
+|---|---|
+| `MIND_SITE`・`MIND_BASE` | 公開の場所（例 `https://example.jp` と `/mind`） |
+| `MIND_NAME` | サイトの名前（既定は X-Direct Kurage Mind） |
+| `MIND_ADMIN_HASH` | 管理画面のパスワードの `password_hash()` |
+| `MIND_API_TOKEN` | 道具（invite.py・put_version.py）から使う合言葉（24字以上） |
+| `MIND_STRIPE_SECRET` | Stripe の秘密鍵 |
+| `MIND_MAIL_FROM`・`MIND_MAIL_BCC`・`MIND_SMTP` | 購入メールの差出人・控え・SMTP（`['host' => 'ssl://smtp.example.jp:465', 'user' => …, 'pass' => …]`。無ければ PHP の mail()） |
+| `MIND_PUBLISHER`・`MIND_PUBLISHER_URL`・`MIND_OPERATOR` | 発行・運営する会社の名前（証明書・EPUB・メールの署名に出る） |
+| `MIND_LEGAL_URL` | 特定商取引法に基づく表記のページ |
+| `MIND_LOGO`・`MIND_LOGO_ALT`・`MIND_MASCOT`・`MIND_FAVICON` | ヘッダーのロゴ・キャラクター・ファビコン |
+| `MIND_NAV`・`MIND_RELATED` | ヘッダーの案内・関連のリンク（`[['名前','URL'], …]`） |
+| `MIND_FOOTER_HTML`・`MIND_AUTHOR_HTML` | フッター・著者紹介の HTML（`''` で著者紹介を出さない） |
+| `MIND_MCP_DAY_CALLS`・`MIND_MCP_DAY_CHARS` | AI の入口の1日の上限（回数・字数） |
+| `MIND_DEMO` | 見本（デモ）にする。決済は見本の画面になり、メールは送らない |
+
+## 開発
+
+- `tests/e2e.py` … 手元の写し・偽の Stripe・php -S で、招待・購入・EPUB・MCP・評価まで通しの試験（`MIND_SHOTS=0` で画面の写真を撮らない）
+- `scripts/build_demo.py` → `tests/demo_test.py` → `scripts/deploy_demo.sh` … 見本を組んで、試して、置く
+- `scripts/deploy.py` … `mind/` のプログラムを本番へ（`--go` のときだけ。`config.php` と `data/` は上書きしない）
+
+## ライセンス
+
+MIT（`LICENSE`）。証明書の画像に使う Noto Sans JP は SIL Open Font License（`mind/inc/fonts/OFL.txt`）。
+
+開発・販売: 株式会社エクスブリッジ（https://exbridge.jp/）

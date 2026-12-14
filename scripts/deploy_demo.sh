@@ -15,4 +15,4 @@ while IFS= read -r f; do
   args+=(-T "$f" "ftp://${FTP_HOST}${remote}/${rel}")
 done < <(find $src -type f | sort)
 curl --fail --silent --show-error --ftp-create-dirs --user "${FTP_USER}:${FTP_PASS}" "${args[@]}"
-echo "置いた: ${#args[@]} の半分のファイル → https://proto.exbridge.jp/kmind/"
+echo "置いた: $(( ${#args[@]} / 3 )) ファイル → https://proto.exbridge.jp/kmind/"
