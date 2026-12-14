@@ -487,6 +487,34 @@ if (!defined('MIND_FEATURE')) define('MIND_FEATURE', [
         'note' => 'ChatGPT や Claude のアプリにも足せます。本の中を探して読み、要約や解説をしてくれます。',
     ],
 ]);
+/**
+ * 本ごとのよくある質問（紹介ページに出し、FAQPage の構造化データにもする。AI の検索・回答向け）。2026-12-15
+ * 答えは本の中で確かめたことだけ。config.php で上書きできる
+ */
+if (!defined('MIND_FAQ')) define('MIND_FAQ', [
+    'sculta' => [
+        ['Sculta とは何ですか？', 'Sculta は、部品の形を文章で書き、それを3Dの形にするオープンソースのプログラムです（GPL-3.0・Rust 製）。文章で書けるので、Claude Code などの AI が形を書けます。STEP（CAD 用）・3MF と STL（3Dプリンター用）・画像・三面図に書き出せます。'],
+        ['Sculta はどこに入れますか？Windows や Mac でも使えますか？', 'Claude Code を動かしている Linux の機械（パソコンでもサーバーでも）に入れます。この本で確かめたのは Ubuntu 22.04 で、版は v0.4.6 に固定してソースからビルドします。GPU は要りません。Mac と Windows では確かめていません。'],
+        ['Sculta で作った部品は CAD で使えますか？', 'STEP に書き出すと、穴は円筒の面のまま入るので、CAD で穴径を測れます。ただし面取りは穴をあける前にしてください。穴のあとに面取りすると、STEP が平面1,264枚の集まりに崩れ、穴径を測れなくなりました（v0.4.6 での実測）。'],
+        ['日本語の文字を刻印できますか？', 'Sculta の文字の機能（text3d）は日本語を扱えません。この本では、日本語の文字を形にして入れるやり方（キットの jtext.py）を説明しています。'],
+        ['どの AI で使えますか？', 'Claude Code や Codex のように、指示を読んでコマンドを実行できる AI で使えます。社内のローカル AI（gemma4 12B）で試したときは、18回中4回しか形にできなかったので、この本は Claude 級の AI を前提にしています。'],
+        ['この本と「Sculta 日本語導入キット」は何が違いますか？', 'この本は、導入の手順と使い方を説明した解説です。キットは、版を固定して入れるスクリプト、見本10個、AI に渡す日本語の手引き、安全に使う設定をまとめた一式で、Kurage App Store で販売しています。'],
+        ['この本を AI に読ませるには？', '購入すると、あなた専用の URL をお知らせします。Claude Code なら「claude mcp add --transport http sculta-book <あなた専用の URL>」の1行で足せます。足したあとは「この本の手順で Sculta を入れて」のように頼めます。'],
+    ],
+]);
+/** 本ごとのよくある質問の HTML と構造化データ。無ければ ['', null] */
+function mind_faq(string $slug): array
+{
+    $l = MIND_FAQ[$slug] ?? [];
+    if (!$l) { return ['', null]; }
+    $html = '<h2>よくある質問</h2><div class="panel">';
+    $ent = [];
+    foreach ($l as [$q, $a]) {
+        $html .= '<h3 style="margin:10px 0 4px;font-size:16px">' . h($q) . '</h3><p style="margin:0 0 10px">' . h($a) . '</p>';
+        $ent[] = ['@type' => 'Question', 'name' => $q, 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $a]];
+    }
+    return [$html . '</div>', ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => $ent]];
+}
 /** AI（Claude Code など）に本を登録するときの名前。MIND_FEATURE の mcp_name があればそれ、無ければ本の slug */
 function mind_mcp_name(string $slug): string
 {
@@ -567,7 +595,7 @@ function mind_footer_html(string $ref = 'mind-foot'): string
     return '<footer class="mf2"><div class="in">'
         . '<section class="mkiban" aria-label="AIシステム基盤の資料">'
         . '<a class="pdf" href="' . h(mind_ref('https://exbridge.jp/pdf/ai-system-kiban.pdf', 'mind-kiban')) . '" target="_blank" rel="noopener"><img src="https://exbridge.jp/pdf/ai-system-kiban.png" width="992" height="1404" loading="lazy" alt="AIシステム基盤の説明資料（A4・1枚）"></a>'
-        . '<div class="tx"><p class="k">ご提案</p><h2>この本の「AIシステム基盤」を、御社にも</h2>'
+        . '<div class="tx"><p class="k">ご提案</p><h2>AIが業務を進める「AIシステム基盤」を、御社にも</h2>'
         . '<p>Copilot・Gemini・ChatGPT を入れただけでは、業務は自動化されません。AIが受注・メール・会計などの業務システムを直接操作できる土台を、AI-IT顧問契約の中で、御社の業務に合わせて作っていきます。X-Direct の受注・仕入先への発注・お客様へのご連絡は、この土台の上でAIが進めています。</p>'
         . '<p style="margin:0"><a class="b p" href="' . h(mind_ref('https://exbridge.jp/pdf/ai-system-kiban.pdf', 'mind-kiban')) . '" target="_blank" rel="noopener">資料をPDFで開く（A4・1枚）</a>'
         . '<a class="b" href="' . h(mind_ref('https://exbridge.jp/ai-it-komon.html', 'mind-kiban')) . '">AI-IT顧問契約を見る</a>'
@@ -600,6 +628,15 @@ function mind_header_html(string $sub = '電子書籍の制作を応援する'):
 }
 
 /** 普通のページの頭。$opt: noindex, desc, canonical, og */
+/** 検索結果の説明（meta description）。120字までで、文の途中で切らずに「。」で終える（2026-12-15「Ubuntu 22.」で切れていた） */
+function mind_desc_cut(string $desc, int $max = 120): string
+{
+    $t = trim(preg_replace('/\s+/u', ' ', $desc));
+    if (mb_strlen($t) <= $max) { return $t; }
+    $c = mb_substr($t, 0, $max);
+    $p = mb_strrpos($c, '。');
+    return $p !== false && $p >= 40 ? mb_substr($c, 0, $p + 1) : mb_substr($c, 0, $max - 1) . '…';
+}
 function mind_head(string $title, array $opt = []): void
 {
     header('Content-Type: text/html; charset=utf-8');
@@ -846,11 +883,12 @@ function mind_page_book(string $slug, bool $asHome = false): void
     if ($cover !== '') { $ld['image'] = $cover; }
     if ($v) { $ld['bookEdition'] = $v['label']; }
     $ld += mind_review_jsonld($slug);   // 公開した評価が1件以上あるときだけ aggregateRating・review
+    [$faqHtml, $faqLd] = mind_faq($slug);
     mind_head($b['title'] . ($sub !== '' ? '｜' . $sub : '') . ($v ? '（' . $v['label'] . '）' : '') . '｜' . MIND_NAME, [
-        'desc' => mb_substr(preg_replace('/\s+/u', ' ', $desc), 0, 120),
+        'desc' => mind_desc_cut($desc),
         'canonical' => $canon,
         'image' => $ogp,
-        'jsonld' => $ld,
+        'jsonld' => $faqLd ? [$ld, $faqLd] : $ld,
     ]);
     $draft = $v && (int)$v['is_draft'] === 1;
     echo '<div class="wrap" style="max-width:1080px">';
@@ -903,6 +941,7 @@ function mind_page_book(string $slug, bool $asHome = false): void
     echo '<h2>登録情報</h2><div class="panel" style="padding:4px 18px"><table class="bk-info">';
     foreach ($info as [$k, $val]) { echo '<tr><th>' . h($k) . '</th><td>' . h($val) . '</td></tr>'; }
     echo '</table></div>';
+    echo $faqHtml;
     echo mind_review_list_html($slug);
     echo mind_related_html($slug, 'mind-book-' . $slug) . mind_author_html('mind-author');
     echo '</div>';
