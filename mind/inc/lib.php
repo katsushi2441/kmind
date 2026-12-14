@@ -874,7 +874,7 @@ function mind_featured_html(array $b): string
     if ($left !== null) { $tags .= $left > 0 ? '<span class="o">先行応援価格・残り' . $left . '本</span>' : '<span>先行応援は終了</span>'; }
     $v = mind_latest($slug);
     if ($v) { $tags .= '<span>' . h($v['label']) . '</span>'; }
-    return '<section class="mfeat" aria-label="おすすめ書籍"><a class="mfeat-in" href="' . h(mind_url($slug)) . '">'
+    return '<div class="mfeat" role="region" aria-label="おすすめ書籍"><a class="mfeat-in" href="' . h(mind_url($slug)) . '">'
         . ($cover !== '' ? '<div class="mfeat-cv"><img src="' . h($cover) . '" width="960" height="1536" loading="eager" alt="『' . h($b['title']) . '』の表紙"></div>' : '')
         . '<div class="mfeat-t"><p class="mfeat-k">おすすめ書籍</p><p class="mfeat-ti">' . h($b['title']) . '</p>'
         . ($sub !== '' ? '<p class="mfeat-st">' . h($sub) . '</p>' : '')
@@ -882,7 +882,7 @@ function mind_featured_html(array $b): string
         . ($lead !== '' ? '<p class="mfeat-d">' . h($lead) . '</p>' : '')
         . '<p class="pr">' . number_format((int)$b['price_yen']) . '円<small>（税込）</small></p>'
         . ($tags !== '' ? '<div class="tg">' . $tags . '</div>' : '')
-        . '<span class="btn buy mfeat-b">この本の紹介を見る</span></div></a></section>';
+        . '<span class="btn buy mfeat-b">この本の紹介を見る</span></div></a></div>';
 }
 /** 共有（X・コピー）。リンクは本の紹介ページ（読むリンクは渡さない） */
 function mind_share_html(array $b, ?array $v, bool $copy = true): string
