@@ -397,6 +397,8 @@ const MIND_CSS = '*{box-sizing:border-box}body{margin:0;font-family:"Hiragino Sa
     . '.mlimit{display:block;margin:8px 0 0;padding:6px 12px;border:2px solid #c0392b;border-radius:10px;background:#fff;color:#c0392b;font-weight:800;font-size:15px;line-height:1.5}'
     . '.mfeat{margin:22px 0;padding:20px 22px;border-radius:14px;background:linear-gradient(135deg,#0f2a3a,#0b6fa8);color:#fff}'
     . '.mfeat-k{margin:0 0 4px;font-size:13px;font-weight:800;color:#ffd86b}.mfeat h2,.mfeat h3{margin:0 0 10px;font-size:22px;line-height:1.45;color:#fff;border:0;padding:0}'
+    . '.mfeat-value{margin:0 0 14px;padding:12px 14px;border-radius:10px;background:#fff;color:#0f2a3a;border-left:6px solid #ffd86b}'
+    . '.mfeat-value p{margin:0;font-size:17px;font-weight:900;line-height:1.6}.mfeat-value p.s{margin-top:4px;font-size:13.5px;font-weight:600;color:#3d5262}'
     . '.mfeat-lead{margin:0 0 14px;font-size:15px;line-height:1.85}'
     . '.mfeat-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;counter-reset:mf}'
     . '.mfeat-steps li{counter-increment:mf;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.7}'
@@ -453,6 +455,10 @@ if (!defined('MIND_RELATED')) define('MIND_RELATED', [
 if (!defined('MIND_FEATURE')) define('MIND_FEATURE', [
     'ai-kiban' => [
         'title' => 'Claude Code に読ませて、AI と一緒にシステムを導入できる本',
+        // 2026-12-14 ユーザー「税込176万円分のシステムをAIと一緒に入れられる、ってことをアピールしたい」→ 案「これでよい」。
+        // 金額は kappstore の販売価格（付録Eの15システムの合計）。GitHub で無料公開していることも必ず並べる（高く見せない）。完全版の予定価格は売り出す日が決まるまで書かない
+        'value' => ['Kurage App Store で販売している15のシステム（合計 税込1,760,000円）を、この本を読ませた AI と一緒に、御社に入れていけます。',
+                    'ソースコードは GitHub で公開しているので、本と AI があれば、自社で導入を進められます。'],
         'lead' => 'この本は、AI が読める電子書籍です（MCP 対応）。応援（購入）すると、あなた専用の URL をお渡しします。Claude Code に足せば、AI がこの本を読んで解説しながら、本で紹介しているシステム（付録E「公開しているシステムと、入れ方の入口」）を、御社のパソコンやサーバーに入れる作業を一緒に進められます。読んで終わりにせず、その日から手を動かせる本です。',
         'steps' => [
             ['応援（購入）する', '購入のあとの画面とメールで、あなた専用の URL をお知らせします。'],
@@ -467,7 +473,9 @@ function mind_feature_html(string $slug, string $h = 'h2'): string
 {
     $f = MIND_FEATURE[$slug] ?? null;
     if (!$f) { return ''; }
-    $o = '<section class="mfeat" id="ai-feature"><p class="mfeat-k">🤖 AI が読める本（MCP 対応）</p><' . $h . '>' . h($f['title']) . '</' . $h . '><p class="mfeat-lead">' . h($f['lead']) . '</p><ol class="mfeat-steps">';
+    $o = '<section class="mfeat" id="ai-feature"><p class="mfeat-k">🤖 AI が読める本（MCP 対応）</p><' . $h . '>' . h($f['title']) . '</' . $h . '>'
+        . (!empty($f['value']) ? '<div class="mfeat-value"><p>' . h($f['value'][0]) . '</p>' . (isset($f['value'][1]) ? '<p class="s">' . h($f['value'][1]) . '</p>' : '') . '</div>' : '')
+        . '<p class="mfeat-lead">' . h($f['lead']) . '</p><ol class="mfeat-steps">';
     foreach ($f['steps'] ?? [] as $i => [$t, $d]) {
         $d = str_replace('{slug}', $slug, $d);
         $o .= '<li><b>' . h($t) . '</b>' . ($i === 1 ? '<code>' . h($d) . '</code>' : '<span>' . h($d) . '</span>') . '</li>';
