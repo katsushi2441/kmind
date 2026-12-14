@@ -48,9 +48,9 @@ function mind_mcp_tables(): void
 /** AI の入口を使えるか: 購入した人と、管理で印（mcp_ok）を付けた招待の人 */
 function mind_mcp_allowed(array $r): bool
 {
+    mind_mcp_tables();   // 新しい DB でも列があるように（最初の購入者が読むページを開いたときに無いと止まる）
     if ((int)$r['revoked'] === 1) { return false; }
     if ($r['kind'] === 'purchase') { return true; }
-    mind_mcp_tables();
     $st = mind_db()->prepare('SELECT mcp_ok FROM readers WHERE id=?');
     $st->execute([(int)$r['id']]);
     return $r['kind'] === 'invite' && (int)$st->fetchColumn() === 1;
@@ -212,7 +212,7 @@ function mind_mcp_call(string $name, array $args, array $r, array $b, array $v):
             return "書名: " . $b['title'] . "\n"
                 . ((string)($b['subtitle'] ?? '') !== '' ? "副題: " . $b['subtitle'] . "\n" : '')
                 . ((string)($b['author'] ?? '') !== '' ? "著者: " . $b['author'] . "\n" : '')
-                . "出版: 株式会社エクスブリッジ（" . MIND_NAME . "）\n"
+                . "出版: " . MIND_PUBLISHER . "（" . MIND_NAME . "）\n"
                 . "いまの版: " . $v['label'] . ((int)$v['is_draft'] === 1 ? '（下書き。書き進めて完全版 1.0版 にしていく）' : '') . "\n"
                 . "これまでの版: " . implode('、', $vs) . "\n"
                 . "読んでいる人: " . mind_reader_who($r) . ($r['kind'] === 'purchase' ? "（応援者 " . mind_supporter_no((int)$r['id']) . "）" : "（招待）") . "\n"

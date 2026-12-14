@@ -43,7 +43,7 @@ function mind_page_help(): void
 {
     $canon = mind_abs('help');
     $title = 'ご利用案内｜電子書籍の制作を応援し、AI と一緒に読む｜' . MIND_NAME;
-    $desc = 'X-Direct Kurage Mind は、書いている途中の電子書籍を読んで、作者の制作を応援（購入）できる場所です。応援した方は完全版もずっと読め、ChatGPT や Claude に MCP でつないで、AI に解説してもらいながら読めます。';
+    $desc = MIND_NAME . ' は、書いている途中の電子書籍を読んで、作者の制作を応援（購入）できる場所です。応援した方は完全版もずっと読め、ChatGPT や Claude に MCP でつないで、AI に解説してもらいながら読めます。';
     $faqLd = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => array_map(fn($f) => ['@type' => 'Question', 'name' => $f[0], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f[1]]], MIND_HELP_FAQ)];
     $books = mind_books(true);
     $first = $books[0]['slug'] ?? '';

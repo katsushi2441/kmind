@@ -41,6 +41,18 @@ if (!defined('MIND_IP_DAYS')) { define('MIND_IP_DAYS', 7); }     // 何日の間
 if (!defined('MIND_FULL_PRICES')) { define('MIND_FULL_PRICES', []); }   // 完全版の価格（税込）。例 ['ai-kiban' => 99000]。完全版を実際に売り出すまでは空（将来の価格と並べる二重価格表示を避ける・2026-12-14 ユーザー指示で外した）
 if (!defined('MIND_QTY_MAX')) { define('MIND_QTY_MAX', 100); }   // 1回の購入で選べる口数の上限
 if (!defined('MIND_IP_WARN')) { define('MIND_IP_WARN', 5); }     // いくつ以上の IP で印を付けるか
+// ---- 運営する会社・見た目（Kurage Mind-Store として別の会社が使うときは config.php で上書きする） ----
+if (!defined('MIND_DB')) { define('MIND_DB', MIND_DATA . '/mind.sqlite'); }
+if (!defined('MIND_PUBLISHER')) { define('MIND_PUBLISHER', '株式会社エクスブリッジ'); }          // 出版社（紹介ページ・奥付・証明書）
+if (!defined('MIND_PUBLISHER_URL')) { define('MIND_PUBLISHER_URL', 'https://exbridge.jp/'); }
+if (!defined('MIND_OPERATOR')) { define('MIND_OPERATOR', 'X-Direct・株式会社エクスブリッジ'); }   // メールの署名と特商法の行に出す運営者
+if (!defined('MIND_LOGO_ALT')) { define('MIND_LOGO_ALT', '株式会社エクスブリッジ'); }
+if (!defined('MIND_FOOTER_HTML')) { define('MIND_FOOTER_HTML', null); }   // 文字にすると、エクスブリッジのフッターの代わりにこれを出す（信頼できる HTML）
+if (!defined('MIND_AUTHOR_HTML')) { define('MIND_AUTHOR_HTML', null); }   // 文字にすると「著者について」の代わりにこれを出す。'' なら出さない
+if (!defined('MIND_SMTP')) { define('MIND_SMTP', null); }                 // ['host' => 'ssl://smtp.example.jp:465', 'user' => …, 'pass' => …]。null なら kvcart の KV_SMTP・無ければ mail()
+if (!defined('MIND_DEMO')) { define('MIND_DEMO', false); }                // 見本（デモ）: Stripe を呼ばず見本の決済画面・メールを送らない
+if (!defined('MIND_DEMO_NOTE')) { define('MIND_DEMO_NOTE', ''); }
+if (!defined('MIND_FAVICON')) { define('MIND_FAVICON', '/img/brand/favicon.png'); }
 
 const MIND_SLUG_RE = '/^[a-z0-9][a-z0-9-]{0,59}$/';
 const MIND_VER_RE = '/^[0-9]{1,3}(\.[0-9]{1,3}){0,3}$/';
@@ -82,7 +94,7 @@ function mind_db(): PDO
     }
     $ht = MIND_DATA . '/.htaccess';
     if (!is_file($ht)) { @file_put_contents($ht, "# 本の中身・DB は外から読ませない\nRequire all denied\n"); }
-    $db = new PDO('sqlite:' . MIND_DATA . '/mind.sqlite');
+    $db = new PDO('sqlite:' . MIND_DB);
     $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
     $db->exec('PRAGMA busy_timeout=8000');
@@ -401,15 +413,15 @@ const MIND_READ_FIX_CSS = 'header.mh,.mnav,.mhub,footer.mf2{font-family:"Hiragin
     . '.mhub-book .t{flex:1 1 260px;min-width:0}.mhub-book .tt{margin:0;font-size:20px;font-weight:900}.mhub-book .st{margin:2px 0 4px;font-weight:700;color:#2d4152}.mhub-book .by{margin:0 0 4px;font-size:14px}'
     . '.mhub p{margin:0 0 8px}.mhub .mrel a{color:#12202f}';
 /** 自社のサービスへの道（ヘッダーのナビ）。ref はどこから来たかの印（#ref=） */
-const MIND_NAV = [
+if (!defined('MIND_NAV')) define('MIND_NAV', [
     ['AI-IT顧問', 'https://exbridge.jp/ai-it-komon.html'],
     ['AI-SNS顧問', 'https://exbridge.jp/ai-sns-komon.html'],
     ['Kurage App Store', 'https://kappstore.exbridge.jp/'],
     ['ブログ', 'https://exbridge.jp/vibeblog/'],
     ['X-Direct（通販）', 'https://www.exdirect.net/'],
-];
+]);
 /** その本のもとになった記事（本の紹介ページに並べる） */
-const MIND_RELATED = [
+if (!defined('MIND_RELATED')) define('MIND_RELATED', [
     'ai-kiban' => [
         ['電子書籍『AIシステム基盤の作り方』を準備しています（紹介と目次・挿絵）', 'https://exbridge.jp/vibeblog/2026-12-11-ai-system-kiban-ebook.html'],
         ['資本主義の問題とカブアンド｜株主101万人が手にした株より、価値のある本を届けたい', 'https://exbridge.jp/vibeblog/2026-12-12-shihonshugi-mondai-kabuand-kakoku-rodo.html'],
@@ -418,7 +430,7 @@ const MIND_RELATED = [
         ['カブアンドは赤字？決算を目論見書で読む', 'https://exbridge.jp/vibeblog/2026-11-26-kabuand-akaji-kessan.html'],
         ['カブアンドの株価と上場｜株引換券の原資は料金の上乗せ', 'https://exbridge.jp/vibeblog/2026-11-02-kabuand-kabuka-jojo-shikumi.html'],
     ],
-];
+]);
 const MIND_FOOT_CSS = '.mnav{background:#0f2a3a}.mnav .in{max-width:1080px;margin:0 auto;padding:0 10px;display:flex;gap:2px;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch}'
     . '.mnav a{display:block;padding:9px 12px;color:#fff;text-decoration:none;font-size:13.5px;font-weight:700}.mnav a:hover{background:#18425a}'
     . 'footer.mf2{margin-top:40px;background:#fff;border-top:1px solid #e3eaef;color:#12202f;font-size:14px;line-height:1.8}'
@@ -454,7 +466,8 @@ function mind_ref(string $u, string $ref): string
 }
 function mind_nav_html(string $ref = 'mind-nav'): string
 {
-    $o = '<nav class="mnav" aria-label="エクスブリッジのサービス"><div class="in">';
+    if (!MIND_NAV) { return ''; }
+    $o = '<nav class="mnav" aria-label="' . h(MIND_PUBLISHER) . 'のサービス"><div class="in">';
     foreach (MIND_NAV as [$t, $u]) { $o .= '<a href="' . h(mind_ref($u, $ref)) . '">' . h($t) . '</a>'; }
     return $o . '</div></nav>';
 }
@@ -465,6 +478,12 @@ function mind_footer_html(string $ref = 'mind-foot'): string
     $books = mind_books(true);
     $bookLinks = '';
     foreach ($books as $b) { $bookLinks .= '<li><a href="' . h(mind_url($b['slug'])) . '">『' . h($b['title']) . '』</a></li>'; }
+    if (is_string(MIND_FOOTER_HTML)) {   // 別の会社が使うとき: 本の一覧・ご利用案内・設定の HTML・特商法の行
+        return '<footer class="mf2"><div class="in"><div class="mcols"><div><h3>読む</h3><ul>' . $bookLinks
+            . '<li><a href="' . h(mind_url('help')) . '">' . h(MIND_NAME) . ' のご利用案内</a></li></ul></div></div>'
+            . MIND_FOOTER_HTML
+            . '<div class="mlegal">' . h(MIND_NAME) . '（' . h(MIND_OPERATOR) . '）｜<a href="' . h(MIND_LEGAL_URL) . '">特定商取引法に基づく表示</a></div></div></footer>';
+    }
     return '<footer class="mf2"><div class="in">'
         . '<section class="mkiban" aria-label="AIシステム基盤の資料">'
         . '<a class="pdf" href="' . h(mind_ref('https://exbridge.jp/pdf/ai-system-kiban.pdf', 'mind-kiban')) . '" target="_blank" rel="noopener"><img src="https://exbridge.jp/pdf/ai-system-kiban.png" width="992" height="1404" loading="lazy" alt="AIシステム基盤の説明資料（A4・1枚）"></a>'
@@ -488,13 +507,13 @@ function mind_footer_html(string $ref = 'mind-foot'): string
         . '</div>'
         . '<div class="mco"><b>株式会社エクスブリッジ</b>（EXBRIDGE, Inc.／法人番号 4180001056508）　愛知県名古屋市瑞穂区内浜町34-9 305　2004年4月設立　資本金1億250万円'
         . '　<a href="' . h(mind_ref('https://exbridge.jp/profile.html', $ref)) . '">会社概要</a>　<a href="' . h(mind_ref('https://exbridge.jp/contact.php', $ref)) . '">お問い合わせ</a>'
-        . '<div class="mlegal">' . h(MIND_NAME) . '（X-Direct・株式会社エクスブリッジ）｜<a href="' . h(MIND_LEGAL_URL) . '">特定商取引法に基づく表示</a></div></div>'
+        . '<div class="mlegal">' . h(MIND_NAME) . '（' . h(MIND_OPERATOR) . '）｜<a href="' . h(MIND_LEGAL_URL) . '">特定商取引法に基づく表示</a></div></div>'
         . '</div></footer>';
 }
 function mind_header_html(string $sub = '電子書籍の制作を応援する'): string
 {
-    return '<header class="mh"><div class="in">'
-        . '<a class="logo" href="' . h(mind_url('')) . '"><img src="' . h(MIND_LOGO) . '" width="205" height="44" alt="株式会社エクスブリッジ"></a>'
+    return mind_demo_bar() . '<header class="mh"><div class="in">'
+        . '<a class="logo" href="' . h(mind_url('')) . '"><img src="' . h(MIND_LOGO) . '" width="205" height="44" alt="' . h(MIND_LOGO_ALT) . '"></a>'
         . '<a class="brand" href="' . h(mind_url('')) . '">' . h(MIND_NAME) . '<small>' . h($sub) . '</small></a>'
         . '<img class="mascot" src="' . h(MIND_MASCOT) . '" width="265" height="300" alt="Kurage">'
         . '</div></header>' . mind_nav_html();
@@ -520,7 +539,7 @@ function mind_head(string $title, array $opt = []): void
     if (!empty($opt['jsonld'])) {
         echo '<script type="application/ld+json">' . json_encode($opt['jsonld'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . '</script>';
     }
-    echo '<link rel="icon" href="/img/brand/favicon.png" type="image/png"><style>' . MIND_CSS . MIND_FOOT_CSS . '</style></head><body>' . mind_header_html();
+    echo '<link rel="icon" href="' . h(MIND_FAVICON) . '" type="image/png"><style>' . MIND_CSS . MIND_FOOT_CSS . '</style></head><body>' . mind_header_html();
 }
 
 function mind_foot(): void
@@ -558,7 +577,7 @@ function mind_page_home(): void
         return;
     }
     mind_head(MIND_NAME . '｜電子書籍の制作を応援する', [
-        'desc' => 'X-Direct Kurage Mind は、電子書籍の制作を応援する場所です。書き進めている下書きの版から読めて、応援した人は完全版になっても読み続けられます。',
+        'desc' => MIND_NAME . ' は、電子書籍の制作を応援する場所です。書き進めている下書きの版から読めて、応援した人は完全版になっても読み続けられます。',
         'canonical' => mind_abs(''),
     ]);
     echo '<div class="wrap"><h1>' . h(MIND_NAME) . '</h1>';
@@ -593,6 +612,7 @@ function mind_related_html(string $slug, string $ref): string
 }
 function mind_author_html(string $ref): string
 {
+    if (is_string(MIND_AUTHOR_HTML)) { return MIND_AUTHOR_HTML; }
     return '<h2>著者について</h2><div class="panel mauthor"><img src="https://kurage.exbridge.jp/images/bittensorman.webp" width="400" height="400" loading="lazy" alt="小嶋 篤（BittensorMan）のアイコン">'
         . '<div class="t"><p style="margin:0 0 4px;font-weight:800">小嶋 篤（株式会社エクスブリッジ 代表取締役）</p>'
         . '<p style="margin:0 0 8px">1995年から業務システムを作り、いまは名古屋で、AIとシステム開発で社会の課題を解くシステムを開発しています。自社の通販 X-Direct は、この本に書いた「AIシステム基盤」の上で、AIが受注や発注、お客様へのご連絡を進めています。</p>'
@@ -607,7 +627,7 @@ function mind_read_hub_html(array $b, array $v, array $r): string
         . ($cover !== '' ? '<a class="c" href="' . h(mind_url($slug)) . '"><img src="' . h($cover) . '" width="960" height="1536" loading="lazy" alt="『' . h($b['title']) . '』の表紙"></a>' : '')
         . '<div class="t"><p class="tt">' . h($b['title']) . '</p>'
         . ((string)($b['subtitle'] ?? '') !== '' ? '<p class="st">' . h($b['subtitle']) . '</p>' : '')
-        . '<p class="by">' . ((string)($b['author'] ?? '') !== '' ? h($b['author']) . '（著）・' : '') . '株式会社エクスブリッジ　<span class="ver">' . h($v['label']) . '</span></p>'
+        . '<p class="by">' . ((string)($b['author'] ?? '') !== '' ? h($b['author']) . '（著）・' : '') . h(MIND_PUBLISHER) . '　<span class="ver">' . h($v['label']) . '</span></p>'
         . mind_share_html($b, $v, false)   // 読むページには script を置かない
         . '<p style="margin:0"><a href="' . h(mind_url($slug)) . '">本の紹介ページ（目次・登録情報）</a></p></div></div>';
     if ($b['status'] === 'public') {
@@ -698,7 +718,7 @@ function mind_page_book(string $slug, bool $asHome = false): void
     $ogp = mind_public_file($slug, 'ogp.png') ? mind_abs('pub/' . $slug . '/ogp.png') : $cover;
     $ld = ['@context' => 'https://schema.org', '@type' => 'Book', 'name' => $b['title'], 'url' => $canon,
            'inLanguage' => 'ja', 'bookFormat' => 'https://schema.org/EBook', 'description' => preg_replace('/\s+/u', ' ', $desc),
-           'publisher' => ['@type' => 'Organization', 'name' => '株式会社エクスブリッジ', 'url' => 'https://exbridge.jp/'],
+           'publisher' => ['@type' => 'Organization', 'name' => MIND_PUBLISHER, 'url' => MIND_PUBLISHER_URL],
            'offers' => ['@type' => 'Offer', 'price' => (int)$b['price_yen'], 'priceCurrency' => 'JPY', 'availability' => 'https://schema.org/InStock', 'url' => mind_abs('buy/' . $slug)]];
     if ($sub !== '') { $ld['alternativeHeadline'] = $sub; }
     if ($author !== '') { $ld['author'] = ['@type' => 'Person', 'name' => $author]; }
@@ -721,7 +741,7 @@ function mind_page_book(string $slug, bool $asHome = false): void
     // 中: 書名・副題・著者・版
     echo '<div class="bk-main"><h1>' . h($b['title']) . '</h1>'
         . ($sub !== '' ? '<p class="bk-sub">' . h($sub) . '</p>' : '')
-        . '<p class="bk-by">' . ($author !== '' ? '<b>' . h($author) . '</b>（著）・' : '') . '株式会社エクスブリッジ</p>'
+        . '<p class="bk-by">' . ($author !== '' ? '<b>' . h($author) . '</b>（著）・' : '') . h(MIND_PUBLISHER) . '</p>'
         . '<p class="bk-fmt">電子書籍（サイト上で読む）' . ($v ? '　<span class="ver">' . h($v['label']) . '</span>' : '') . '</p>';
     if ($draft) { echo '<p class="src" style="margin:0 0 8px">いまは下書きの版です。書き進めて、同じ場所で完全版（1.0版）にしていきます。</p>'; }
     echo mind_share_html($b, $v);
@@ -750,7 +770,7 @@ function mind_page_book(string $slug, bool $asHome = false): void
     $info = [['書名', $b['title']]];
     if ($sub !== '') { $info[] = ['副題', $sub]; }
     if ($author !== '') { $info[] = ['著者', $author]; }
-    $info[] = ['出版社', '株式会社エクスブリッジ（' . MIND_NAME . '）'];
+    $info[] = ['出版社', MIND_PUBLISHER . '（' . MIND_NAME . '）'];
     $info[] = ['形式', '電子書籍。スマホ・パソコンのブラウザで、サイト上で読みます。画面と印刷に、お名前の透かしが入ります。'];
     if ($v) { $info[] = ['いまの版', $v['label'] . '（' . mind_date_ja((string)$v['published_at']) . '）']; }
     if (($fn = mind_fig_count($v)) > 0) { $info[] = ['図', $fn . '点']; }
@@ -836,7 +856,7 @@ function mind_page_read(string $slug): void
         . '<meta name="referrer" content="no-referrer">'
         . '<meta name="color-scheme" content="light">'
         . '<title>' . h($b['title']) . '（' . h($v['label']) . '）｜' . h(MIND_NAME) . '</title>'
-        . '<link rel="icon" href="/img/brand/favicon.png" type="image/png">'
+        . '<link rel="icon" href="' . h(MIND_FAVICON) . '" type="image/png">'
         . '<style>'
         /* 透かしは本文の後ろに敷く（2026-12-13 ユーザー「透かしがちょっと邪魔で見にくい」）。文字の上に重ねず、薄く・間を広く。図や枠の中は図の白地で隠れる（図には番号を焼き込んである） */
         . 'html{background:#fff}body{background:transparent!important}'
@@ -865,7 +885,7 @@ function mind_page_read(string $slug): void
         . '<div class="mdbk-foot">この電子書籍（' . h($v['label']) . '）は、' . h($who) . '（' . $kindJa . '・' . $no . '）の閲覧用です。'
         . '複製・転載・社外への共有はご遠慮ください。'
         . ($r['kind'] === 'purchase' ? '<br>' . ((int)$v['is_draft'] === 1 ? '完全版（1.0版）が出たあとも、そのあとの改訂版も、' : 'このあとの改訂版も、') . 'このリンクでずっと読めます。' : '')
-        . '<br>© ' . date('Y') . ' 株式会社エクスブリッジ</div>'
+        . '<br>© ' . date('Y') . ' ' . h(MIND_PUBLISHER) . '</div>'
         . mind_footer_html('mind-read')
         . $wm
         . '</body></html>';
@@ -886,7 +906,7 @@ function mind_page_img(string $slug, string $name): void
     $dir = realpath(mind_version_dir($v) . '/images');
     $path = $dir ? realpath($dir . '/' . $name) : false;
     if (!$dir || !$path || strpos($path, $dir . DIRECTORY_SEPARATOR) !== 0 || !is_file($path)) { http_response_code(404); echo 'not found'; return; }
-    $out = mind_stamp($path, $ext, 'X-Direct Kurage Mind ' . mind_reader_no($r) . ' v' . $v['version'] . ' ' . date('Y-m-d'));
+    $out = mind_stamp($path, $ext, MIND_NAME . ' ' . mind_reader_no($r) . ' v' . $v['version'] . ' ' . date('Y-m-d'));
     if ($out !== null) {
         header('Content-Type: ' . $out[1]);
         header('Content-Length: ' . strlen($out[0]));
@@ -965,14 +985,16 @@ function mind_stripe_secret(): string
  */
 function mind_send_mail(string $to, string $subject, string $body, string $fromName, string $from, string $bcc = ''): bool
 {
+    if (MIND_DEMO) { return false; }   // 見本ではメールを送らない（画面に出す）
     mind_kv_config();   // KV_SMTP を定義させる
     $bcc = trim(str_replace(["\r", "\n"], '', $bcc));
     $hd = 'From: ' . mb_encode_mimeheader($fromName) . " <$from>\r\n" . "Reply-To: $from\r\n";
-    if (!defined('KV_SMTP') || !is_array(KV_SMTP) || empty(KV_SMTP['host'])) {
+    $smtp = is_array(MIND_SMTP) ? MIND_SMTP : (defined('KV_SMTP') && is_array(KV_SMTP) ? KV_SMTP : null);
+    if (!$smtp || empty($smtp['host'])) {
         return (bool)@mail($to, mb_encode_mimeheader($subject), $body,
             $hd . ($bcc !== '' ? "Bcc: $bcc\r\n" : '') . "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n");
     }
-    $c = KV_SMTP;
+    $c = $smtp;
     $fp = @stream_socket_client($c['host'], $errno, $errstr, 20);
     if (!$fp) { return false; }
     stream_set_timeout($fp, 20);
@@ -1007,6 +1029,7 @@ function mind_send_mail(string $to, string $subject, string $body, string $fromN
 
 function mind_stripe_call(string $method, string $path, array $params = [], string $idem = ''): array
 {
+    if (MIND_DEMO) { return mind_demo_stripe($method, $path, $params); }   // 見本: Stripe を呼ばない
     $secret = mind_stripe_secret();
     if ($secret === '') { throw new RuntimeException('Stripe の鍵が設定されていません'); }
     $url = rtrim(MIND_STRIPE_API, '/') . $path;
@@ -1041,7 +1064,7 @@ function mind_invite_mail(array $r): bool
         . "このリンクは、お申し込みいただいた方お一人のためのものです。画面と印刷には、お名前が透かしで入ります。\n"
         . "読んでみて、よかったら応援の購入もご検討ください。購入された方は、完全版になっても同じ場所で読めます。\n\n"
         . "お申し込みに心当たりが無い場合は、このメールを破棄してください。\n\n"
-        . "--\n" . MIND_NAME . "（X-Direct・株式会社エクスブリッジ）\n" . MIND_MAIL_FROM . "\n";
+        . "--\n" . MIND_NAME . "（" . MIND_OPERATOR . "）\n" . MIND_MAIL_FROM . "\n";
     return mind_send_mail($to, $subj, $body, MIND_NAME, MIND_MAIL_FROM, MIND_MAIL_BCC);
 }
 function mind_client_ip(): string
@@ -1057,7 +1080,7 @@ function mind_page_invite(string $slug): void
     $src = preg_replace('/[^a-z0-9._-]/', '', strtolower((string)($_POST['src'] ?? $_GET['src'] ?? '')));
     $src = substr($src, 0, 80);
     $f = ['name' => '', 'company' => '', 'email' => ''];
-    $err = ''; $sent = false;
+    $err = ''; $sent = false; $demoUrl = '';
     $open = $v && (int)$v['is_draft'] === 1;
     if ($open && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         foreach ($f as $k => $_) { $f[$k] = trim(str_replace(["\r", "\n"], ' ', (string)($_POST[$k] ?? ''))); }
@@ -1085,7 +1108,7 @@ function mind_page_invite(string $slug): void
                 } else {
                     $db->prepare('UPDATE readers SET created_at=? WHERE id=?')->execute([mind_now(), (int)$r['id']]);
                 }
-                if (mind_invite_mail($r)) { $sent = true; }
+                if (mind_invite_mail($r) || MIND_DEMO) { $sent = true; $demoUrl = MIND_DEMO ? mind_reader_url($r) : ''; }
                 else { $err = 'メールを送れませんでした。時間をおいてもう一度お試しください。'; }
             }
         }
@@ -1098,6 +1121,12 @@ function mind_page_invite(string $slug): void
         . '<h1>『' . h($b['title']) . '』の下書きを読む</h1>';
     if (!$open) {
         echo '<div class="panel"><p style="margin:0 0 12px">いまは招待の申し込みを受け付けていません。</p>' . mind_buy_button($b) . '</div></div>';
+        mind_foot();
+        return;
+    }
+    if ($sent && MIND_DEMO && !empty($demoUrl)) {   // 見本: メールを送らないので、読むリンクを画面に出す
+        echo '<div class="note">お申し込みを受け付けました。見本のため、メールは送らずに、読むリンクをここに出します。</div>'
+            . '<div class="panel"><p style="margin:0 0 10px"><a class="btn" href="' . h($demoUrl) . '">下書きを読む</a></p><p class="src" style="margin:0;overflow-wrap:anywhere">' . h($demoUrl) . '</p></div></div>';
         mind_foot();
         return;
     }
@@ -1298,7 +1327,7 @@ function mind_purchase_mail(array $r, ?array $p = null, bool $first = true): boo
         . "読むページの下から、電子書籍のファイル（EPUB）もダウンロードできます。Kindle などの読書アプリでも読めます。\n\n"
         . ($p ? "今回の応援証明書（" . $p['version_label'] . "・" . (int)$p['qty'] . "口・応援者 " . mind_supporter_no((int)$r['id']) . "）\n"
                . mind_abs('cert/' . $p['cert_token']) . "\n\n" : '')
-        . "--\n" . MIND_NAME . "（X-Direct・株式会社エクスブリッジ）\n" . MIND_MAIL_FROM . "\n";
+        . "--\n" . MIND_NAME . "（" . MIND_OPERATOR . "）\n" . MIND_MAIL_FROM . "\n";
     return mind_send_mail($to, $subj, $body, MIND_NAME, MIND_MAIL_FROM, MIND_MAIL_BCC);
 }
 
@@ -1389,7 +1418,7 @@ function mind_page_cert(string $tok): void
         . '<p style="margin:0;display:flex;gap:10px;flex-wrap:wrap">'
         . '<a class="btn" target="_blank" rel="noopener" href="https://x.com/intent/post?text=' . rawurlencode($share) . '&amp;url=' . rawurlencode($u) . '">X で共有</a>'
         . '<button class="btn gray" type="button" id="mdcopy" data-t="' . h($share . "\n" . $u) . '">文とリンクをコピー</button></p></div>'
-        . '<p class="src">この証明書は、' . h(MIND_NAME) . '（株式会社エクスブリッジ）が、応援の記録から出しています。</p></div>'
+        . '<p class="src">この証明書は、' . h(MIND_NAME) . '（' . h(MIND_PUBLISHER) . '）が、応援の記録から出しています。</p></div>'
         . '<script>(function(){var b=document.getElementById(\'mdcopy\');if(!b)return;b.addEventListener(\'click\',function(){navigator.clipboard.writeText(b.getAttribute(\'data-t\')).then(function(){b.textContent=\'コピーしました\';});});})();</script>';
     mind_foot();
 }
@@ -1450,7 +1479,7 @@ function mind_cert_png(array $p): string
     mind_cert_text($im, $i['no'], 56, $bx + intdiv($bw, 2), $by + 150, $gold, true, $bw - 30, 'center');
     mind_cert_text($im, $i['label'], 20, $bx + intdiv($bw, 2), $by + 208, $navy, false, $bw - 30, 'center');
     mind_cert_text($im, '証明書番号 ' . $i['cert_no'], 16, 60, $H - 52, $gray, false);
-    mind_cert_text($im, '株式会社エクスブリッジ　' . preg_replace('#^https?://#', '', MIND_SITE) . MIND_BASE . '/', 16, $W - 60, $H - 52, $gray, false, 0, 'right');
+    mind_cert_text($im, MIND_PUBLISHER . '　' . preg_replace('#^https?://#', '', MIND_SITE) . MIND_BASE . '/', 16, $W - 60, $H - 52, $gray, false, 0, 'right');
     ob_start(); imagepng($im, null, 6); $bin = (string)ob_get_clean();
     imagedestroy($im);
     return $bin;
@@ -1494,7 +1523,7 @@ function mind_page_done(string $slug): void
     echo '<div class="wrap" style="max-width:760px"><h1>ご購入ありがとうございます</h1>'
         . '<div class="panel"><p style="margin:0 0 8px">『' . h($b['title']) . '』を、下のリンクからいつでもお読みいただけます。<b>完全版（1.0版）が出たあとも、そのあとの改訂版も、このリンクでずっと読めます。</b></p>'
         . '<p style="margin:0 0 12px"><a class="btn" href="' . h($url) . '">いま読む</a></p>'
-        . '<p style="margin:0 0 4px" class="src">ずっと読めるリンク（同じものをメールでもお送りしました）</p>'
+        . '<p style="margin:0 0 4px" class="src">ずっと読めるリンク（' . (MIND_DEMO ? '見本のため、メールは送っていません' : '同じものをメールでもお送りしました') . '）</p>'
         . '<p style="margin:0;padding:8px 10px;background:#f1f5f8;border-radius:8px;font-size:13.5px;overflow-wrap:anywhere;word-break:break-all"><a href="' . h($url) . '">' . h($url) . '</a></p>'
         . '<p class="src" style="margin:10px 0 0">読む権利の番号: ' . h(mind_reader_no($r)) . '。画面と印刷には、お名前・会社名が透かしで入ります。社外への共有はご遠慮ください。</p></div>';
     echo '<h2>電子書籍のアプリで読む</h2>' . mind_epub_panel_html($r, mind_latest($slug));
@@ -1515,4 +1544,5 @@ function mind_page_done(string $slug): void
 require_once __DIR__ . '/mcp.php';   // 購入した人の AI の入口（/mind/mcp/<鍵>）
 require_once __DIR__ . '/review.php';   // 購入した人の評価（星とレビュー）
 require_once __DIR__ . '/help.php';     // ご利用案内（/mind/help）
+require_once __DIR__ . '/demo.php';     // 見本（デモ）の決済の見本（MIND_DEMO のときだけ使う）
 require_once __DIR__ . '/epub.php';     // 購入した人の電子書籍のファイル（/mind/epub/<slug>）

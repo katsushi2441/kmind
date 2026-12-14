@@ -48,6 +48,8 @@ try {
         mind_page_invite($m[1]);
     } elseif (preg_match('#^/epub/(' . $S . ')/?$#', $path, $m)) {
         mind_page_epub($m[1]);
+    } elseif (preg_match('#^/demo-pay/(cs_demo_[a-f0-9]{40})$#', $path, $m)) {
+        mind_page_demo_pay($m[1]);
     } elseif ($path === '/help' || $path === '/help/') {
         mind_page_help();
     } elseif (preg_match('#^/review/(' . $S . ')/?$#', $path, $m)) {
@@ -64,7 +66,7 @@ try {
         mind_page_buy($m[1]);
     } elseif (preg_match('#^/buy/(' . $S . ')/done$#', $path, $m)) {
         mind_page_done($m[1]);
-    } elseif (preg_match('#^/(' . $S . ')/?$#', $path, $m) && !in_array($m[1], ['read', 'buy', 'invite', 'cert', 'pub', 'mcp', 'help', 'review', 'epub', 'admin', 'data', 'inc'], true)) {
+    } elseif (preg_match('#^/(' . $S . ')/?$#', $path, $m) && !in_array($m[1], ['read', 'buy', 'invite', 'cert', 'pub', 'mcp', 'help', 'review', 'epub', 'demo-pay', 'admin', 'data', 'inc'], true)) {
         mind_page_book($m[1]);
     } else {
         mind_nocache();
