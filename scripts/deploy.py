@@ -19,7 +19,7 @@ REPO = Path(__file__).resolve().parent.parent
 ROOT = "/web/exbridge_jp/exdirect"
 MIND = ROOT + "/mind"
 URL = "https://www.exdirect.net/mind/"
-FILES = [".htaccess", "index.php", "ogp.png", "inc/.htaccess", "inc/lib.php", "inc/admin.php", "inc/mcp.php", "inc/review.php", "inc/help.php", "inc/epub.php", "inc/demo.php", "inc/fonts/NotoSansJP-Regular.otf", "inc/fonts/NotoSansJP-Bold.otf", "inc/fonts/OFL.txt"]
+FILES = [".htaccess", "index.php", "ogp.png", "inc/.htaccess", "inc/lib.php", "inc/admin.php", "inc/mcp.php", "inc/agent.php", "inc/review.php", "inc/help.php", "inc/epub.php", "inc/demo.php", "inc/fonts/NotoSansJP-Regular.otf", "inc/fonts/NotoSansJP-Bold.otf", "inc/fonts/OFL.txt"]
 # 本ごとの売り・よくある質問・関連記事（inc/books/<slug>.json・2026-12-15）。git に入っているものだけ置く
 FILES += sorted("inc/books/" + p.name for p in (REPO / "mind" / "inc" / "books").glob("*.json"))
 DATA_HTACCESS = b"# \xe6\x9c\xac\xe3\x81\xae\xe4\xb8\xad\xe8\xba\xab\xe3\x83\xbbDB \xe3\x81\xaf\xe5\xa4\x96\xe3\x81\x8b\xe3\x82\x89\xe8\xaa\xad\xe3\x81\xbe\xe3\x81\x9b\xe3\x81\xaa\xe3\x81\x84\nRequire all denied\n"
@@ -42,7 +42,7 @@ for fn in FILES:
     if fn.startswith("inc/books/"):
         try: _json.loads(local[fn].decode("utf-8"))
         except Exception as e: sys.exit(f"{fn}: JSON が壊れている（{e}）")
-for fn in ("index.php", "inc/lib.php", "inc/admin.php", "inc/mcp.php", "inc/review.php", "inc/help.php", "inc/epub.php", "inc/demo.php"):
+for fn in ("index.php", "inc/lib.php", "inc/admin.php", "inc/mcp.php", "inc/agent.php", "inc/review.php", "inc/help.php", "inc/epub.php", "inc/demo.php"):
     r = subprocess.run(["php", "-l", str(REPO / "mind" / fn)], capture_output=True, text=True)
     if r.returncode != 0:
         sys.exit(f"php -l で止める: {fn}\n{r.stdout}{r.stderr}")
