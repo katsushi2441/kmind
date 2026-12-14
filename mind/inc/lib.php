@@ -522,10 +522,27 @@ if (!defined('MIND_FAQ')) define('MIND_FAQ', [
         ['この本を AI に読ませるには？', '購入すると、あなた専用の URL をお知らせします。Claude Code なら「claude mcp add --transport http sculta-book <あなた専用の URL>」の1行で足せます。足したあとは「この本の手順で Sculta を入れて」のように頼めます。'],
     ],
 ]);
+/**
+ * 本ごとの売り・よくある質問・関連記事を、本ごとの JSON（inc/books/<slug>.json）から読む（2026-12-15・日本語導入キットの本34冊）。
+ * 形: {"feature": {mcp_name,title,value,lead,steps,note}, "faq": [[問,答],…], "related": [[題,URL],…]}。
+ * 上の定数（MIND_FEATURE・MIND_FAQ・MIND_RELATED）にある本は定数が先（ai-kiban・sculta）。inc/ は外から読めない
+ */
+function mind_bookmeta(string $slug): array
+{
+    static $c = [];
+    if (!array_key_exists($slug, $c)) {
+        $f = __DIR__ . '/books/' . $slug . '.json';
+        $c[$slug] = (preg_match(MIND_SLUG_RE, $slug) && is_file($f)) ? (json_decode((string)file_get_contents($f), true) ?: []) : [];
+    }
+    return $c[$slug];
+}
+function mind_feature_of(string $slug): ?array { return MIND_FEATURE[$slug] ?? (mind_bookmeta($slug)['feature'] ?? null); }
+function mind_faq_of(string $slug): array { return MIND_FAQ[$slug] ?? (mind_bookmeta($slug)['faq'] ?? []); }
+function mind_related_of(string $slug): array { return MIND_RELATED[$slug] ?? (mind_bookmeta($slug)['related'] ?? []); }
 /** 本ごとのよくある質問の HTML と構造化データ。無ければ ['', null] */
 function mind_faq(string $slug): array
 {
-    $l = MIND_FAQ[$slug] ?? [];
+    $l = mind_faq_of($slug);
     if (!$l) { return ['', null]; }
     $html = '<h2>よくある質問</h2><div class="panel">';
     $ent = [];
@@ -538,12 +555,12 @@ function mind_faq(string $slug): array
 /** AI（Claude Code など）に本を登録するときの名前。MIND_FEATURE の mcp_name があればそれ、無ければ本の slug */
 function mind_mcp_name(string $slug): string
 {
-    return (string)(MIND_FEATURE[$slug]['mcp_name'] ?? $slug);
+    return (string)(mind_feature_of($slug)['mcp_name'] ?? $slug);
 }
 /** 本ごとの売りの帯（MIND_FEATURE）。無ければ空 */
 function mind_feature_html(string $slug, string $h = 'h2'): string
 {
-    $f = MIND_FEATURE[$slug] ?? null;
+    $f = mind_feature_of($slug);
     if (!$f) { return ''; }
     $o = '<section class="mfeat" id="ai-feature"><p class="mfeat-k">🤖 AI が読める本（MCP 対応）</p><' . $h . '>' . h($f['title']) . '</' . $h . '>'
         . (!empty($f['value']) ? '<div class="mfeat-value"><p>' . h($f['value'][0]) . '</p>' . (isset($f['value'][1]) ? '<p class="s">' . h($f['value'][1]) . '</p>' : '') . '</div>' : '')
@@ -557,7 +574,7 @@ function mind_feature_html(string $slug, string $h = 'h2'): string
 /** 紹介ページの書名の下に出す印（売りの帯へ飛ぶ） */
 function mind_feature_badge(string $slug): string
 {
-    return empty(MIND_FEATURE[$slug]) ? '' : '<p style="margin:0 0 10px"><a class="mfeat-badge" href="#ai-feature">🤖 Claude Code が読める本・AI と一緒に導入できる</a></p>';
+    return empty(mind_feature_of($slug)) ? '' : '<p style="margin:0 0 10px"><a class="mfeat-badge" href="#ai-feature">🤖 Claude Code が読める本・AI と一緒に導入できる</a></p>';
 }
 const MIND_FOOT_CSS = '.mnav{background:#0f2a3a}.mnav .in{max-width:1080px;margin:0 auto;padding:0 10px;display:flex;gap:2px;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch}'
     . '.mnav a{display:block;padding:9px 12px;color:#fff;text-decoration:none;font-size:13.5px;font-weight:700}.mnav a:hover{background:#18425a}'
@@ -789,7 +806,7 @@ function mind_page_home(): void
         $cover = mind_public_file($slug, 'cover.jpg') ? mind_url('pub/' . $slug . '/cover.jpg') : '';
         $rv = function_exists('mind_review_summary') ? mind_review_summary($slug) : ['n' => 0, 'avg' => 0];
         $left = mind_left_at_price($b);
-        $tags = !empty(MIND_FEATURE[$slug]) ? '<span class="a">🤖 AI が読める</span>' : '';
+        $tags = !empty(mind_feature_of($slug)) ? '<span class="a">🤖 AI が読める</span>' : '';
         if ($left !== null) { $tags .= $left > 0 ? '<span class="o">先行応援価格・残り' . $left . '本</span>' : '<span>先行応援は終了</span>'; }
         if ($v && (int)$v['is_draft'] === 1) { $tags .= '<span>' . h($v['label']) . '</span>'; }
         elseif ($v) { $tags .= '<span>' . h($v['label']) . '</span>'; }
@@ -849,9 +866,9 @@ function mind_share_html(array $b, ?array $v, bool $copy = true): string
 }
 function mind_related_html(string $slug, string $ref): string
 {
-    if (empty(MIND_RELATED[$slug])) { return ''; }
+    if (!mind_related_of($slug)) { return ''; }
     $o = '<h2>この本のもとになった記事</h2><div class="panel"><ul class="mrel">';
-    foreach (MIND_RELATED[$slug] as [$t, $u]) { $o .= '<li><a href="' . h(mind_ref($u, $ref)) . '">' . h($t) . '</a></li>'; }
+    foreach (mind_related_of($slug) as [$t, $u]) { $o .= '<li><a href="' . h(mind_ref($u, $ref)) . '">' . h($t) . '</a></li>'; }
     return $o . '</ul></div>';
 }
 function mind_author_html(string $ref): string

@@ -96,7 +96,7 @@ function mind_mcp_panel_html(array $r): string
         . '<p style="margin:0 0 8px;padding:8px 10px;background:#f1f5f8;border-radius:8px;font-size:13px;overflow-wrap:anywhere;word-break:break-all;font-family:monospace">' . h($u) . '</p>'
         . '<p style="margin:0 0 4px;font-weight:700">Claude Code に足す（端末で1行）</p>'
         . '<p style="margin:0 0 8px;padding:8px 10px;background:#071a26;color:#e6f2fa;border-radius:8px;font-size:13px;overflow-wrap:anywhere;word-break:break-all;font-family:monospace">' . h('claude mcp add --transport http ' . mind_mcp_name((string)$r['book_slug']) . ' ' . $u) . '</p>'
-        . '<p style="margin:0 0 8px">足したら、Claude Code に' . h(MIND_FEATURE[$r['book_slug']]['steps'][2][1] ?? '「この本で紹介しているシステムを、うちの会社に入れたい。解説しながら一緒に進めて」') . 'のように頼めます。</p>'
+        . '<p style="margin:0 0 8px">足したら、Claude Code に' . h((mind_feature_of((string)$r['book_slug'])['steps'][2][1] ?? null) ?? '「この本で紹介しているシステムを、うちの会社に入れたい。解説しながら一緒に進めて」') . 'のように頼めます。</p>'
         . '<p style="margin:0" class="src">足し方：ChatGPT は「設定」の「コネクタ（アプリ）」から、Claude は「設定」の「コネクタ」から、カスタムのコネクタとしてこの URL を足します（認証は「なし」）。画面の名前はアプリの版で変わることがあります。AI に渡す本文にも、お名前が入ります。</p></div>';
 }
 
