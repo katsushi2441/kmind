@@ -362,15 +362,16 @@ function mind_nocache(): void
  * 画面の部品
  * ------------------------------------------------------------------ */
 
-const MIND_CSS = '*{box-sizing:border-box}body{margin:0;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;color:#12202f;background:#f6f9fb;line-height:1.8}'
-    . 'a{color:#0a7d75}'
-    . 'header.mh{background:#fff;border-bottom:1px solid #e5ebf1}'
+const MIND_HEAD_CSS = 'header.mh{background:#fff;border-bottom:1px solid #e5ebf1}'
     . 'header.mh .in{max-width:1080px;margin:0 auto;padding:10px 16px;display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}'
     . 'header.mh .logo{display:flex;align-items:center;flex:0 0 auto}header.mh .logo img{height:34px;width:auto;max-width:100%;object-fit:contain;display:block}'
     . 'header.mh .brand{font-weight:900;font-size:19px;color:#12202f;text-decoration:none;flex:1 1 0;min-width:0;line-height:1.35;overflow-wrap:anywhere}'
     . 'header.mh .brand small{display:block;font-weight:500;font-size:11px;color:#6b7a86}'
     . 'header.mh .mascot{height:46px;width:auto;object-fit:contain;flex:0 0 auto}'
-    . '@media (max-width:640px){header.mh .logo img{height:26px}header.mh .brand{font-size:16px}header.mh .mascot{height:38px}}'
+    . '@media (max-width:640px){header.mh .logo img{height:26px}header.mh .brand{font-size:16px}header.mh .mascot{height:38px}}';
+const MIND_CSS = '*{box-sizing:border-box}body{margin:0;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;color:#12202f;background:#f6f9fb;line-height:1.8}'
+    . 'a{color:#0a7d75}'
+    . MIND_HEAD_CSS
     . '.wrap{max-width:960px;margin:0 auto;padding:18px 16px 56px}'
     . 'h1{font-size:26px;line-height:1.45;margin:10px 0 8px;overflow-wrap:anywhere}h2{font-size:19px;margin:28px 0 10px}'
     . '.panel{background:#fff;border:1px solid #e3eaef;border-radius:12px;padding:16px 18px;margin:12px 0;overflow-wrap:anywhere}'
@@ -387,6 +388,18 @@ const MIND_CSS = '*{box-sizing:border-box}body{margin:0;font-family:"Hiragino Sa
     . '.warn{display:inline-block;font-size:12px;padding:1px 8px;border-radius:9px;background:#b3261e;color:#fff;white-space:nowrap}'
     . 'footer.mf{border-top:1px solid #e3eaef;color:#5b6b78;font-size:13px;text-align:center;padding:18px 16px;overflow-wrap:anywhere}';
 
+/** 読むページ: 本の CSS（h2・p・a・footer などを直接決めている）に、ヘッダー・ハブ・フッターが引っぱられないように打ち消す */
+const MIND_READ_FIX_CSS = 'header.mh,.mnav,.mhub,footer.mf2{font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif}'
+    . 'header.mh a,.mnav a,.mhub a,footer.mf2 a{word-break:normal}'
+    . 'footer.mf2{text-align:left;padding:0;font-size:14px;color:#12202f;border-top:1px solid #e3eaef;background:#fff;position:relative;z-index:1}'
+    . 'footer.mf2 h2,footer.mf2 h3,.mhub h2,.mhub h3{border:0;padding:0}footer.mf2 p{margin:0}.mkiban p{margin:0 0 12px}'
+    . '.mhub{max-width:760px;margin:0 auto;padding:8px 20px 24px;line-height:1.8;font-size:15.5px}.mhub h2{font-size:19px;margin:28px 0 10px}'
+    . '.mhub .panel{background:#fff;border:1px solid #e3eaef;border-radius:12px;padding:16px 18px;margin:12px 0}.mhub .src{color:#5b6b78;font-size:13.5px}'
+    . '.mhub .ver{display:inline-block;padding:1px 10px;border-radius:999px;background:#0b6fa8;color:#fff;font-weight:800;font-size:12.5px}'
+    . '.mhub .btn{display:inline-block;padding:12px 18px;font-size:15.5px;font-weight:800;color:#fff;background:#0a9a8f;border:0;border-radius:10px;text-decoration:none;text-align:center;max-width:100%}.mhub .btn.buy{background:#e07a00}'
+    . '.mhub-book{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}.mhub-book .c{flex:0 0 120px}.mhub-book .c img{width:100%;height:auto;display:block;border-radius:4px;box-shadow:0 6px 18px rgba(11,60,120,.18)}'
+    . '.mhub-book .t{flex:1 1 260px;min-width:0}.mhub-book .tt{margin:0;font-size:20px;font-weight:900}.mhub-book .st{margin:2px 0 4px;font-weight:700;color:#2d4152}.mhub-book .by{margin:0 0 4px;font-size:14px}'
+    . '.mhub p{margin:0 0 8px}.mhub .mrel a{color:#12202f}';
 /** 自社のサービスへの道（ヘッダーのナビ）。ref はどこから来たかの印（#ref=） */
 const MIND_NAV = [
     ['AI-IT顧問', 'https://exbridge.jp/ai-it-komon.html'],
@@ -556,6 +569,56 @@ function mind_page_home(): void
     mind_foot();
 }
 
+/** 共有（X・コピー）。リンクは本の紹介ページ（読むリンクは渡さない） */
+function mind_share_html(array $b, ?array $v, bool $copy = true): string
+{
+    $canon = mind_abs((string)$b['slug']);
+    $sum = $b['description'] !== '' ? (string)preg_replace('/。.*$/su', '。', preg_replace('/\s+/u', '', $b['description'])) : '';
+    $shareT = '【' . MIND_NAME . '】『' . $b['title'] . '』' . ($v ? '（' . $v['label'] . '）' : '') . ($sum !== '' ? "\n" . $sum : '');
+    return '<div class="mshare"><a target="_blank" rel="noopener" href="https://x.com/intent/post?text=' . rawurlencode($shareT) . '&amp;url=' . rawurlencode($canon) . '">X で共有</a>'
+        . ($copy ? '<button type="button" class="mdcopy" data-t="' . h($shareT . "\n" . $canon) . '">紹介文とリンクをコピー</button>' : '') . '</div>'
+        . (!$copy ? '' : '<script>(function(){document.querySelectorAll(\'.mdcopy\').forEach(function(b){if(b.dataset.on)return;b.dataset.on=1;b.addEventListener(\'click\',function(){navigator.clipboard.writeText(b.getAttribute(\'data-t\')).then(function(){b.textContent=\'コピーしました\';});});});})();</script>');
+}
+function mind_related_html(string $slug, string $ref): string
+{
+    if (empty(MIND_RELATED[$slug])) { return ''; }
+    $o = '<h2>この本のもとになった記事</h2><div class="panel"><ul class="mrel">';
+    foreach (MIND_RELATED[$slug] as [$t, $u]) { $o .= '<li><a href="' . h(mind_ref($u, $ref)) . '">' . h($t) . '</a></li>'; }
+    return $o . '</ul></div>';
+}
+function mind_author_html(string $ref): string
+{
+    return '<h2>著者について</h2><div class="panel mauthor"><img src="https://kurage.exbridge.jp/images/bittensorman.webp" width="400" height="400" loading="lazy" alt="小嶋 篤（BittensorMan）のアイコン">'
+        . '<div class="t"><p style="margin:0 0 4px;font-weight:800">小嶋 篤（株式会社エクスブリッジ 代表取締役）</p>'
+        . '<p style="margin:0 0 8px">1995年から業務システムを作り、いまは名古屋で、AIとシステム開発で社会の課題を解くシステムを開発しています。自社の通販 X-Direct は、この本に書いた「AIシステム基盤」の上で、AIが受注や発注、お客様へのご連絡を進めています。</p>'
+        . '<p style="margin:0" class="src"><a href="' . h(mind_ref('https://x.com/xb_bittensor', $ref)) . '" target="_blank" rel="noopener">X（@xb_bittensor）</a>　<a href="' . h(mind_ref('https://kurage.exbridge.jp/', $ref)) . '">開発しているシステム（Kurage）</a>　<a href="' . h(mind_ref('https://exbridge.jp/profile.html', $ref)) . '">会社概要</a></p></div></div>';
+}
+/** 読むページの終わり: この本について（表紙・書名・副題・著者・紹介ページ・共有）、応援、もとになった記事、著者について */
+function mind_read_hub_html(array $b, array $v, array $r): string
+{
+    $slug = (string)$b['slug'];
+    $cover = mind_public_file($slug, 'cover.jpg') ? mind_url('pub/' . $slug . '/cover.jpg') : '';
+    $o = '<section class="mhub" aria-label="この本について"><h2>この本について</h2><div class="panel mhub-book">'
+        . ($cover !== '' ? '<a class="c" href="' . h(mind_url($slug)) . '"><img src="' . h($cover) . '" width="960" height="1536" loading="lazy" alt="『' . h($b['title']) . '』の表紙"></a>' : '')
+        . '<div class="t"><p class="tt">' . h($b['title']) . '</p>'
+        . ((string)($b['subtitle'] ?? '') !== '' ? '<p class="st">' . h($b['subtitle']) . '</p>' : '')
+        . '<p class="by">' . ((string)($b['author'] ?? '') !== '' ? h($b['author']) . '（著）・' : '') . '株式会社エクスブリッジ　<span class="ver">' . h($v['label']) . '</span></p>'
+        . mind_share_html($b, $v, false)   // 読むページには script を置かない
+        . '<p style="margin:0"><a href="' . h(mind_url($slug)) . '">本の紹介ページ（目次・登録情報）</a></p></div></div>';
+    if ($b['status'] === 'public') {
+        if ($r['kind'] === 'purchase') {
+            $sno = mind_supporter_no((int)$r['id']);
+            $o .= '<div class="panel mhub-cta"><p style="margin:0 0 10px">応援していただき、ありがとうございます。' . ($sno !== '' ? 'あなたは応援者 <b>' . h($sno) . '</b> です。' : '')
+                . h(((int)$v['is_draft'] === 1 ? '完全版（1.0版）が出たあとも、そのあとの改訂版も、' : 'このあとの改訂版も、') . 'このリンクでずっと読めます。') . '</p>'
+                . '<a class="btn buy" href="' . h(mind_url('buy/' . $slug)) . '">応援証明書を見る・もう一口応援する</a></div>';
+        } else {
+            $o .= '<div class="panel mhub-cta"><p style="margin:0 0 6px;font-weight:800">読んでみて、よかったら応援してください</p>'
+                . '<p style="margin:0 0 10px">' . h(mind_forever_text($v)) . '何口でも、何回でも応援できます。</p>'
+                . '<a class="btn buy" href="' . h(mind_url('buy/' . $slug)) . '">この本を応援して購入する（1口 ' . number_format((int)$b['price_yen']) . '円・税込）</a></div>';
+        }
+    }
+    return $o . mind_related_html($slug, 'mind-read-' . $slug) . mind_author_html('mind-read-author') . '</section>';
+}
 /** 買った人が、いつまで・どの版まで読めるかの1文（「版が上がっても」だけでは完全版も読めるか分からないので、版の名前で言う） */
 function mind_forever_text(?array $v): string
 {
@@ -637,11 +700,7 @@ function mind_page_book(string $slug, bool $asHome = false): void
         . '<p class="bk-by">' . ($author !== '' ? '<b>' . h($author) . '</b>（著）・' : '') . '株式会社エクスブリッジ</p>'
         . '<p class="bk-fmt">電子書籍（サイト上で読む）' . ($v ? '　<span class="ver">' . h($v['label']) . '</span>' : '') . '</p>';
     if ($draft) { echo '<p class="src" style="margin:0 0 8px">いまは下書きの版です。書き進めて、同じ場所で完全版（1.0版）にしていきます。</p>'; }
-    $sum = $b['description'] !== '' ? (string)preg_replace('/。.*$/su', '。', preg_replace('/\s+/u', '', $b['description'])) : '';
-    $shareT = '【' . MIND_NAME . '】『' . $b['title'] . '』' . ($v ? '（' . $v['label'] . '）' : '') . ($sum !== '' ? "\n" . $sum : '');
-    echo '<div class="mshare"><a target="_blank" rel="noopener" href="https://x.com/intent/post?text=' . rawurlencode($shareT) . '&amp;url=' . rawurlencode($canon) . '">X で共有</a>'
-        . '<button type="button" id="mdcopy" data-t="' . h($shareT . "\n" . $canon) . '">紹介文とリンクをコピー</button></div>'
-        . '<script>(function(){var b=document.getElementById(\'mdcopy\');if(!b)return;b.addEventListener(\'click\',function(){navigator.clipboard.writeText(b.getAttribute(\'data-t\')).then(function(){b.textContent=\'コピーしました\';});});})();</script>';
+    echo mind_share_html($b, $v);
     if ($b['description'] !== '') { echo '<div class="bk-desc">' . nl2br(h($b['description'])) . '</div>'; }
     echo '</div>';
     // 右: 買う
@@ -674,15 +733,7 @@ function mind_page_book(string $slug, bool $asHome = false): void
     echo '<h2>登録情報</h2><div class="panel" style="padding:4px 18px"><table class="bk-info">';
     foreach ($info as [$k, $val]) { echo '<tr><th>' . h($k) . '</th><td>' . h($val) . '</td></tr>'; }
     echo '</table></div>';
-    if (!empty(MIND_RELATED[$slug])) {
-        echo '<h2>この本のもとになった記事</h2><div class="panel"><ul class="mrel">';
-        foreach (MIND_RELATED[$slug] as [$t, $u]) { echo '<li><a href="' . h(mind_ref($u, 'mind-book-' . $slug)) . '">' . h($t) . '</a></li>'; }
-        echo '</ul></div>';
-    }
-    echo '<h2>著者について</h2><div class="panel mauthor"><img src="https://kurage.exbridge.jp/images/bittensorman.webp" width="400" height="400" loading="lazy" alt="小嶋 篤（BittensorMan）のアイコン">'
-        . '<div class="t"><p style="margin:0 0 4px;font-weight:800">小嶋 篤（株式会社エクスブリッジ 代表取締役）</p>'
-        . '<p style="margin:0 0 8px">1995年から業務システムを作り、いまは名古屋で、AIとシステム開発で社会の課題を解くシステムを開発しています。自社の通販 X-Direct は、この本に書いた「AIシステム基盤」の上で、AIが受注や発注、お客様へのご連絡を進めています。</p>'
-        . '<p style="margin:0" class="src"><a href="' . h(mind_ref('https://x.com/xb_bittensor', 'mind-author')) . '" target="_blank" rel="noopener">X（@xb_bittensor）</a>　<a href="' . h(mind_ref('https://kurage.exbridge.jp/', 'mind-author')) . '">開発しているシステム（Kurage）</a>　<a href="' . h(mind_ref('https://exbridge.jp/profile.html', 'mind-author')) . '">会社概要</a></p></div></div>';
+    echo mind_related_html($slug, 'mind-book-' . $slug) . mind_author_html('mind-author');
     echo '</div>';
     mind_foot();
 }
@@ -764,7 +815,7 @@ function mind_page_read(string $slug): void
         . 'html{background:#fff}body{background:transparent!important}'
         . '.mdbk-wm{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:-1;overflow:hidden}'
         . '.mdbk-wm svg{display:block;width:100%;height:100%}'
-        . '.mdbk-bar{border-bottom:1px solid #e4e7eb;background:#fff;padding:8px 16px;display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;font-size:14px;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;line-height:1.5}'
+        . '.mdbk-bar{position:sticky;top:0;z-index:30;border-bottom:1px solid #e4e7eb;background:#fff;padding:8px 16px;display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;font-size:14px;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;line-height:1.5}'
         . '.mdbk-bar .logo img{height:30px;width:auto;display:block}'
         . '.mdbk-bar .nm{font-weight:800;color:#1f2933;text-decoration:none}'
         . '.mdbk-bar .ver{display:inline-block;padding:1px 10px;border-radius:999px;background:#0b6fa8;color:#fff;font-weight:800;font-size:12.5px;white-space:nowrap}'
@@ -773,15 +824,16 @@ function mind_page_read(string $slug): void
         . '.mdbk-mark{font-size:13px;line-height:1.6;color:#52606d;background:#f5f8fc;border:1px solid #e4e7eb;border-radius:6px;padding:6px 10px;margin:-12px 0 22px;overflow-wrap:anywhere}'
         . '.mdbk-foot{border-top:1px solid #e4e7eb;color:#52606d;font-size:13px;text-align:center;padding:18px 16px;overflow-wrap:anywhere;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif}'
         . 'main img{max-width:100%;height:auto}main table{display:block;overflow-x:auto}main pre{max-width:100%;overflow-x:auto}'
-        . MIND_FOOT_CSS . 'footer.mf2{position:relative;z-index:1}'
-        . '@media print{footer.mf2{display:none}.mdbk-wm{position:fixed;z-index:50}.mdbk-bar a.buy{display:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'
+        . '@media print{footer.mf2,header.mh,.mnav,.mhub{display:none!important}.mdbk-bar{position:static!important}.mdbk-wm{position:fixed;z-index:50}.mdbk-bar a.buy{display:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'
         . '</style></head><body>'
-        . '<div class="mdbk-bar"><a class="logo" href="' . h(mind_url('')) . '"><img src="' . h(MIND_LOGO) . '" width="140" height="30" alt="株式会社エクスブリッジ"></a>'
-        . '<a class="nm" href="' . h(mind_url('')) . '">' . h(MIND_NAME) . '</a>'
+        . mind_header_html()
+        . '<div class="mdbk-bar"><a class="nm" href="' . h(mind_url($slug)) . '">' . h($b['title']) . '</a>'
         . '<span class="ver">' . h($v['label']) . '</span>'
         . '<span class="who">' . h($who) . '（' . $kindJa . '・' . $no . '）の閲覧用</span>'
         . $buy . '</div>'
         . $body
+        . '<style>' . MIND_HEAD_CSS . MIND_FOOT_CSS . MIND_READ_FIX_CSS . '</style>'
+        . mind_read_hub_html($b, $v, $r)
         . '<div class="mdbk-foot">この電子書籍（' . h($v['label']) . '）は、' . h($who) . '（' . $kindJa . '・' . $no . '）の閲覧用です。'
         . '複製・転載・社外への共有はご遠慮ください。'
         . ($r['kind'] === 'purchase' ? '<br>' . ((int)$v['is_draft'] === 1 ? '完全版（1.0版）が出たあとも、そのあとの改訂版も、' : 'このあとの改訂版も、') . 'このリンクでずっと読めます。' : '')

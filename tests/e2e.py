@@ -316,7 +316,12 @@ try:
     wmt = wm.group(0) if wm else ""
     check("透かしに会社名・お名前・版・番号・閲覧日", all(x in wmt for x in (CO, NM + "様", "下書き 0.1版", no, today)), no)
     bar = re.search(r'<div class="mdbk-bar">.*?</div>', h, re.S)
-    check("ヘッダーに版の表示（下書き 0.1版）とロゴ・名前", bool(bar) and "下書き 0.1版" in bar.group(0) and "exbridge-logo.svg" in bar.group(0) and "X-Direct Kurage Mind" in bar.group(0))
+    hd_ = re.search(r'<header class="mh">.*?</nav>', h, re.S)
+    check("上に共通のヘッダー（ロゴ・名前・サービスへのナビ）と、版の帯", bool(hd_) and "exbridge-logo.svg" in hd_.group(0) and "X-Direct Kurage Mind" in hd_.group(0)
+          and "ai-it-komon.html#ref=mind-nav" in hd_.group(0) and bool(bar) and "下書き 0.1版" in bar.group(0))
+    check("終わりにハブ（この本について・共有・もとになった記事・著者・応援）とフッター", 'class="mhub"' in h and "x.com/intent/post" in h and "この本のもとになった記事" in h
+          and "著者について" in h and "読んでみて、よかったら応援してください" in h and 'class="mf2"' in h and "法人番号" in h)
+    check("共有のリンクは紹介ページ（読むリンクを外へ出さない）", re.search(r"x\.com/intent/post[^\"]*k%3D", h) is None and urllib.parse.quote(f"{ORIGIN}/mind/{SLUG}", safe="") in h)
     marks = len(re.findall(r'<p class="mdbk-mark">' + re.escape(f"{CO} {NM}様（招待・{no}）の閲覧用です。下書き 0.1版。"), h))
     check("各章の見出し（h1）の下に1行（h1 の数だけ）", marks == len(re.findall(r"<h1\b", h)) and marks >= 10, f"{marks} 個")
     check("招待の読むページに「この本を応援して購入する」", "この本を応援して購入する" in h and f'href="/mind/buy/{SLUG}"' in h)
