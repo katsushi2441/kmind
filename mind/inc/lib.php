@@ -824,6 +824,7 @@ function mind_page_read(string $slug): void
         . '.mdbk-mark{font-size:13px;line-height:1.6;color:#52606d;background:#f5f8fc;border:1px solid #e4e7eb;border-radius:6px;padding:6px 10px;margin:-12px 0 22px;overflow-wrap:anywhere}'
         . '.mdbk-foot{border-top:1px solid #e4e7eb;color:#52606d;font-size:13px;text-align:center;padding:18px 16px;overflow-wrap:anywhere;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif}'
         . 'main img{max-width:100%;height:auto}main table{display:block;overflow-x:auto}main pre{max-width:100%;overflow-x:auto}'
+        . '@media (max-width:760px){.mdbk-bar{position:static}}'   // スマホでは帯が高くなり本文を隠すので、付いてこさせない
         . '@media print{footer.mf2,header.mh,.mnav,.mhub{display:none!important}.mdbk-bar{position:static!important}.mdbk-wm{position:fixed;z-index:50}.mdbk-bar a.buy{display:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'
         . '</style></head><body>'
         . mind_header_html()
