@@ -768,7 +768,7 @@ const MIND_STORE_CSS = '.mst-head{display:flex;flex-wrap:wrap;gap:10px 16px;alig
     . '.mst .by{margin:0;font-size:12.5px;color:#5b6b78}.mst .rt{margin:2px 0 0;font-size:12.5px;color:#5b6b78}.mst .rt b{color:#e0a100;letter-spacing:1px;font-weight:400}'
     . '.mst .pr{margin:4px 0 0;font-size:17px;font-weight:900;color:#b4232a}.mst .pr small{font-size:11.5px;font-weight:700;color:#5b6b78}'
     . '.mst .tg{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 0}.mst .tg span{font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;background:#eef4f8;color:#2d4152}'
-    . '.mst .tg span.o{background:#fff1e0;color:#a85a00}'
+    . '.mst .tg span.o{background:#fff1e0;color:#a85a00}.mst .tg span.a{background:#0f2a3a;color:#fff}'
     . '.mst-none{display:none;margin:20px 0;color:#5b6b78}'
     . '@media (max-width:640px){.mst{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}.mst-head h1{font-size:22px}.mst-tools input{width:100%}.mst-tools{width:100%}}';
 function mind_page_home(): void
@@ -789,7 +789,7 @@ function mind_page_home(): void
         $cover = mind_public_file($slug, 'cover.jpg') ? mind_url('pub/' . $slug . '/cover.jpg') : '';
         $rv = function_exists('mind_review_summary') ? mind_review_summary($slug) : ['n' => 0, 'avg' => 0];
         $left = mind_left_at_price($b);
-        $tags = '';
+        $tags = !empty(MIND_FEATURE[$slug]) ? '<span class="a">🤖 AI が読める</span>' : '';
         if ($left !== null) { $tags .= $left > 0 ? '<span class="o">先行応援価格・残り' . $left . '本</span>' : '<span>先行応援は終了</span>'; }
         if ($v && (int)$v['is_draft'] === 1) { $tags .= '<span>' . h($v['label']) . '</span>'; }
         elseif ($v) { $tags .= '<span>' . h($v['label']) . '</span>'; }
@@ -798,7 +798,7 @@ function mind_page_home(): void
         $cards .= '<li data-q="' . h($search) . '" data-new="' . $i . '" data-price="' . (int)$b['price_yen'] . '"><a class="c" href="' . h(mind_url($slug)) . '">'
             . '<div class="cv">' . ($cover !== '' ? '<img src="' . h($cover) . '" width="960" height="1536" loading="' . ($i < 6 ? 'eager' : 'lazy') . '" alt="『' . h($b['title']) . '』の表紙">'
                                                   : '<div class="nc">' . h($b['title']) . '</div>')
-            . (!empty(MIND_FEATURE[$slug]) ? '<span class="ai">🤖 AI が読める</span>' : '') . '</div>'
+            . '</div>'
             . '<p class="t">' . h($b['title']) . '</p>'
             . ($sub !== '' ? '<p class="st">' . h($sub) . '</p>' : '')
             . ($author !== '' ? '<p class="by">' . h($author) . '（著）</p>' : '')
