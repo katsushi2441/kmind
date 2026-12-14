@@ -91,12 +91,12 @@ function mind_mcp_panel_html(array $r): string
     if ($k === null) { return ''; }
     $u = mind_mcp_url($k);
     return '<div class="panel mhub-ai"><p style="margin:0 0 6px;font-weight:800">AI と一緒に読む（応援してくださった方だけ）</p>'
-        . '<p style="margin:0 0 8px">お使いの ChatGPT や Claude などに、下の URL を「コネクタ（MCP サーバー）」として足すと、AI がこの本を読めるようになります。「第6章を3行で」「うちの会社なら何から始める？」のように、対話しながら読めます。版ごとに何が変わったか（制作ノート）も AI に聞けます。</p>'
+        . '<p style="margin:0 0 8px">お使いの ChatGPT や Claude などに、下の URL を「コネクタ（MCP サーバー）」として足すと、AI がこの本を読めるようになります。「第3章を3行で」「うちの場合は何から始める？」のように、対話しながら読めます。版ごとに何が変わったか（制作ノート）も AI に聞けます。</p>'
         . '<p style="margin:0 0 4px" class="src">あなた専用の URL（ほかの人に渡さないでください）</p>'
         . '<p style="margin:0 0 8px;padding:8px 10px;background:#f1f5f8;border-radius:8px;font-size:13px;overflow-wrap:anywhere;word-break:break-all;font-family:monospace">' . h($u) . '</p>'
         . '<p style="margin:0 0 4px;font-weight:700">Claude Code に足す（端末で1行）</p>'
         . '<p style="margin:0 0 8px;padding:8px 10px;background:#071a26;color:#e6f2fa;border-radius:8px;font-size:13px;overflow-wrap:anywhere;word-break:break-all;font-family:monospace">' . h('claude mcp add --transport http ' . $r['book_slug'] . ' ' . $u) . '</p>'
-        . '<p style="margin:0 0 8px">足したら、Claude Code に「この本で紹介しているシステムを、うちの会社に入れたい。解説しながら一緒に進めて」のように頼めます。</p>'
+        . '<p style="margin:0 0 8px">足したら、Claude Code に' . h(MIND_FEATURE[$r['book_slug']]['steps'][2][1] ?? '「この本で紹介しているシステムを、うちの会社に入れたい。解説しながら一緒に進めて」') . 'のように頼めます。</p>'
         . '<p style="margin:0" class="src">足し方：ChatGPT は「設定」の「コネクタ（アプリ）」から、Claude は「設定」の「コネクタ」から、カスタムのコネクタとしてこの URL を足します（認証は「なし」）。画面の名前はアプリの版で変わることがあります。AI に渡す本文にも、お名前が入ります。</p></div>';
 }
 

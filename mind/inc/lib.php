@@ -446,6 +446,10 @@ if (!defined('MIND_RELATED')) define('MIND_RELATED', [
         ['カブアンドは赤字？決算を目論見書で読む', 'https://exbridge.jp/vibeblog/2026-11-26-kabuand-akaji-kessan.html'],
         ['カブアンドの株価と上場｜株引換券の原資は料金の上乗せ', 'https://exbridge.jp/vibeblog/2026-11-02-kabuand-kabuka-jojo-shikumi.html'],
     ],
+    'sculta' => [
+        ['AI に部品の3Dを作らせる Sculta 日本語導入キット（記事）', 'https://exbridge.jp/vibeblog/2026-12-11-sculta-ai-cad-nihongo-dounyu-kit.html'],
+        ['Sculta 日本語導入キット（Kurage App Store）', 'https://kappstore.exbridge.jp/app.php?id=4833890acd97c349'],
+    ],
 ]);
 /**
  * 本ごとの売り（紹介ページ・購入ページ・招待の人の読むページで目立たせる）。2026-12-14 ユーザー
@@ -464,6 +468,19 @@ if (!defined('MIND_FEATURE')) define('MIND_FEATURE', [
             ['応援（購入）する', '購入のあとの画面とメールで、あなた専用の URL をお知らせします。'],
             ['Claude Code に1行で足す', 'claude mcp add --transport http {slug} <あなた専用の URL>'],
             ['AI に頼む', '「この本の AI 手順書の仕組みを、うちの会社に入れたい。解説しながら一緒に進めて」'],
+        ],
+        'note' => 'ChatGPT や Claude のアプリにも足せます。本の中を探して読み、要約や解説をしてくれます。',
+    ],
+    // 2026-12-14 ユーザー「Sculta の導入手順とか使いかたとか、解説を電子書籍にできないか？」→ 案「この案でよい」
+    'sculta' => [
+        'title' => 'Claude Code に読ませて、AI と一緒に部品の3D CADデータを作れる本',
+        'value' => ['この本を読ませた AI が、Sculta の導入から、部品の形を書いて STEP・3MF・STL に書き出すところまで、本の手順どおりに一緒に進めます。',
+                    'Sculta はオープンソース（GPL-3.0）です。本と AI があれば、自社で始められます。'],
+        'lead' => 'この本は、AI が読める電子書籍です（MCP 対応）。応援（購入）すると、あなた専用の URL をお渡しします。Claude Code に足せば、AI がこの本を読んで解説しながら、Sculta を入れ、日本語で伝えた寸法から部品の3Dデータを作り、CAD で測れる STEP に書き出す作業を一緒に進められます。',
+        'steps' => [
+            ['応援（購入）する', '購入のあとの画面とメールで、あなた専用の URL をお知らせします。'],
+            ['Claude Code に1行で足す', 'claude mcp add --transport http {slug} <あなた専用の URL>'],
+            ['AI に頼む', '「この本の手順で Sculta を入れて、取付穴が4つある L 字のブラケットを作り、STEP で書き出して」'],
         ],
         'note' => 'ChatGPT や Claude のアプリにも足せます。本の中を探して読み、要約や解説をしてくれます。',
     ],
