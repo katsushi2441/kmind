@@ -1,0 +1,66 @@
+{
+ "feature": {
+  "mcp_name": "codealmanac-book",
+  "title": "Claude Code に読ませて、AI と一緒に CodeAlmanac を導入できる本",
+  "value": [
+   "この本を読ませた AI が、環境の確認から Linux への導入、定期ジョブの確認、CLAUDE.md への指示の追加、日本語の書式での記録まで、一緒に進めます。",
+   "CodeAlmanac はオープンソース（Apache-2.0）です。本と AI があれば、自社で始められます。"
+  ],
+  "lead": "この本は、AI が読める電子書籍です（MCP 対応）。応援（購入）すると、あなた専用の URL をお渡しします。Claude Code に足せば、AI がこの本を読んで解説しながら、CodeAlmanac を Linux に入れ、社内の判断や障害の経緯が日本語の wiki に残るところまでの作業を一緒に進められます。",
+  "steps": [
+   [
+    "応援（購入）する",
+    "購入のあとの画面とメールで、あなた専用の URL をお知らせします。"
+   ],
+   [
+    "Claude Code に1行で足す",
+    "claude mcp add --transport http {slug} <あなた専用の URL>"
+   ],
+   [
+    "AI に頼む",
+    "「この本の手順で CodeAlmanac を入れて、定期ジョブが動いているか確かめて」"
+   ]
+  ],
+  "note": "ChatGPT や Claude のアプリにも足せます。本の中を探して読み、要約や解説をしてくれます。"
+ },
+ "faq": [
+  [
+   "Linux で動きますか？",
+   "公式の CodeAlmanac は macOS だけに対応していましたが、当社が systemd のユーザータイマーで動く仕組みを実装し、本家に PR #73 として送りました。PR が取り込まれる前は、本家のリポジトリにある PR #73 のブランチから入れます。Linux ではテスト568件が通り、実機で入れてから定期ジョブを動かし、取り除くまでを確かめています。どのディストリビューションで確かめたかは、材料に書かれていません。"
+  ],
+  [
+   "何が必要ですか？",
+   "Python 3.12以上、uv、Claude Code または Codex、macOS または systemd で動く Linux です。Python 3.12 が無いときは uv python install 3.12 で入れられます。"
+  ],
+  [
+   "wiki は日本語で書かれますか？",
+   "何もしなければ英語で書かれます。CLAUDE.md の指示文に「almanac への記録は日本語で」と足します。本には、足す指示文の全文と、書いたページを確かめる方法を載せています。"
+  ],
+  [
+   "社内のドキュメントを取り込めますか？",
+   "既存のドキュメントを自動で取り込む機能はありません。知識は AI との会話から集めるか、AI に頼んで決まった書式で書かせます。"
+  ],
+  [
+   "Codex でも使えますか？",
+   "CodeAlmanac は Claude Code と Codex の会話を対象にしています。ただ、この本の手順は Claude Code（--runner claude）で書いていて、Codex での動きは確かめていません。"
+  ],
+  [
+   "この本と『CodeAlmanac日本語導入・運用キット』は何が違いますか？",
+   "本は、なぜそうするのか、どう確かめたのかを説明する解説です。キットは、macOS と Linux の導入手順書、Claude Code とつなぐ手順、日常の操作、日本語 wiki の書式、チーム運用、つまずき集、雛形5点をまとめた一式で、Kurage App Store で販売しています。"
+  ],
+  [
+   "この本を AI に読ませるには？",
+   "購入のあとにお知らせする、あなた専用の URL を使います。Claude Code なら claude mcp add --transport http codealmanac-book <あなた専用の URL> の1行で足せます。ChatGPT や Claude のアプリにも足せます。"
+  ]
+ ],
+ "related": [
+  [
+   "CodeAlmanac日本語導入・運用キット",
+   "https://kappstore.exbridge.jp/app.php?id=b81d730eb535b454"
+  ],
+  [
+   "CodeAlmanacとは？使い方と、macOS 専用だったので Linux 対応を本家に送った話",
+   "https://exbridge.jp/vibeblog/2026-09-03-codealmanac-linux-guide.html"
+  ]
+ ]
+}
