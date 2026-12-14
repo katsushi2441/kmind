@@ -691,7 +691,9 @@ function mind_page_home(): void
 function mind_share_html(array $b, ?array $v, bool $copy = true): string
 {
     $canon = mind_abs((string)$b['slug']);
-    $sum = $b['description'] !== '' ? (string)preg_replace('/。.*$/su', '。', preg_replace('/\s+/u', '', $b['description'])) : '';
+    // 空白は詰める。ただし英字どうしの間（Claude Code など）は1つ残す
+    $flat = preg_replace('/\s+/u', '', (string)preg_replace('/(?<=[!-~])\s+(?=[!-~])/u', "\x01", $b['description']));
+    $sum = $b['description'] !== '' ? str_replace("\x01", ' ', (string)preg_replace('/。.*$/su', '。', $flat)) : '';
     $shareT = '【' . MIND_NAME . '】『' . $b['title'] . '』' . ($v ? '（' . $v['label'] . '）' : '') . ($sum !== '' ? "\n" . $sum : '');
     return '<div class="mshare"><a target="_blank" rel="noopener" href="https://x.com/intent/post?text=' . rawurlencode($shareT) . '&amp;url=' . rawurlencode($canon) . '">X で共有</a>'
         . ($copy ? '<button type="button" class="mdcopy" data-t="' . h($shareT . "\n" . $canon) . '">紹介文とリンクをコピー</button>' : '') . '</div>'
