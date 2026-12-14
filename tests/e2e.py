@@ -261,6 +261,10 @@ try:
     # ---------------------------------------------------------------- 紹介ページ
     for path in ("/mind/", f"/mind/{SLUG}"):
         st, hd, h = get(path)
+        if path == "/mind/":   # 一覧は電子書籍ストアの形（表紙・書名・価格・版。購入は本の紹介ページで）2026-12-15
+            check("一覧 /mind/: 200・表紙・書名・版・価格（税込）・本へのリンク・ItemList", st == 200 and TITLE in h and "下書き 0.1版" in h and "3,000円" in h and "（税込）" in h
+                  and f'href="/mind/{SLUG}"' in h and f'/mind/pub/{SLUG}/cover.jpg' in h and '"@type":"ItemList"' in h and 'class="mst"' in h, f"HTTP {st}")
+            continue
         check(f"紹介 {path}: 200・書名・版・価格（税込）・購入ボタン", st == 200 and TITLE in h and "下書き 0.1版" in h and "3,000円" in h and "（税込）" in h
               and "応援して購入する" in h and f'href="/mind/buy/{SLUG}"' in h, f"HTTP {st}")
         if path != "/mind/":   # 本が2冊（試験の別の本）あるので /mind/ は一覧。1冊ならその本の紹介になる

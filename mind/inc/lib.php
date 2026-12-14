@@ -751,6 +751,26 @@ function mind_buy_button(array $b, string $label = 'この本を応援して購�
  * 紹介ページ（/mind/ と /mind/<slug>）。検索に出してよい。本文は出さない
  * ------------------------------------------------------------------ */
 
+/** 一覧（電子書籍ストアの商品一覧の形）。2026-12-15 ユーザー「表紙の画像つけたい。kappstoreの日本語キットをすべて電子書籍化するので量が増える。電子書籍ストアの商品一覧のようなデザインがいい」 */
+const MIND_STORE_CSS = '.mst-head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;justify-content:space-between;margin:6px 0 14px}'
+    . '.mst-head h1{margin:0;font-size:26px}.mst-lead{margin:4px 0 0;color:#3c4a55;font-size:14.5px;max-width:640px}'
+    . '.mst-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mst-tools input,.mst-tools select{font:inherit;font-size:14.5px;padding:8px 12px;border:1px solid #cfdbe3;border-radius:10px;background:#fff;color:#12202f}'
+    . '.mst-tools input{width:220px;max-width:100%}.mst-count{color:#5b6b78;font-size:13.5px}'
+    . '.mst{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:22px 18px;margin:0;padding:0;list-style:none}'
+    . '.mst li{min-width:0}.mst a.c{display:block;text-decoration:none;color:#12202f}'
+    . '.mst .cv{position:relative;aspect-ratio:5/8;border-radius:4px;overflow:hidden;background:#e9eff3;box-shadow:0 6px 16px rgba(11,60,120,.16);transition:transform .15s,box-shadow .15s}'
+    . '.mst a.c:hover .cv{transform:translateY(-3px);box-shadow:0 12px 26px rgba(11,60,120,.24)}'
+    . '.mst .cv img{width:100%;height:100%;object-fit:cover;display:block}'
+    . '.mst .cv .nc{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:14px;text-align:center;font-weight:900;font-size:16px;line-height:1.5;color:#fff;background:linear-gradient(160deg,#0b6fa8,#0a9a8f)}'
+    . '.mst .ai{position:absolute;left:6px;top:6px;padding:2px 8px;border-radius:999px;background:rgba(15,42,58,.86);color:#fff;font-size:11.5px;font-weight:800}'
+    . '.mst .t{margin:10px 0 2px;font-size:15px;font-weight:800;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
+    . '.mst .st{margin:0 0 4px;font-size:12.5px;color:#4a5a66;line-height:1.55;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
+    . '.mst .by{margin:0;font-size:12.5px;color:#5b6b78}.mst .rt{margin:2px 0 0;font-size:12.5px;color:#5b6b78}.mst .rt b{color:#e0a100;letter-spacing:1px;font-weight:400}'
+    . '.mst .pr{margin:4px 0 0;font-size:17px;font-weight:900;color:#b4232a}.mst .pr small{font-size:11.5px;font-weight:700;color:#5b6b78}'
+    . '.mst .tg{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 0}.mst .tg span{font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;background:#eef4f8;color:#2d4152}'
+    . '.mst .tg span.o{background:#fff1e0;color:#a85a00}'
+    . '.mst-none{display:none;margin:20px 0;color:#5b6b78}'
+    . '@media (max-width:640px){.mst{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}.mst-head h1{font-size:22px}.mst-tools input{width:100%}.mst-tools{width:100%}}';
 function mind_page_home(): void
 {
     $books = mind_books(true);
@@ -758,20 +778,60 @@ function mind_page_home(): void
         mind_page_book($books[0]['slug'], true);
         return;
     }
-    mind_head(MIND_NAME . '｜電子書籍の制作を応援する', [
-        'desc' => MIND_NAME . ' は、電子書籍の制作を応援する場所です。書き進めている下書きの版から読めて、応援した人は完全版になっても読み続けられます。',
+    // 新しい本から並べる（同じ日なら slug 順）
+    usort($books, fn($a, $b) => strcmp((string)$b['created_at'], (string)$a['created_at']) ?: strcmp((string)$a['slug'], (string)$b['slug']));
+    $items = []; $cards = '';
+    foreach ($books as $i => $b) {
+        $slug = (string)$b['slug'];
+        $v = mind_latest($slug);
+        $sub = trim((string)($b['subtitle'] ?? ''));
+        $author = trim((string)($b['author'] ?? ''));
+        $cover = mind_public_file($slug, 'cover.jpg') ? mind_url('pub/' . $slug . '/cover.jpg') : '';
+        $rv = function_exists('mind_review_summary') ? mind_review_summary($slug) : ['n' => 0, 'avg' => 0];
+        $left = mind_left_at_price($b);
+        $tags = '';
+        if ($left !== null) { $tags .= $left > 0 ? '<span class="o">先行応援価格・残り' . $left . '本</span>' : '<span>先行応援は終了</span>'; }
+        if ($v && (int)$v['is_draft'] === 1) { $tags .= '<span>' . h($v['label']) . '</span>'; }
+        elseif ($v) { $tags .= '<span>' . h($v['label']) . '</span>'; }
+        if ($v && (int)$v['is_draft'] === 1 && mind_invite_open($b)) { $tags .= '<span>招待で試し読み</span>'; }
+        $search = mb_strtolower($b['title'] . ' ' . $sub . ' ' . $author . ' ' . mb_substr((string)$b['description'], 0, 300));
+        $cards .= '<li data-q="' . h($search) . '" data-new="' . $i . '" data-price="' . (int)$b['price_yen'] . '"><a class="c" href="' . h(mind_url($slug)) . '">'
+            . '<div class="cv">' . ($cover !== '' ? '<img src="' . h($cover) . '" width="960" height="1536" loading="' . ($i < 6 ? 'eager' : 'lazy') . '" alt="『' . h($b['title']) . '』の表紙">'
+                                                  : '<div class="nc">' . h($b['title']) . '</div>')
+            . (!empty(MIND_FEATURE[$slug]) ? '<span class="ai">🤖 AI が読める</span>' : '') . '</div>'
+            . '<p class="t">' . h($b['title']) . '</p>'
+            . ($sub !== '' ? '<p class="st">' . h($sub) . '</p>' : '')
+            . ($author !== '' ? '<p class="by">' . h($author) . '（著）</p>' : '')
+            . ($rv['n'] > 0 ? '<p class="rt"><b>' . mind_stars((float)$rv['avg']) . '</b> ' . h(number_format((float)$rv['avg'], 1)) . '（' . (int)$rv['n'] . '件）</p>' : '')
+            . '<p class="pr">' . number_format((int)$b['price_yen']) . '円<small>（税込）</small></p>'
+            . ($tags !== '' ? '<div class="tg">' . $tags . '</div>' : '')
+            . '</a></li>';
+        $items[] = ['@type' => 'ListItem', 'position' => $i + 1, 'url' => mind_abs($slug), 'name' => $b['title']];
+    }
+    $n = count($books);
+    mind_head('電子書籍の一覧｜' . MIND_NAME . '（AI が読める電子書籍・MCP 対応）', [
+        'desc' => MIND_NAME . ' の電子書籍の一覧です。どの本も AI が読める（MCP 対応）ので、Claude Code に読ませると、本に書いた手順を AI が説明しながら一緒に進めます。書き進めている下書きの版から購入でき、完全版になっても読み続けられます。',
         'canonical' => mind_abs(''),
+        'jsonld' => ['@context' => 'https://schema.org', '@type' => 'ItemList', 'name' => MIND_NAME . ' の電子書籍', 'numberOfItems' => $n, 'itemListElement' => $items],
     ]);
-    echo '<div class="wrap"><h1>' . h(MIND_NAME) . '</h1>';
-    if (!$books) { echo '<div class="panel">まだ本がありません。</div>'; }
-    foreach ($books as $b) {
-        $v = mind_latest($b['slug']);
-        echo '<div class="panel"><h2 style="margin:0 0 6px"><a href="' . h(mind_url($b['slug'])) . '">' . h($b['title']) . '</a></h2>'
-            . ($v ? '<p style="margin:0 0 6px"><span class="ver">' . h($v['label']) . '</span></p>' : '')
-            . ($b['description'] !== '' ? '<p style="margin:0 0 10px">' . nl2br(h($b['description'])) . '</p>' : '')
-            . '<p style="margin:0 0 10px">' . mind_price_html($b) . '</p>' . mind_buy_button($b) . '</div>';
+    echo '<style>' . MIND_STORE_CSS . '</style><div class="wrap" style="max-width:1120px">'
+        . '<div class="mst-head"><div><h1>電子書籍</h1><p class="mst-lead">どの本も AI が読めます（MCP 対応）。購入して Claude Code に読ませると、本に書いた手順を、AI が説明しながら一緒に進めます。</p></div>';
+    if ($n > 0) {
+        echo '<div class="mst-tools"><input type="search" id="mstq" placeholder="書名・ことばで探す" aria-label="書名・ことばで探す">'
+            . '<select id="msts" aria-label="並べ方"><option value="new">新しい順</option><option value="low">安い順</option><option value="high">高い順</option></select>'
+            . '<span class="mst-count" id="mstn">' . $n . '冊</span></div>';
     }
     echo '</div>';
+    if (!$books) { echo '<div class="panel">まだ本がありません。</div>'; }
+    else {
+        echo '<ul class="mst" id="mstl">' . $cards . '</ul><p class="mst-none" id="mst0">見つかりませんでした。ほかのことばで探してください。</p>'
+            . '<script>(function(){var q=document.getElementById("mstq"),s=document.getElementById("msts"),l=document.getElementById("mstl"),c=document.getElementById("mstn"),z=document.getElementById("mst0");'
+            . 'function run(){var w=q.value.trim().toLowerCase().split(/\s+/).filter(Boolean),k=0,a=[].slice.call(l.children);'
+            . 'a.sort(function(x,y){var v=s.value;return v==="low"?x.dataset.price-y.dataset.price:v==="high"?y.dataset.price-x.dataset.price:x.dataset.new-y.dataset.new;}).forEach(function(e){l.appendChild(e);'
+            . 'var ok=w.every(function(t){return e.dataset.q.indexOf(t)>=0;});e.style.display=ok?"":"none";if(ok)k++;});c.textContent=k+"冊";z.style.display=k?"none":"block";}'
+            . 'q.addEventListener("input",run);s.addEventListener("change",run);})();</script>';
+    }
+    echo '<p class="src" style="margin:26px 0 0"><a href="' . h(mind_url('help')) . '">ご利用案内（応援のしくみ・AI と一緒に読む）</a></p></div>';
     mind_foot();
 }
 
