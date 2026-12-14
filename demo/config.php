@@ -21,7 +21,7 @@ define('MIND_MAIL_FROM', 'info@exbridge.jp');
 define('MIND_MAIL_BCC', '');
 define('MIND_PUBLISHER', '株式会社エクスブリッジ');
 define('MIND_PUBLISHER_URL', 'https://exbridge.jp/');
-define('MIND_OPERATOR', 'Kurage Mind-Store 見本・株式会社エクスブリッジ');
+define('MIND_OPERATOR', '株式会社エクスブリッジ（見本）');
 define('MIND_LEGAL_URL', 'https://kurage.exbridge.jp/tokusho.php');
 define('MIND_LOGO', '/kmind/assets/exbridge-logo.svg');
 define('MIND_MASCOT', '/kmind/assets/kurage-mascot.webp');
