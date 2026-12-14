@@ -586,6 +586,10 @@ const MIND_FOOT_CSS = '.mnav{background:#0f2a3a}.mnav .in{max-width:1080px;margi
     . '.mkiban .tx{flex:1 1 280px;min-width:0}.mkiban .k{margin:0 0 4px;font-size:12px;font-weight:800;letter-spacing:.08em;color:#0a8f85}'
     . '.mkiban h2{margin:0 0 8px;font-size:19px;line-height:1.45}.mkiban p{margin:0 0 12px}'
     . '.mkiban .b{display:inline-block;margin:0 8px 8px 0;padding:9px 13px;border-radius:10px;border:2px solid #0a8f85;color:#0a8f85;background:#fff;font-weight:700;text-decoration:none}.mkiban .b.p{background:#0a8f85;color:#fff}'
+    . '.mkit{padding:16px 18px;border:2px solid #0a8f85;border-radius:12px;background:#f2fbf9;margin:18px 0 8px}'
+    . '.mkit .k{margin:0 0 4px;font-size:12px;font-weight:800;letter-spacing:.08em;color:#0a8f85}.mkit h2{margin:0 0 8px;font-size:19px;line-height:1.45;border:0;padding:0}'
+    . '.mkit p{margin:0 0 10px;line-height:1.85}.mkit .kn{font-weight:800;color:#12202f}'
+    . '.mkit .b{display:inline-block;padding:10px 16px;border-radius:10px;border:2px solid #0a8f85;font-weight:800;text-decoration:none;max-width:100%}.mkit .b.p{background:#0a8f85;color:#fff}'
     . '.mcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 24px;margin:0 0 18px}'
     . '.mcols h3{font-size:14px;margin:0 0 4px;color:#0f7a6c}.mcols ul{list-style:none;margin:0;padding:0}.mcols li{margin:3px 0}.mcols a{color:#12202f}'
     . '.mco{border-top:1px solid #e3eaef;padding-top:14px;color:#3c4a55;font-size:13px}.mco b{color:#12202f}'
@@ -903,6 +907,35 @@ function mind_related_html(string $slug, string $ref): string
     foreach (mind_related_of($slug) as [$t, $u]) { $o .= '<li><a href="' . h(mind_ref($u, $ref)) . '">' . h($t) . '</a></li>'; }
     return $o . '</ul></div>';
 }
+/** その本のもとになったキット（関連記事のうち Kurage App Store の商品ページ）。無ければ null */
+function mind_kit_of(string $slug): ?array
+{
+    foreach (mind_related_of($slug) as [$t, $u]) {
+        if (preg_match('#^https://kappstore\.exbridge\.jp/app\.php\?id=[0-9a-f]{16}$#', (string)$u)) {
+            return [preg_replace('/（Kurage App Store）$/u', '', (string)$t), (string)$u];
+        }
+    }
+    return null;
+}
+/**
+ * 本の紹介ページから、もとになったキットの商品ページへ案内する枠。2026-12-15 ユーザー
+ * 「各OSSの電子書籍の商品ページからも、各OSSのキットのkappstoreのページへ誘導するようにしよう」。値段は書かない（kappstore で変わる）
+ */
+function mind_kit_html(string $slug): string
+{
+    $k = mind_kit_of($slug);
+    if (!$k) { return ''; }
+    return '<section class="mkit" id="kit"><div class="tx"><p class="k">日本語導入キット（Kurage App Store）</p>'
+        . '<h2>この本のもとになった、日本語導入キット</h2>'
+        . '<p>この本は、導入の手順と使い方の解説です。キットは、当社が実機で確かめた版に合わせた設定ファイル・スクリプト・ひな形などの一式で、Kurage App Store で販売しています。本で流れをつかみ、キットを使って御社のサーバーに入れていけます。</p>'
+        . '<p class="kn">' . h($k[0]) . '</p>'
+        . '<a class="b p" href="' . h(mind_ref($k[1], 'mind-kit-' . $slug)) . '">キットのページを見る（Kurage App Store）</a></div></section>';
+}
+/** 買う欄の下の小さな案内（キットの枠へ飛ぶ） */
+function mind_kit_link(string $slug): string
+{
+    return mind_kit_of($slug) ? '<p class="src" style="margin:6px 0 0"><a href="#kit">この本のもとになった日本語導入キット</a></p>' : '';
+}
 function mind_author_html(string $ref): string
 {
     if (is_string(MIND_AUTHOR_HTML)) { return MIND_AUTHOR_HTML; }
@@ -1056,8 +1089,10 @@ function mind_page_book(string $slug, bool $asHome = false): void
             . '<a class="btn" style="width:100%" href="' . h(mind_url('invite/' . $slug)) . '">招待を申し込む</a>';
     }
     echo '<p class="src" style="margin:12px 0 0">' . (mind_invite_open($b) ? '招待のリンクやご購入のリンクをお持ちの方は、そのリンクから開いてください。' : 'この本は、購入した方だけがお読みいただけます。ご購入のリンクをお持ちの方は、そのリンクから開いてください。') . '</p>'
-        . '<p class="src" style="margin:6px 0 0"><a href="' . h(mind_url('help')) . '">ご利用案内（応援のしくみ・AI と一緒に読む）</a></p></div>';
+        . '<p class="src" style="margin:6px 0 0"><a href="' . h(mind_url('help')) . '">ご利用案内（応援のしくみ・AI と一緒に読む）</a></p>'
+        . mind_kit_link($slug) . '</div>';
     echo '</div>';   // .bk
+    echo mind_kit_html($slug);
     echo mind_feature_html($slug);
     echo mind_benefits_html($b, $v);
     if ($toc) {
