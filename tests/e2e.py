@@ -587,6 +587,83 @@ try:
     check("紹介ページの版も 1.0版 に", st == 200 and "1.0版" in h and PHRASE not in h)
     shot("read-purchase-1.0", read_url(SLUG, pur), pdf=True)
 
+    # ---------------------------------------------------------------- 購入した人専用の MCP（AI と一緒に読む）
+    def mcp(key, payload, method="POST", raw=None):
+        st, hd, b = req(method, f"/mind/mcp/{key}", body=raw if raw is not None else (json.dumps(payload) if payload is not None else None),
+                        headers={"Content-Type": "application/json", "Accept": "application/json, text/event-stream"})
+        try:
+            j = json.loads(b) if b else None
+        except ValueError:
+            j = None
+        return st, j, hd
+    def call(key, name, args=None, i=9):
+        st, j, _ = mcp(key, {"jsonrpc": "2.0", "id": i, "method": "tools/call", "params": {"name": name, "arguments": args or {}}})
+        r = (j or {}).get("result") or {}
+        return st, r.get("isError"), "".join(c.get("text", "") for c in r.get("content", []))
+    st, _, h = get(read_url(SLUG, pur))
+    mk = re.search(rf"{re.escape(ORIGIN)}/mind/mcp/([a-f0-9]{{40}})", h)
+    check("MCP: 購入した人の読むページに「AI と一緒に読む」と専用の URL", st == 200 and "AI と一緒に読む" in h and bool(mk))
+    check("MCP: 読むページに script を置かないまま", "<script" not in h.lower())
+    mkey = mk.group(1) if mk else "0" * 40
+    st, _, h = get(f"/mind/buy/{SLUG}/done?session_id={sid1}")
+    check("MCP: 購入のあとの画面にも同じ URL", f"/mind/mcp/{mkey}" in h)
+    st, _, h = get(read_url(SLUG, row.split("|")[0]))
+    check("MCP: 招待の人には出さない（鍵も作らない）", "/mind/mcp/" not in h and q1("SELECT COUNT(*) FROM readers WHERE kind='invite' AND mcp_key IS NOT NULL AND mcp_key<>''") == 0)
+    st, j, _ = mcp(mkey, None, method="GET")
+    check("MCP: GET は 405", st == 405, f"HTTP {st}")
+    st, j, _ = mcp("1" * 40, {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+    check("MCP: 知らない鍵は 401", st == 401, f"HTTP {st}")
+    st, j, _ = mcp(mkey, None, raw="{not json")
+    check("MCP: JSON でなければ 400", st == 400, f"HTTP {st}")
+    st, j, hd = mcp(mkey, {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}})
+    res = (j or {}).get("result") or {}
+    check("MCP: initialize（版・tools・instructions に書名）", st == 200 and res.get("protocolVersion") == "2025-06-18" and "tools" in res.get("capabilities", {})
+          and TITLE in res.get("instructions", "") and "noindex" in ",".join(hget(hd, "X-Robots-Tag")), f"HTTP {st}")
+    st, j, _ = mcp(mkey, {"jsonrpc": "2.0", "method": "notifications/initialized"})
+    check("MCP: 通知は 202", st == 202, f"HTTP {st}")
+    st, j, _ = mcp(mkey, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+    names = [t["name"] for t in ((j or {}).get("result") or {}).get("tools", [])]
+    check("MCP: tools/list に5つの道具", names == ["book_info", "table_of_contents", "read_section", "search", "version_changes"], str(names))
+    st, err, tx = call(mkey, "book_info")
+    check("MCP: book_info（書名・いまの版・読んでいる人）", st == 200 and not err and TITLE in tx and "1.0版" in tx and NM in tx, tx[:120])
+    st, err, toc = call(mkey, "table_of_contents")
+    ids = re.findall(r"^\s*(c[0-9a-z_-]+)\t", toc, re.M)
+    check("MCP: 目次に章と節の id", st == 200 and not err and len(ids) >= 10, f"{len(ids)} 件")
+    st, err, tx = call(mkey, "search", {"query": PHRASE})
+    hid = re.search(r"^(c[0-9a-z_-]+)\t", tx, re.M)
+    check("MCP: search で本文の言葉が当たる", st == 200 and not err and bool(hid), tx[:160])
+    st, err, tx = call(mkey, "read_section", {"id": hid.group(1) if hid else "x"})
+    check("MCP: read_section の頭にお名前（ご購入・番号）と版・本文", st == 200 and not err and tx.startswith("【X-Direct Kurage Mind】") and NM in tx[:120]
+          and f"No.{pur_id:05d}" in tx[:160] and PHRASE in tx, tx[:160])
+    chap = [i for i in ids if "-" not in i]
+    st, err, tx = call(mkey, "read_section", {"id": chap[0] if chap else "x"})
+    check("MCP: 章の id で章を読める", st == 200 and not err and len(tx) > 200)
+    st, err, tx = call(mkey, "read_section", {"id": "nope"})
+    check("MCP: 無い id は isError", err is True and "ありません" in tx)
+    st, err, tx = call(mkey, "search", {"query": "zzzzこの言葉は無い"})
+    check("MCP: 見つからないときは見つからないと返す", not err and "見つかりませんでした" in tx)
+    st, err, tx = call(mkey, "version_changes")
+    check("MCP: version_changes（0.1 と 1.0 の2つの版）", not err and "下書き 0.1版" in tx and "1.0版" in tx and "最初の版" in tx, tx[:200])
+    st, j, _ = mcp(mkey, [{"jsonrpc": "2.0", "id": 21, "method": "ping"}, {"jsonrpc": "2.0", "id": 22, "method": "tools/list"}])
+    check("MCP: 一括の呼び出し", st == 200 and isinstance(j, list) and [x.get("id") for x in j] == [21, 22])
+    st, j, _ = mcp(mkey, {"jsonrpc": "2.0", "id": 3, "method": "nope/x"})
+    check("MCP: 無い呼び出しは -32601", ((j or {}).get("error") or {}).get("code") == -32601)
+    check("MCP: 呼び出しを記録（mcp_calls）", q1("SELECT COUNT(*) FROM mcp_calls WHERE reader_id=? AND method='tools/call'", pur_id) >= 8)
+    with db() as c:
+        c.execute("INSERT INTO mcp_calls (reader_id,book_slug,method,tool,arg,chars,ok,ip,ua,called_at) VALUES (?,?,?,?,?,?,?,?,?,datetime('now','localtime'))",
+                  (pur_id, SLUG, "tools/call", "read_section", "{}", 400000, 1, "127.0.0.1", "test"))
+    st, err, tx = call(mkey, "book_info")
+    check("MCP: 24時間の上限を超えたら isError", err is True and "上限" in tx, tx[:80])
+    with db() as c:
+        c.execute("DELETE FROM mcp_calls WHERE chars=400000")
+        c.execute("UPDATE readers SET revoked=1 WHERE id=?", (pur_id,))
+    st, j, _ = mcp(mkey, {"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+    check("MCP: 取り消したら 401", st == 401, f"HTTP {st}")
+    with db() as c:
+        c.execute("UPDATE readers SET revoked=0 WHERE id=?", (pur_id,))
+    st, j, _ = mcp(mkey, {"jsonrpc": "2.0", "id": 1, "method": "ping"})
+    check("MCP: 戻せばまた使える・鍵は同じ", st == 200 and q1("SELECT mcp_key FROM readers WHERE id=?", pur_id) == mkey)
+
     # ---------------------------------------------------------------- 管理画面の一覧と IP の印
     with db() as c:
         for i in range(5):
