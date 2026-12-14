@@ -1,0 +1,70 @@
+{
+ "feature": {
+  "mcp_name": "pdfmathtranslate-book",
+  "title": "Claude Code に読ませて、AI と一緒に PDFMathTranslate を導入できる本",
+  "value": [
+   "この本を読ませた AI が、依存を固定した導入から、社内のローカルLLM への接続、思考型モデルの修正、一括翻訳と品質チェック、画面を社内だけに開く設定まで、一緒に進めます。",
+   "PDFMathTranslate はオープンソース（AGPL-3.0）です。本と AI があれば、自社で始められます。"
+  ],
+  "lead": "この本は、AI が読める電子書籍です（MCP 対応）。応援（購入）すると、あなた専用の URL をお渡しします。Claude Code に足せば、AI がこの本を読んで解説しながら、PDFMathTranslate を自社のサーバーに入れ、英語の PDF を社外に出さずに日本語で読めるようにするところまでの作業を一緒に進められます。",
+  "steps": [
+   [
+    "応援（購入）する",
+    "購入のあとの画面とメールで、あなた専用の URL をお知らせします。"
+   ],
+   [
+    "Claude Code に1行で足す",
+    "claude mcp add --transport http {slug} <あなた専用の URL>"
+   ],
+   [
+    "AI に頼む",
+    "「この本の手順で PDFMathTranslate を入れて、社内の Ollama につないで1ページ訳して」"
+   ]
+  ],
+  "note": "ChatGPT や Claude のアプリにも足せます。本の中を探して読み、要約や解説をしてくれます。"
+ },
+ "faq": [
+  [
+   "どんなサーバーに入れられますか？",
+   "キットの手順書が前提にしているのは、Python 3.10 以上が動く Linux のサーバー1台で、ディスクの空きは5GB程度です。当社が確かめたのは、pdf2zh 1.9.11 を Python 3.10 の venv で入れた形です。Docker の形、Windows や Mac で動かす形は、この本では確かめていません。"
+  ],
+  [
+   "文書は本当に社外に出ませんか？",
+   "社外に出るかどうかは、選ぶ翻訳エンジンで決まります。社内のサーバーの Ollama（ローカルLLM）か、ネットワークに出ない Argos Translate を選べば、本文は社内で訳されます。何も指定しないと Google 翻訳に送られるので、本では機密の区分から使えるエンジンを決める表と、指定の仕方を書いています。"
+  ],
+  [
+   "GPU が無くても使えますか？",
+   "CPU だけで動く Argos Translate（MIT ライセンス）を使えます。ただし当社の比較では、「Transformer」を「トランス」と訳すなど、固有名詞と専門用語が崩れやすくなりました。GPU のあるサーバーがあれば、社内のローカルLLM で訳す形をキットは勧めています。"
+  ],
+  [
+   "どれくらいの速さで訳せますか？",
+   "当社の実測では、数式と表のある英語の論文15ページを、GPU 1枚のローカルLLM（gemma4 12B・並列4）で179秒、1ページ11秒で日本語にしました。思考型のモデルは既定のままだと1ページ81秒かかり、本の手順で修正を当てると14秒になりました。"
+  ],
+  [
+   "スキャンした PDF も訳せますか？",
+   "文字の入っていない、画像だけの PDF は訳せません。先に OCR で文字を付ける必要があります。本では、pdftotext で文字が取れるかを見て見分ける方法を書いています。OCR で文字を付けた PDF を訳した結果は、確かめていません。"
+  ],
+  [
+   "この本と『PDFMathTranslate 日本語導入・運用キット』は何が違いますか？",
+   "本は、なぜそうするのか、どう確かめたのかを説明する解説です。キットは、手順書8章、棚卸し表・翻訳エンジン選定表・用語集などのテンプレート5点、systemd と nginx の設定、導入・思考型モデルの修正・一括翻訳・用語集つきの翻訳・品質チェックのスクリプト5本、Docker の設定をまとめた一式で、Kurage App Store で販売しています。"
+  ],
+  [
+   "この本を AI に読ませるには？",
+   "購入のあとにお知らせする、あなた専用の URL を使います。Claude Code なら claude mcp add --transport http pdfmathtranslate-book <あなた専用の URL> の1行で足せます。ChatGPT や Claude のアプリにも足せます。"
+  ]
+ ],
+ "related": [
+  [
+   "英語PDFを社外に出さず日本語で読む（PDFMathTranslate 日本語導入・運用キット）",
+   "https://kappstore.exbridge.jp/app.php?id=8adb859f30cb8cc5"
+  ],
+  [
+   "英語PDFを社外に出さずに日本語で読む（PDFMathTranslate を自社サーバーに立てて15ページを3分で訳した実測と、思考型モデルの罠）",
+   "https://exbridge.jp/vibeblog/2026-09-04-pdf-translation-selfhosted.html"
+  ],
+  [
+   "PDFMathTranslate を日本語で導入・カスタマイズ（2日で御社の要件に合わせる）",
+   "https://exbridge.jp/vibeblog/2026-12-06-pdfmathtranslate-nihongo-customize-2days.html"
+  ]
+ ]
+}
