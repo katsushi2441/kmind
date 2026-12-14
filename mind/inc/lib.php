@@ -473,7 +473,7 @@ function mind_footer_html(string $ref = 'mind-foot'): string
         . $L('AI-IT顧問', 'https://exbridge.jp/ai-it-komon.html') . $L('AI-SNS顧問', 'https://exbridge.jp/ai-sns-komon.html')
         . $L('AI業務システムを2日で作る', 'https://kappstore.exbridge.jp/ai-2days') . $L('Kurage App Store（業務システム）', 'https://kappstore.exbridge.jp/')
         . $L('AIでできること', 'https://exbridge.jp/ai-system/') . $L('システム開発 名古屋', 'https://exbridge.jp/system-kaihatsu-nagoya.html') . '</ul></div>'
-        . '<div><h3>読む</h3><ul>' . $bookLinks
+        . '<div><h3>読む</h3><ul>' . $bookLinks . '<li><a href="' . h(mind_url('help')) . '">' . h(MIND_NAME) . ' のご利用案内</a></li>'
         . $L('電子書籍の紹介と目次', 'https://exbridge.jp/vibeblog/2026-12-11-ai-system-kiban-ebook.html')
         . $L('バイブコーディング的仕事ブログ', 'https://exbridge.jp/vibeblog/') . $L('AI OSS技術解説', 'https://exbridge.jp/vibeblog/oss.html')
         . $L('業務OSSカタログ', 'https://kurage.exbridge.jp/oss/') . '</ul></div>'
@@ -611,7 +611,8 @@ function mind_read_hub_html(array $b, array $v, array $r): string
             $o .= '<div class="panel mhub-cta"><p style="margin:0 0 10px">応援していただき、ありがとうございます。' . ($sno !== '' ? 'あなたは応援者 <b>' . h($sno) . '</b> です。' : '')
                 . h(((int)$v['is_draft'] === 1 ? '完全版（1.0版）が出たあとも、そのあとの改訂版も、' : 'このあとの改訂版も、') . 'このリンクでずっと読めます。') . '</p>'
                 . '<a class="btn buy" href="' . h(mind_url('buy/' . $slug)) . '">応援証明書を見る・もう一口応援する</a></div>'
-                . mind_mcp_panel_html($r);
+                . mind_mcp_panel_html($r)
+                . mind_review_form_html($b, $v, $r);
         } else {
             $o .= '<div class="panel mhub-cta"><p style="margin:0 0 6px;font-weight:800">読んでみて、よかったら応援してください</p>'
                 . '<p style="margin:0 0 10px">' . h(mind_forever_text($v)) . '何口でも、何回でも応援できます。</p>'
@@ -683,6 +684,7 @@ function mind_page_book(string $slug, bool $asHome = false): void
     if ($author !== '') { $ld['author'] = ['@type' => 'Person', 'name' => $author]; }
     if ($cover !== '') { $ld['image'] = $cover; }
     if ($v) { $ld['bookEdition'] = $v['label']; }
+    $ld += mind_review_jsonld($slug);   // 公開した評価が1件以上あるときだけ aggregateRating・review
     mind_head($b['title'] . ($sub !== '' ? '｜' . $sub : '') . ($v ? '（' . $v['label'] . '）' : '') . '｜' . MIND_NAME, [
         'desc' => mb_substr(preg_replace('/\s+/u', ' ', $desc), 0, 120),
         'canonical' => $canon,
@@ -715,7 +717,8 @@ function mind_page_book(string $slug, bool $asHome = false): void
             . '<p style="margin:0 0 8px;font-size:14.5px">購入の前に、いまの下書きの版を読んでみたい方は、招待をお申し込みください。お一人ずつの読むリンクを、メールでお送りします。</p>'
             . '<a class="btn" style="width:100%" href="' . h(mind_url('invite/' . $slug)) . '">招待を申し込む</a>';
     }
-    echo '<p class="src" style="margin:12px 0 0">招待のリンクやご購入のリンクをお持ちの方は、そのリンクから開いてください。</p></div>';
+    echo '<p class="src" style="margin:12px 0 0">招待のリンクやご購入のリンクをお持ちの方は、そのリンクから開いてください。</p>'
+        . '<p class="src" style="margin:6px 0 0"><a href="' . h(mind_url('help')) . '">ご利用案内（応援のしくみ・AI と一緒に読む）</a></p></div>';
     echo '</div>';   // .bk
     if ($toc) {
         echo '<h2>目次</h2><div class="panel"><ol class="toc">';
@@ -735,6 +738,7 @@ function mind_page_book(string $slug, bool $asHome = false): void
     echo '<h2>登録情報</h2><div class="panel" style="padding:4px 18px"><table class="bk-info">';
     foreach ($info as [$k, $val]) { echo '<tr><th>' . h($k) . '</th><td>' . h($val) . '</td></tr>'; }
     echo '</table></div>';
+    echo mind_review_list_html($slug);
     echo mind_related_html($slug, 'mind-book-' . $slug) . mind_author_html('mind-author');
     echo '</div>';
     mind_foot();
@@ -1484,3 +1488,5 @@ function mind_page_done(string $slug): void
 }
 
 require_once __DIR__ . '/mcp.php';   // 購入した人の AI の入口（/mind/mcp/<鍵>）
+require_once __DIR__ . '/review.php';   // 購入した人の評価（星とレビュー）
+require_once __DIR__ . '/help.php';     // ご利用案内（/mind/help）

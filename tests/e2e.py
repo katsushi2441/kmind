@@ -687,6 +687,69 @@ try:
     st, j, _ = mcp(mkey, {"jsonrpc": "2.0", "id": 1, "method": "ping"})
     check("MCP: 戻せばまた使える・鍵は同じ", st == 200 and q1("SELECT mcp_key FROM readers WHERE id=?", pur_id) == mkey)
 
+    # ---------------------------------------------------------------- ご利用案内（/mind/help・検索に出す）
+    st, hd, h = get("/mind/help")
+    check("ご利用案内: 200・noindex なし・canonical・FAQ の構造化データ", st == 200 and "noindex" not in h and f'rel="canonical" href="{ORIGIN}/mind/help"' in h
+          and '"@type":"FAQPage"' in h and not any("noindex" in v for v in hget(hd, "X-Robots-Tag")), f"HTTP {st}")
+    check("ご利用案内: 応援（購入）・応援証明書・AI と一緒に読む（MCP）・評価・ChatGPT/Claude", all(w in h for w in ["応援（購入）の流れ", "応援証明書", "AI と一緒に読む（MCP）", "星とレビューで評価する", "ChatGPT", "Claude"]))
+    check("ご利用案内: 見出しの下に X 共有とコピー・ヘッダーのロゴ・フッター", "x.com/intent/post" in h and "紹介文とリンクをコピー" in h and 'class="logo"' in h and 'class="mf2"' in h)
+    check("ご利用案内: 完全版の価格は出さない・「無料」を売りにしない", "99,000" not in h and "無料" not in h)
+    st, _, h = get(f"/mind/{SLUG}")
+    check("紹介ページとフッターからご利用案内へ", h.count('href="/mind/help"') >= 2)
+
+    # ---------------------------------------------------------------- 購入した人の評価（星とレビュー）
+    st, _, h = get(read_url(SLUG, pur))
+    check("評価: 購入した人の読むページに評価の欄・script なし", 'id="mreview"' in h and f'action="/mind/review/{SLUG}"' in h and "<script" not in h.lower())
+    st, _, h = get(f"/mind/{SLUG}")
+    check("評価: まだ無いうちは紹介ページに出さない・aggregateRating なし", "購入した方の評価" not in h and "aggregateRating" not in h)
+    n_mail = len(mails())
+    st, _, _ = req("POST", f"/mind/review/{SLUG}", body={"k": itok, "rating": "5", "body": "招待の人が書いてみるテストの本文です。"})
+    check("評価: 招待の人は書けない（403）", st == 403 and q1("SELECT COUNT(*) FROM reviews") == 0, f"HTTP {st}")
+    st, _, _ = req("POST", f"/mind/review/{SLUG}", body={"k": "0" * 40, "rating": "5", "body": "知らない鍵で書いてみるテストの本文です。"})
+    check("評価: 知らないトークンは 403", st == 403, f"HTTP {st}")
+    st, _, b = req("POST", f"/mind/review/{SLUG}", body={"k": pur, "rating": "6", "body": "星が6のテストの本文です。"})
+    check("評価: 星が1〜5でなければ 400", st == 400 and "星を1〜5" in b.decode(), f"HTTP {st}")
+    st, _, b = req("POST", f"/mind/review/{SLUG}", body={"k": pur, "rating": "4", "body": "短い"})
+    check("評価: 本文が短すぎれば 400", st == 400, f"HTTP {st}")
+    RV = "第6章の4つの段階の整理が、社内で説明するときにそのまま使えました。<b>太字</b>"
+    st, hd, _ = req("POST", f"/mind/review/{SLUG}", body={"k": pur, "rating": "4", "title": "社内の説明に使えた", "body": RV, "nickname": "名古屋の読者"})
+    check("評価: 送ると 303 で読むページへ戻る・確認待ちで入る", st == 303 and (hget(hd, "Location") or [""])[0].endswith("#mreview")
+          and q1("SELECT status FROM reviews WHERE reader_id=?", pur_id) == "pending", f"HTTP {st}")
+    ms = mails()
+    check("評価: 管理する人へ【評価の確認待ち】のメール", len(ms) == n_mail + 1 and "評価の確認待ち" in str(ms[-1]["Subject"]) and "info@exdirect.net" in str(ms[-1]["To"]))
+    st, _, h = get(read_url(SLUG, pur))
+    check("評価: 読むページに「受け付けました」と書いた内容", "確認してから、本の紹介ページに載せます" in h and 'value="4" required checked' in h and "名古屋の読者" in h)
+    st, _, h = get(f"/mind/{SLUG}")
+    check("評価: 確認待ちのうちは紹介ページに出ない", "購入した方の評価" not in h and "aggregateRating" not in h and "社内の説明に使えた" not in h)
+    st, _, b = req("GET", "/mind/admin", headers={"Cookie": acook}); ah = b.decode()
+    acsrf = re.search(r'name="csrf" value="([^"]+)"', ah).group(1)
+    rid = q1("SELECT id FROM reviews WHERE reader_id=?", pur_id)
+    check("評価: 管理画面に確認待ちとして出る", 'id="reviews"' in ah and "確認待ち" in ah and "社内の説明に使えた" in ah)
+    req("POST", "/mind/admin", body={"csrf": acsrf, "do": "rv_approve", "id": str(rid)}, headers={"Cookie": acook})
+    st, _, h = get(f"/mind/{SLUG}")
+    ld = [json.loads(x) for x in re.findall(r'<script type="application/ld\+json">(.*?)</script>', h, re.S)]
+    book = next((x for x in ld if x.get("@type") == "Book"), {})
+    ar = book.get("aggregateRating", {})
+    check("評価: 公開すると紹介ページに星・題・表示名・版", "購入した方の評価" in h and "★★★★☆" in h and "社内の説明に使えた" in h and "名古屋の読者" in h and "1.0版を読んで" in h)
+    check("評価: 本文は文字のまま（HTML にしない）・名前と会社は出さない", "&lt;b&gt;太字&lt;/b&gt;" in h and "<b>太字</b>" not in h and NM not in h.split("購入した方の評価")[1].split("著者について")[0] and CO not in h.split("購入した方の評価")[1].split("著者について")[0])
+    check("評価: Book の aggregateRating（4.0・1件）と review", ar.get("ratingValue") == "4.0" and ar.get("reviewCount") == 1 and len(book.get("review", [])) == 1
+          and book["review"][0]["author"]["name"] == "名古屋の読者", json.dumps(ar, ensure_ascii=False))
+    st, _, _ = req("POST", f"/mind/review/{SLUG}", body={"k": pur, "rating": "5", "title": "書き直し", "body": "読み返して、第8章の手順書の話がいちばん役に立ちました。", "nickname": ""})
+    st, _, h = get(f"/mind/{SLUG}")
+    check("評価: 書き直すと確認待ちに戻り、紹介ページから消える（1人1件のまま）", q1("SELECT COUNT(*) FROM reviews WHERE reader_id=?", pur_id) == 1
+          and q1("SELECT status FROM reviews WHERE reader_id=?", pur_id) == "pending" and "購入した方の評価" not in h)
+    req("POST", "/mind/admin", body={"csrf": acsrf, "do": "rv_approve", "id": str(rid)}, headers={"Cookie": acook})
+    st, _, h = get(f"/mind/{SLUG}")
+    check("評価: 表示名が空なら「応援者 No.0001」", "応援者 No.0001" in h.split("購入した方の評価")[1] and "★★★★★" in h)
+    req("POST", "/mind/admin", body={"csrf": acsrf, "do": "rv_hide", "id": str(rid)}, headers={"Cookie": acook})
+    st, _, h = get(f"/mind/{SLUG}")
+    check("評価: 載せないにすると消える", "購入した方の評価" not in h and "aggregateRating" not in h)
+    req("POST", "/mind/admin", body={"csrf": acsrf, "do": "rv_approve", "id": str(rid)}, headers={"Cookie": acook})
+    st, _, _ = req("GET", f"/mind/review/{SLUG}")
+    check("評価: GET は 405", st == 405, f"HTTP {st}")
+    shot("help", "/mind/help")
+    shot("book-reviews", f"/mind/{SLUG}")
+
     # ---------------------------------------------------------------- 管理画面の一覧と IP の印
     with db() as c:
         for i in range(5):

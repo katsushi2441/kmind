@@ -152,6 +152,11 @@ function mind_admin(): void
                     $r = mind_reader_create((string)$_POST['book'], 'invite', (string)$_POST['name'], (string)($_POST['company'] ?? ''),
                         (string)($_POST['email'] ?? ''), $days === '' ? null : (int)$days, (string)($_POST['note'] ?? ''));
                     $msg = '招待を作りました（' . mind_reader_no($r) . '）。URL: ' . mind_reader_url($r) . '　※メールは送っていません。';
+                } elseif ($a === 'rv_approve' || $a === 'rv_hide' || $a === 'rv_pending') {
+                    mind_review_tables();
+                    $to = ['rv_approve' => 'approved', 'rv_hide' => 'hidden', 'rv_pending' => 'pending'][$a];
+                    mind_db()->prepare('UPDATE reviews SET status=? WHERE id=?')->execute([$to, (int)$_POST['id']]);
+                    $msg = '評価 #' . (int)$_POST['id'] . ' を' . ['approved' => '公開しました', 'hidden' => '載せないようにしました', 'pending' => '確認待ちに戻しました'][$to] . '。';
                 } elseif ($a === 'mcp_on' || $a === 'mcp_off') {
                     mind_mcp_tables();
                     mind_db()->prepare('UPDATE readers SET mcp_ok=? WHERE id=?')->execute([$a === 'mcp_on' ? 1 : 0, (int)$_POST['id']]);
@@ -270,6 +275,24 @@ function mind_admin(): void
             . '<td>' . h((string)$p['name']) . '<br><span class="src">' . h((string)$p['company']) . '</span></td><td style="font-size:12.5px">' . h($p['email']) . '</td>'
             . '<td style="white-space:nowrap">' . number_format((int)$p['amount']) . '円・' . (int)($p['qty'] ?? 1) . '口' . ((string)($p['version_label'] ?? '') !== '' ? '<br><span class="src">' . h($p['version_label']) . '</span>' : '') . ((string)($p['cert_token'] ?? '') !== '' ? '<br><a href="' . h(mind_url('cert/' . $p['cert_token'])) . '">証明書</a>' : '') . '</td><td>' . ((int)$p['mail_ok'] ? '送った' : '<span style="color:#b3261e">送れていない</span>') . '</td>'
             . '<td style="font-size:11.5px;overflow-wrap:anywhere;word-break:break-all;max-width:220px">' . h($p['session_id']) . '</td></tr>';
+    }
+    echo '</table></div>';
+
+    // ---- 評価（購入した人の星とレビュー）----
+    mind_review_tables();
+    $rvs = mind_db()->query("SELECT * FROM reviews ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, updated_at DESC LIMIT 500")->fetchAll();
+    $stName = ['pending' => '<span class="warn" style="background:#e07a00">確認待ち</span>', 'approved' => '<b style="color:#0a7d75">公開中</b>', 'hidden' => '<span class="src">載せない</span>'];
+    echo '<h2 id="reviews">評価</h2><div class="scroll"><table class="t"><tr><th>更新</th><th>本</th><th>読者</th><th>星・題・本文</th><th>状態</th><th></th></tr>';
+    if (!$rvs) { echo '<tr><td colspan="6" class="src">まだありません。</td></tr>'; }
+    foreach ($rvs as $x) {
+        $btn = fn(string $do, string $t) => '<button class="btn gray" style="padding:4px 10px;font-size:13px" name="do" value="' . $do . '">' . $t . '</button> ';
+        echo '<tr><td class="src" style="white-space:nowrap">' . h(substr((string)$x['updated_at'], 0, 16)) . '</td><td>' . h($x['book_slug']) . '<br><span class="src">' . h($x['version_label']) . '</span></td>'
+            . '<td style="white-space:nowrap">' . h(mind_reader_no(['id' => (int)$x['reader_id']])) . '<br><span class="src">' . h(mind_review_name($x)) . '</span></td>'
+            . '<td style="min-width:260px"><span style="color:#e0a100">' . mind_stars((int)$x['rating']) . '</span> <b>' . h($x['title']) . '</b><div style="white-space:pre-wrap;font-size:13px">' . h($x['body']) . '</div></td>'
+            . '<td style="white-space:nowrap">' . ($stName[$x['status']] ?? h($x['status'])) . '</td>'
+            . '<td style="white-space:nowrap"><form method="post" action="' . h(mind_url('admin')) . '#reviews">' . mind_csrf_field() . '<input type="hidden" name="id" value="' . (int)$x['id'] . '">'
+            . ($x['status'] !== 'approved' ? $btn('rv_approve', '公開する') : '') . ($x['status'] !== 'hidden' ? $btn('rv_hide', '載せない') : '') . ($x['status'] !== 'pending' ? $btn('rv_pending', '確認待ちに戻す') : '')
+            . '</form></td></tr>';
     }
     echo '</table></div></div>';
     mind_foot();
