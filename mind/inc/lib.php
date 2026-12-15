@@ -898,7 +898,18 @@ function mind_page_home(): void
         ]],
     ]);
     echo '<style>' . MIND_STORE_CSS . '</style><div class="wrap" style="max-width:1120px">'
-        . '<div class="mst-head"><div><h1>AIが読める電子書籍</h1><p class="mst-lead">どの本も AI が読めます（MCP 対応）。購入して Claude Code に読ませると、本に書いた手順を、AI が説明しながら一緒に進めます。</p></div>';
+        . '<div class="mst-head"><div><h1>AIが読める電子書籍</h1><p class="mst-lead">どの本も AI が読めます（MCP 対応）。購入して Claude Code に読ませると、本に書いた手順を、AI が説明しながら一緒に進めます。</p>'
+        // 共有（2026-12-16 ユーザー指示「mindのトップにも、Xで共有や、タイトルと紹介文をコピーするボタンつけて」）
+        . (function () {
+            $u = mind_abs('');
+            $t = 'AIが読める電子書籍｜' . MIND_NAME;
+            $s = '著者とファンの思いと力で、価値ある本を生み出す電子書籍のストア。下書きの版から、クラウドファンディングのように応援価格で何口でも何回でも購入して応援できる。どの本も AI が読めて（MCP 対応）、Claude Code に読ませると本の手順を AI が一緒に進める。';
+            $x = '著者とファンの思いと力で、価値ある本を生み出す電子書籍のストア。下書きの版から応援価格で何口でも応援でき、どの本も AI が読めます。';   // X は日本語1字を2字と数えるので短く
+            return '<div class="mshare"><a target="_blank" rel="noopener" href="https://x.com/intent/post?text=' . rawurlencode($t . "\n" . $x) . '&amp;url=' . rawurlencode($u) . '">X で共有</a>'
+                . '<button type="button" class="mdcopy" data-t="' . h($t . "\n" . $s . "\n" . $u) . '">タイトルと紹介文をコピー</button></div>'
+                . '<script>(function(){document.querySelectorAll(\'.mdcopy\').forEach(function(b){if(b.dataset.on)return;b.dataset.on=1;b.addEventListener(\'click\',function(){navigator.clipboard.writeText(b.getAttribute(\'data-t\')).then(function(){b.textContent=\'コピーしました\';});});});})();</script>';
+        })()
+        . '</div>';
     if ($n > 0) {
         echo '<div class="mst-tools"><input type="search" id="mstq" placeholder="書名・ことばで探す" aria-label="書名・ことばで探す">'
             . '<select id="msts" aria-label="並べ方"><option value="new">新しい順</option><option value="low">安い順</option><option value="high">高い順</option></select>'
