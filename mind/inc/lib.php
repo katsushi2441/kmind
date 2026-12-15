@@ -1948,7 +1948,8 @@ function mind_version_notify(string $slug, string $version, string $notes, strin
         if ($n >= $limit) { break; }
         $n++;
         [$subj, $body] = mind_notice_text($r, $v, $notes);
-        if (mind_send_mail((string)$r['email'], $subj, $body, MIND_NAME, MIND_MAIL_FROM, MIND_MAIL_BCC)) { $save($r, 'sent'); $out['sent'][] = $row($r); }
+        // 見本（デモ）ではメールを送らない。送ったことにして記録だけ残す（画面で流れを確かめられるように）
+        if (MIND_DEMO || mind_send_mail((string)$r['email'], $subj, $body, MIND_NAME, MIND_MAIL_FROM, MIND_MAIL_BCC)) { $save($r, 'sent'); $out['sent'][] = $row($r); }
         else { $out['failed'][] = $row($r); }
     }
     $out['remaining'] = count($t['todo']) - count($out['sent']) - count($out['failed']);

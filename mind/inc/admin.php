@@ -188,7 +188,7 @@ function mind_admin(): void
                     if ($a === 'notify_send') {
                         if (!hash_equals($chk, (string)($_POST['check'] ?? ''))) { throw new InvalidArgumentException('確かめたあとで、版か文面が変わりました。もう一度「宛先と文面を見る」からやり直してください。'); }
                         $res = mind_version_notify($nb, $pv['version'], $nn, $nw, true);
-                        $msg = '『' . (mind_book($nb)['title'] ?? $nb) . '』' . $res['label'] . 'のお知らせ: ' . count($res['sent']) . ' 通送りました。'
+                        $msg = '『' . (mind_book($nb)['title'] ?? $nb) . '』' . $res['label'] . 'のお知らせ: ' . count($res['sent']) . ' 通送りました。' . (MIND_DEMO ? '（見本のため、メールは送っていません。送った記録だけ残しました）' : '')
                             . ($res['failed'] ? '送れなかった ' . count($res['failed']) . ' 通（' . implode('・', array_column($res['failed'], 'email')) . '）。' : '')
                             . ((int)$res['remaining'] > 0 ? 'まだ ' . (int)$res['remaining'] . ' 通残っています。もう一度「宛先と文面を見る」から送ってください。' : '');
                     } else {
