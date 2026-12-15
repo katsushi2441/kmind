@@ -615,7 +615,7 @@ try:
     st, _, h = get(f"/mind/{SLUG}")
     check("売り: 紹介ページに帯（Claude Code・付録E・1行のコマンド）と書名の下の印", 'id="ai-feature"' in h and "Claude Code に読ませて、AI と一緒にシステムを導入できる本" in h
           and f"claude mcp add --transport http {SLUG}" in h and 'href="#ai-feature"' in h and "付録E" in h
-          and "合計 税込1,760,000円" in h and "GitHub で公開している" in h and "99,000" not in h)
+          and "合計 税込2,035,000円" in h and "GitHub で公開している" in h and "99,000" not in h)
     st, _, h = get(f"/mind/{SLUG2}") if q1("SELECT COUNT(*) FROM books WHERE slug=? AND status='public'", SLUG2) else (0, None, "")
     check("売り: 設定の無い本には帯を出さない", 'id="ai-feature"' not in h)
     st, _, h = get(f"/mind/buy/{SLUG}")
