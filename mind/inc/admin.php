@@ -119,7 +119,7 @@ function mind_admin(): void
 {
     mind_nocache();
     mind_admin_session();
-    $msg = ''; $err = '';
+    $msg = ''; $err = ''; $notice = null;   // $notice: お知らせの宛先と文面（確かめる画面）
     $post = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
 
     if (empty($_SESSION['mind_admin'])) {
@@ -180,6 +180,20 @@ function mind_admin(): void
                     mind_mcp_tables();
                     mind_db()->prepare('UPDATE readers SET mcp_ok=? WHERE id=?')->execute([$a === 'mcp_on' ? 1 : 0, (int)$_POST['id']]);
                     $msg = mind_reader_no(['id' => (int)$_POST['id']]) . ($a === 'mcp_on' ? ' に AI の入口を許しました。' : ' の AI の入口を止めました。');
+                } elseif ($a === 'notify_preview' || $a === 'notify_send') {
+                    // 版が上がったことのお知らせ: まず宛先と文面を見せ（preview）、同じ中身のときだけ送る（send）
+                    $nb = (string)($_POST['book'] ?? ''); $nw = (string)($_POST['who'] ?? 'purchase'); $nn = (string)($_POST['notes'] ?? '');
+                    $pv = mind_version_notify($nb, '', $nn, $nw, false);
+                    $chk = hash('sha256', implode("\n", [$nb, $pv['version'], $nw, trim(str_replace("\r", '', $nn)), (string)($_SESSION['csrf'] ?? '')]));
+                    if ($a === 'notify_send') {
+                        if (!hash_equals($chk, (string)($_POST['check'] ?? ''))) { throw new InvalidArgumentException('確かめたあとで、版か文面が変わりました。もう一度「宛先と文面を見る」からやり直してください。'); }
+                        $res = mind_version_notify($nb, $pv['version'], $nn, $nw, true);
+                        $msg = '『' . (mind_book($nb)['title'] ?? $nb) . '』' . $res['label'] . 'のお知らせ: ' . count($res['sent']) . ' 通送りました。'
+                            . ($res['failed'] ? '送れなかった ' . count($res['failed']) . ' 通（' . implode('・', array_column($res['failed'], 'email')) . '）。' : '')
+                            . ((int)$res['remaining'] > 0 ? 'まだ ' . (int)$res['remaining'] . ' 通残っています。もう一度「宛先と文面を見る」から送ってください。' : '');
+                    } else {
+                        $notice = $pv + ['check' => $chk, 'notes' => $nn];
+                    }
                 } elseif ($a === 'revoke' || $a === 'unrevoke') {
                     mind_db()->prepare('UPDATE readers SET revoked=? WHERE id=?')->execute([$a === 'revoke' ? 1 : 0, (int)$_POST['id']]);
                     $msg = mind_reader_no(['id' => (int)$_POST['id']]) . ($a === 'revoke' ? ' を取り消しました。' : ' を元に戻しました。');
@@ -208,6 +222,24 @@ function mind_admin(): void
         . '<p class="src"><a href="#books">本と版</a>｜<a href="#readers">読む権利</a>｜<a href="#purchases">購入</a></p>';
     if ($msg !== '') { echo '<div class="note" style="overflow-wrap:anywhere">' . h($msg) . '</div>'; }
     if ($err !== '') { echo '<div class="alert">' . h($err) . '</div>'; }
+    if ($notice) {   // お知らせ: 宛先と文面を確かめる（ここではまだ送っていない）
+        $ppl = fn(array $rows): string => $rows ? implode('<br>', array_map(fn($r) => h($r['no'] . ' ' . ($r['kind'] === 'purchase' ? '購入' : '招待') . ' ' . $r['who'] . ' <' . $r['email'] . '>'), $rows)) : '<span class="src">いません</span>';
+        echo '<div class="panel" id="notify-check" style="margin:12px 0"><b>お知らせを確かめる（まだ送っていません）</b>'
+            . '<p style="margin:8px 0 0">本: ' . h($notice['book']) . '／知らせる版: ' . h($notice['label']) . '／宛先: ' . ($notice['who'] === 'all' ? '購入した人と招待の人' : '購入した人') . '</p>'
+            . '<p style="margin:8px 0 0"><b>これから送る人（' . count($notice['targets']) . '）</b><br>' . $ppl($notice['targets']) . '</p>'
+            . '<p style="margin:8px 0 0"><b>もう知らせた人（' . count($notice['already']) . '）</b><br>' . $ppl($notice['already']) . '</p>';
+        if ($notice['targets']) {
+            echo '<p style="margin:8px 0 0"><b>件名</b><br>' . h($notice['subject']) . '</p>'
+                . '<p style="margin:8px 0 0"><b>本文</b>（1人目の文面。リンクはその人のものが入ります）</p>'
+                . '<pre style="white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;border:1px solid #d8e3e2;border-radius:8px;padding:12px;margin:4px 0 0;font-size:14px">' . h($notice['body']) . '</pre>'
+                . '<form method="post" action="' . h(mind_url('admin')) . '#books" style="margin:12px 0 0">' . mind_csrf_field()
+                . '<input type="hidden" name="do" value="notify_send"><input type="hidden" name="book" value="' . h($notice['book']) . '">'
+                . '<input type="hidden" name="who" value="' . h($notice['who']) . '"><input type="hidden" name="check" value="' . h($notice['check']) . '">'
+                . '<textarea name="notes" hidden>' . h($notice['notes']) . '</textarea>'
+                . '<button class="btn" type="submit">この文面で ' . count($notice['targets']) . ' 人に送る</button> <a href="' . h(mind_url('admin')) . '#notify">やめる</a></form>';
+        }
+        echo '</div>';
+    }
 
     // ---- 本と版 ----
     echo '<h2 id="books">本と版</h2><div class="scroll"><table class="t"><tr><th>slug</th><th>書名</th><th>価格（税込）</th><th>状態</th><th>版（新しい順）</th><th>いま読まれる版</th></tr>';
@@ -256,7 +288,13 @@ function mind_admin(): void
         . '<label>メール<input type="email" name="email" maxlength="200"></label>'
         . '<label>期限（日数・空なら期限なし）<input type="number" name="days" min="1" step="1"></label>'
         . '<label>メモ<input name="note" maxlength="500"></label>'
-        . '<p style="margin:12px 0 0"><button class="btn" type="submit">招待を作る</button></p></form></div>';
+        . '<p style="margin:12px 0 0"><button class="btn" type="submit">招待を作る</button></p></form>'
+        . '<form class="f panel" id="notify" method="post" action="' . h(mind_url('admin')) . '#notify-check">' . mind_csrf_field() . '<input type="hidden" name="do" value="notify_preview">'
+        . '<b>版が上がったことを知らせる</b><p class="src" style="margin:4px 0 0">いま読む人に出ている版を、メールで知らせます。同じ版は、同じ人に1回だけ送ります。次の画面で宛先と文面を確かめてから送ります。</p>'
+        . '<label>本<select name="book">' . $bookOpts . '</select></label>'
+        . '<label>宛先<select name="who"><option value="purchase">購入した人</option><option value="all">購入した人と、招待の人（下書きの版のあいだ）</option></select></label>'
+        . '<label>変わったところ（そのままメールに入ります）<textarea name="notes" rows="6" required maxlength="4000" placeholder="1. 第13章に、守りの節を足しました。&#10;2. 付録Eに、3つのシステムを足しました。">' . h($notice['notes'] ?? '') . '</textarea></label>'
+        . '<p style="margin:12px 0 0"><button class="btn" type="submit">宛先と文面を見る</button></p></form></div>';
 
     // ---- 読む権利 ----
     $now = mind_now();

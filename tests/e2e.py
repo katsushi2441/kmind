@@ -721,6 +721,22 @@ try:
     check("お知らせ: いま出ていない版（0.1）は知らせられない", st == 400 and not j.get("ok"))
     st, j = api({"action": "notify", "book": SLUG, "notes": NOTES, "who": "all"})
     check("お知らせ: 完全版は who=all でも購入した人だけ（1.0 はまだ知らせていない）", st == 200 and sorted(r["email"] for r in j.get("targets", [])) == buyers() and "1.0版になりました" in j.get("subject", ""), str(j)[:160])
+    # 管理画面から: 宛先と文面を見る → 同じ中身のときだけ送る
+    apost = lambda body: req("POST", "/mind/admin", body={"csrf": csrf, **body}, headers={"Cookie": acook})
+    n_mail = len(mails()); BUY1 = buyers()
+    st, _, b = apost({"do": "notify_preview", "book": SLUG, "who": "purchase", "notes": NOTES}); h = b.decode()
+    mchk = re.search(r'name="check" value="([a-f0-9]{64})"', h)
+    pane = (re.search(r'id="notify-check".*?</form>', h, re.S) or re.search(r"$^", "")) 
+    pane = pane.group(0) if pane else ""
+    check("お知らせ（管理画面）: 宛先と文面を見る（まだ送らない・その人の URL は出さない）", st == 200 and "まだ送っていません" in h and f"これから送る人（{len(BUY1)}）" in h
+          and EM in pane and "1.0版になりました" in pane and "第13章に、守りの節を足しました" in pane and bool(mchk) and pur not in pane and "（その方のリンク）" in pane and len(mails()) == n_mail)
+    st, _, b = apost({"do": "notify_send", "book": SLUG, "who": "purchase", "notes": NOTES + "\n書き換え", "check": mchk.group(1) if mchk else ""}); h = b.decode()
+    check("お知らせ（管理画面）: 確かめたあとで文面が変わっていたら送らない", "やり直してください" in h and len(mails()) == n_mail)
+    st, _, b = apost({"do": "notify_send", "book": SLUG, "who": "purchase", "notes": NOTES, "check": mchk.group(1) if mchk else ""}); h = b.decode()
+    check("お知らせ（管理画面）: この文面で送る → 購入した人の数だけ届く", st == 200 and f"{len(BUY1)} 通送りました" in h and len(mails()) == n_mail + len(BUY1)
+          and q1("SELECT COUNT(*) FROM version_notices WHERE version='1.0' AND status='sent'") == len(BUY1), f"{len(mails()) - n_mail} 通")
+    st, _, b = apost({"do": "notify_preview", "book": SLUG, "who": "purchase", "notes": NOTES}); h = b.decode()
+    check("お知らせ（管理画面）: 送ったあとは、これから送る人が0・送るボタンなし", "これから送る人（0）" in h and f"もう知らせた人（{len(BUY1)}）" in h and 'value="notify_send"' not in h)
     st, _, h = get(read_url(SLUG, inv))
     check("招待で 1.0 は読めず、購入へ案内", st == 403 and PHRASE not in h and "完全版は購入した方が読めます" in h and f'href="/mind/buy/{SLUG}"' in h and "mdbk-wm" not in h, f"HTTP {st}")
     st, _, h = get(read_url(SLUG), cookie)
