@@ -813,14 +813,6 @@ function mind_buy_button(array $b, string $label = 'この本を応援して購�
 /** 一覧（電子書籍ストアの商品一覧の形）。2026-12-15 ユーザー「表紙の画像つけたい。kappstoreの日本語キットをすべて電子書籍化するので量が増える。電子書籍ストアの商品一覧のようなデザインがいい」 */
 const MIND_STORE_CSS = '.mpick{margin:4px 0 22px}.mpick-in{display:flex;gap:22px;align-items:flex-start;padding:20px;border:2px solid #f0b429;border-radius:16px;background:#fffbeb;color:#12202f;text-decoration:none}.mpick-in:hover{box-shadow:0 4px 18px rgba(0,0,0,.08)}.mpick-cv{flex:0 0 200px}.mpick-cv img{width:200px;height:auto;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.15);display:block}.mpick-t{flex:1;min-width:0}.mpick-k{display:inline-block;margin:0 0 8px;padding:3px 10px;border-radius:999px;background:#f0b429;color:#3b2a00;font-weight:800;font-size:13px}.mpick-ti{margin:0;font-size:24px;font-weight:800;line-height:1.35}.mpick-st{margin:4px 0 6px;color:#3c4a55;font-size:15px}.mpick-d{margin:8px 0 10px;font-size:14.5px;line-height:1.75;color:#24313d}.mpick .pr{margin:6px 0;font-size:18px;font-weight:800}.mpick .tg{margin:6px 0 12px}.mpick-b{display:inline-block}@media(max-width:640px){.mpick-in{flex-direction:column;align-items:center;padding:16px}.mpick-cv{flex:none}.mpick-cv img{width:160px}.mpick-ti{font-size:20px}}'
     . '.mst-head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;justify-content:space-between;margin:6px 0 14px}'
-    . '.mvis{margin:4px 0 22px;padding:20px 22px;border:1px solid #d9e6e3;border-radius:16px;background:linear-gradient(135deg,#f2fbf9,#fffaf2)}'
-    . '.mvis-k{margin:0;font-size:12px;font-weight:800;letter-spacing:.08em;color:#0a8f85}.mvis h2{margin:4px 0 8px;font-size:21px;line-height:1.45;color:#17242b}'
-    . '.mvis-p{margin:0 0 14px;font-size:14.5px;line-height:1.9;color:#3c4a55;max-width:900px}'
-    . '.mvis-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}'
-    . '.mvis-c{background:#fff;border:1px solid #e3ebe9;border-radius:12px;padding:14px 16px}.mvis-c b{display:block;font-size:15.5px;margin:6px 0 4px;color:#17242b}'
-    . '.mvis-c p{margin:0;font-size:13.5px;line-height:1.8;color:#4a5a61}.mvis-i{font-size:24px;line-height:1}'
-    . '.mvis-l{margin:12px 0 0;font-size:13.5px;font-weight:700}.mvis-l a{color:#b35c00;text-decoration:none}'
-    . '@media (max-width:760px){.mvis{padding:16px}.mvis h2{font-size:18.5px}.mvis-g{grid-template-columns:minmax(0,1fr)}}'
     . '.mst-head h1{margin:0;font-size:26px}.mst-lead{margin:4px 0 0;color:#3c4a55;font-size:14.5px;max-width:640px}'
     . '.mst-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mst-tools input,.mst-tools select{font:inherit;font-size:14.5px;padding:8px 12px;border:1px solid #cfdbe3;border-radius:10px;background:#fff;color:#12202f}'
     . '.mst-tools input{width:220px;max-width:100%}.mst-count{color:#5b6b78;font-size:13.5px}'
@@ -916,18 +908,7 @@ function mind_page_home(): void
             . '<span class="mst-count" id="mstn">' . $n . '冊</span></div>';
     }
     echo '</div>';
-    // 考え方（2026-12-16 ユーザー指示: コンセプトと下書きを見て応援する・クラウドファンディングのように何口でも何回でも・
-    // 著者とファンの思いと力で価値ある本を生み出す・完成度と価値が上がれば応援価格も完成版の価格も上げていける）
-    echo '<section class="mvis" aria-labelledby="mvis-h"><p class="mvis-k">' . h(MIND_NAME) . ' の考え方</p>'
-        . '<h2 id="mvis-h">著者とファンの思いと力で、価値ある本を生み出す場所</h2>'
-        . '<p class="mvis-p">' . h(MIND_NAME) . ' の本は、書き上がってから売るのではなく、書いている途中の下書きの版から公開します。'
-        . '本のコンセプトと下書きを見て「この著者を応援したい」「完成版をもっと良いものにしてほしい」と思った方が、クラウドファンディングのように、応援価格で購入して本づくりを支えます。'
-        . '著者はその応援を力に書き進め、読者の声を受けて版を重ねていきます。</p>'
-        . '<div class="mvis-g">'
-        . '<div class="mvis-c"><span class="mvis-i" aria-hidden="true">📖</span><b>下書きの版から応援</b><p>コンセプトと下書きを見て、気に入った本を応援できます。購入した方は、完全版（1.0版）も、そのあとの改訂版も、追加の料金なしでずっと読めます。</p></div>'
-        . '<div class="mvis-c"><span class="mvis-i" aria-hidden="true">🤝</span><b>何口でも、何回でも</b><p>応援は1口から。思いの強さに合わせて何口でも、版が進むたびに何回でも応援できます。応援のたびに、いつ・どの版のときに応援したかを記した応援証明書をお出しします。</p></div>'
-        . '<div class="mvis-c"><span class="mvis-i" aria-hidden="true">📈</span><b>完成度とともに、価値も上がる</b><p>完成度が上がって本の価値が上がれば、応援価格も、完成版の販売価格も上げていきます。先行応援価格は先着の本数かぎり。早く応援した方ほど、いまの価格で最後まで読めます。</p></div>'
-        . '</div><p class="mvis-l"><a href="' . h(mind_url('help')) . '">応援のしくみをくわしく見る →</a></p></section>';
+    echo mind_vision_html();
     if ($feat) { echo mind_featured_html($feat); }
     if (!$books) { echo '<div class="panel">まだ本がありません。</div>'; }
     else {
@@ -1133,6 +1114,23 @@ function mind_read_hub_html(array $b, array $v, array $r): string
     return $o . mind_related_html($slug, 'mind-read-' . $slug) . mind_author_html('mind-read-author') . '</section>';
 }
 /** 購入（応援）するとできること。購入ページ・本の紹介ページ・ご利用案内・読むページで同じものを出す（script なし） */
+/** 考え方の欄（2026-12-16 ユーザー指示: コンセプトと下書きを見て応援する・クラウドファンディングのように何口でも何回でも・
+ * 著者とファンの思いと力で価値ある本を生み出す・完成度と価値が上がれば応援価格も完成版の価格も上げていける）。
+ * トップと本の紹介ページ（「本の紹介ページにも同じ考え方を入れて」）で同じものを出す */
+function mind_vision_html(): string
+{
+    return '<style>.mvis{margin:4px 0 22px;padding:20px 22px;border:1px solid #d9e6e3;border-radius:16px;background:linear-gradient(135deg,#f2fbf9,#fffaf2)}.mvis-k{margin:0;font-size:12px;font-weight:800;letter-spacing:.08em;color:#0a8f85}.mvis h2{margin:4px 0 8px;font-size:21px;line-height:1.45;color:#17242b}.mvis-p{margin:0 0 14px;font-size:14.5px;line-height:1.9;color:#3c4a55;max-width:900px}.mvis-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.mvis-c{background:#fff;border:1px solid #e3ebe9;border-radius:12px;padding:14px 16px}.mvis-c b{display:block;font-size:15.5px;margin:6px 0 4px;color:#17242b}.mvis-c p{margin:0;font-size:13.5px;line-height:1.8;color:#4a5a61}.mvis-i{font-size:24px;line-height:1}.mvis-l{margin:12px 0 0;font-size:13.5px;font-weight:700}.mvis-l a{color:#b35c00;text-decoration:none}@media (max-width:760px){.mvis{padding:16px}.mvis h2{font-size:18.5px}.mvis-g{grid-template-columns:minmax(0,1fr)}}</style>'
+        . '<section class="mvis" aria-labelledby="mvis-h"><p class="mvis-k">' . h(MIND_NAME) . ' の考え方</p>'
+        . '<h2 id="mvis-h">著者とファンの思いと力で、価値ある本を生み出す場所</h2>'
+        . '<p class="mvis-p">' . h(MIND_NAME) . ' の本は、書き上がってから売るのではなく、書いている途中の下書きの版から公開します。'
+        . '本のコンセプトと下書きを見て「この著者を応援したい」「完成版をもっと良いものにしてほしい」と思った方が、クラウドファンディングのように、応援価格で購入して本づくりを支えます。'
+        . '著者はその応援を力に書き進め、読者の声を受けて版を重ねていきます。</p>'
+        . '<div class="mvis-g">'
+        . '<div class="mvis-c"><span class="mvis-i" aria-hidden="true">📖</span><b>下書きの版から応援</b><p>コンセプトと下書きを見て、気に入った本を応援できます。購入した方は、完全版（1.0版）も、そのあとの改訂版も、追加の料金なしでずっと読めます。</p></div>'
+        . '<div class="mvis-c"><span class="mvis-i" aria-hidden="true">🤝</span><b>何口でも、何回でも</b><p>応援は1口から。思いの強さに合わせて何口でも、版が進むたびに何回でも応援できます。応援のたびに、いつ・どの版のときに応援したかを記した応援証明書をお出しします。</p></div>'
+        . '<div class="mvis-c"><span class="mvis-i" aria-hidden="true">📈</span><b>完成度とともに、価値も上がる</b><p>完成度が上がって本の価値が上がれば、応援価格も、完成版の販売価格も上げていきます。先行応援価格は先着の本数かぎり。早く応援した方ほど、いまの価格で最後まで読めます。</p></div>'
+        . '</div><p class="mvis-l"><a href="' . h(mind_url('help')) . '">応援のしくみをくわしく見る →</a></p></section>';
+}
 function mind_benefits_html(array $b, ?array $v, string $h = 'h2', string $title = '購入（応援）すると、できること'): string
 {
     $card = fn(string $ic, string $t, string $p) => '<div><div class="ic">' . $ic . '</div><span class="tag">購入した方だけ</span><h3>' . h($t) . '</h3><p>' . h($p) . '</p></div>';
@@ -1260,6 +1258,7 @@ function mind_page_book(string $slug, bool $asHome = false): void
     echo '</div>';   // .bk
     echo mind_kit_html($slug);
     echo mind_feature_html($slug);
+    echo mind_vision_html();
     echo mind_benefits_html($b, $v);
     if ($toc) {
         echo '<h2>目次</h2><div class="panel"><ol class="toc">';
