@@ -677,9 +677,50 @@ try:
     st, _, h = get(f"/mind/{SLUG}")
     check("先行応援価格: 0 に戻すと上限なしに", j.get("ok") and "先行応援価格" not in h and f'href="/mind/buy/{SLUG}"' in h)
 
+    # ---------------------------------------------------------------- 版が上がったことのお知らせ（2026-12-15）
+    NOTES = "1. 第13章に、守りの節を足しました。\n2. 付録Eに3つのシステムを足しました。"
+    n_mail = len(mails())
+    st, j = api({"action": "notify", "book": SLUG, "notes": NOTES})
+    em_of = lambda rows: sorted(r["email"] for r in rows)
+    def buyers():
+        c = db(); rows = c.execute("SELECT DISTINCT lower(email) FROM readers WHERE book_slug=? AND kind='purchase' AND revoked=0 AND email<>''", (SLUG,)).fetchall(); c.close()
+        return sorted(r[0] for r in rows)
+    BUY = buyers()
+    check("お知らせ: send なしは宛先と文面を返すだけ（購入した人だけ・送らない・URL は伏せる）",
+          st == 200 and j.get("ok") and EM in BUY and em_of(j.get("targets", [])) == BUY and "下書き 0.1版になりました" in j.get("subject", "")
+          and NOTES in j.get("body", "") and pur not in j.get("body", "") and "（その方のリンク）" in j.get("body", "") and len(mails()) == n_mail
+          and q1("SELECT COUNT(*) FROM version_notices") == 0, str(j)[:200])
+    st, j = api({"action": "notify", "book": SLUG, "notes": NOTES, "who": "all"})
+    check("お知らせ: who=all なら下書きの版で招待の人も宛先に（同じアドレスは1人）", st == 200 and EM in em_of(j["targets"]) and len(j["targets"]) > 1
+          and len(set(em_of(j["targets"]))) == len(j["targets"]), str(em_of(j.get("targets", []))))
+    st, j = api({"action": "notify", "book": SLUG, "notes": ""})
+    check("お知らせ: 変わったところが空なら断る", st == 400 and not j.get("ok"))
+    st, j = api({"action": "notify", "book": SLUG, "version": "9.9", "notes": NOTES})
+    check("お知らせ: 無い版は断る", st == 400 and not j.get("ok"))
+    st, j = api({"action": "notify", "book": SLUG, "notes": NOTES, "send": True})
+    ms2 = mails()[n_mail:]
+    mine = [m for m in ms2 if m["To"] == EM]
+    nb = mine[0].get_payload(decode=True).decode("utf-8") if mine else ""
+    ns = str(email.header.make_header(email.header.decode_header(mine[0]["Subject"]))) if mine else ""
+    check("お知らせ: send で購入した人に1通（件名・その人の URL・変わったところ・追加の料金なし）",
+          st == 200 and em_of(j.get("sent", [])) == BUY and len(ms2) == len(BUY) and len(mine) == 1 and "【バージョンアップのお知らせ】" in ns and TITLE in ns
+          and f"{ORIGIN}/mind/read/{SLUG}?k={pur}" in nb and NOTES in nb and "追加の料金はかかりません" in nb and f"{CO} {NM}様" in nb, f"{len(ms2)} 通 {ns}")
+    (TD / "notice_body.txt").write_text(f"Subject: {ns}\n\n{nb}", encoding="utf-8")
+    st, j = api({"action": "notify", "book": SLUG, "notes": NOTES, "send": True})
+    check("お知らせ: 同じ版をもう一度送っても、同じ人には送らない", st == 200 and j.get("sent") == [] and em_of(j.get("already", [])) == BUY and len(mails()) == n_mail + len(BUY))
+    st, j = api({"action": "notify", "book": SLUG, "notes": NOTES, "who": "all"})
+    inv_em = em_of(j.get("targets", []))
+    st, j = api({"action": "notify", "book": SLUG, "mark": inv_em[:1]})
+    check("お知らせ: mark は記録だけ（送らない）", st == 200 and len(inv_em) > 0 and em_of(j.get("marked", [])) == inv_em[:1] and len(mails()) == n_mail + len(BUY)
+          and q1("SELECT status FROM version_notices WHERE email=?", inv_em[0] if inv_em else "") == "marked", str(j)[:160])
+
     # ---------------------------------------------------------------- 1.0（完全版）を出す
     r = run([PY, "scripts/put_version.py", "--book", SLUG, "--version", "1.0", "--label", "1.0版", "--final", "--data", str(DATA), "--site", ORIGIN])
     check("put_version.py --final で 1.0 を置いて登録", r.returncode == 0 and "登録 version: OK" in r.stdout)
+    st, j = api({"action": "notify", "book": SLUG, "version": "0.1", "notes": NOTES})
+    check("お知らせ: いま出ていない版（0.1）は知らせられない", st == 400 and not j.get("ok"))
+    st, j = api({"action": "notify", "book": SLUG, "notes": NOTES, "who": "all"})
+    check("お知らせ: 完全版は who=all でも購入した人だけ（1.0 はまだ知らせていない）", st == 200 and sorted(r["email"] for r in j.get("targets", [])) == buyers() and "1.0版になりました" in j.get("subject", ""), str(j)[:160])
     st, _, h = get(read_url(SLUG, inv))
     check("招待で 1.0 は読めず、購入へ案内", st == 403 and PHRASE not in h and "完全版は購入した方が読めます" in h and f'href="/mind/buy/{SLUG}"' in h and "mdbk-wm" not in h, f"HTTP {st}")
     st, _, h = get(read_url(SLUG), cookie)

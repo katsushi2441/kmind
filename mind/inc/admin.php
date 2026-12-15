@@ -103,8 +103,12 @@ function mind_api_dispatch(array $in): array
             $v = mind_version_add((string)($in['book'] ?? ''), (string)($in['version'] ?? ''), (string)($in['label'] ?? ''),
                 !empty($in['is_draft']), (string)($in['published_at'] ?? ''));
             return ['ok' => true, 'version' => $v];
+        case 'notify':   // 版が上がったことを知らせる。send が無ければ宛先と文面を返すだけ
+            $mark = isset($in['mark']) && is_array($in['mark']) ? $in['mark'] : [];
+            return mind_version_notify((string)($in['book'] ?? ''), (string)($in['version'] ?? ''), (string)($in['notes'] ?? ''),
+                (string)($in['who'] ?? 'purchase'), !empty($in['send']), $mark, (int)($in['limit'] ?? 20));
     }
-    return ['ok' => false, 'error' => 'action は invite・book・version・mcp・epub のどれか'];
+    return ['ok' => false, 'error' => 'action は invite・book・version・mcp・epub・notify のどれか'];
 }
 
 /* ------------------------------------------------------------------

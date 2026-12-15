@@ -163,6 +163,7 @@ if a.ftp:
             print(f"登録 {p['action']}: {'OK' if res.get('ok') else 'できなかった ' + str(res.get('error'))}")
             if not res.get("ok"):
                 sys.exit(1)
+        print(f"読んでいる人に知らせるとき: scripts/notify_version.py --book {a.book} --notes-file <変わったところ> --api {a.api}（まず文面を見て、よければ --go）")
     sys.exit(0)
 
 data = LOCAL_DATA if a.local else Path(a.data).resolve()

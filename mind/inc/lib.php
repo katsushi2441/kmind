@@ -1839,6 +1839,122 @@ function mind_purchase_mail(array $r, ?array $p = null, bool $first = true): boo
     return mind_send_mail($to, $subj, $body, MIND_NAME, MIND_MAIL_FROM, MIND_MAIL_BCC);
 }
 
+/* ------------------------------------------------------------------
+ * 版が上がったことのお知らせ（2026-12-15）
+ *   - 送るのは /mind/admin/api の notify（scripts/notify_version.py）だけ。send を付けない限り、宛先と文面を返すだけで送らない
+ *   - 同じ本・同じ版・同じメールアドレスには1回だけ（version_notices に残す）。失敗した分は残さないので、もう一度呼べば送り直す
+ *   - 既定は購入した人だけ。who=all で、下書きの版のときに限り招待の人にも送る（完全版は招待の人には読めないので送らない）
+ * ------------------------------------------------------------------ */
+function mind_notice_tables(): void
+{
+    static $done = false;
+    if ($done) { return; }
+    mind_db()->exec("CREATE TABLE IF NOT EXISTS version_notices (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      book_slug TEXT NOT NULL,
+      version TEXT NOT NULL,
+      reader_id INTEGER NOT NULL,
+      email TEXT NOT NULL,                  -- 小文字にそろえたもの
+      kind TEXT NOT NULL,                   -- purchase／invite
+      status TEXT NOT NULL,                 -- sent（ここから送った）／marked（別の手段で送ったことを記録だけした）
+      notes TEXT NOT NULL DEFAULT '',       -- そのとき知らせた「変わったところ」
+      created_at TEXT NOT NULL,
+      UNIQUE(book_slug, version, email)
+    )");
+    $done = true;
+}
+
+/** お知らせの宛先（メールがあり、取り消されておらず、期限内の人。同じアドレスは1人にまとめ、購入の権利を優先する）。 */
+function mind_notice_targets(string $slug, array $v, string $who = 'purchase'): array
+{
+    mind_notice_tables();
+    $st = mind_db()->prepare("SELECT * FROM readers WHERE book_slug=? AND revoked=0 AND email<>'' ORDER BY (kind='purchase') DESC, id");
+    $st->execute([$slug]);
+    $now = mind_now();
+    $inviteToo = $who === 'all' && (int)$v['is_draft'] === 1;
+    $sent = mind_db()->prepare('SELECT email FROM version_notices WHERE book_slug=? AND version=?');
+    $sent->execute([$slug, (string)$v['version']]);
+    $already = array_flip(array_column($sent->fetchAll(), 'email'));
+    $seen = []; $todo = []; $done = [];
+    foreach ($st->fetchAll() as $r) {
+        $em = strtolower(trim((string)$r['email']));
+        if (!filter_var($em, FILTER_VALIDATE_EMAIL) || isset($seen[$em])) { continue; }
+        if ($r['kind'] !== 'purchase' && !$inviteToo) { continue; }
+        if ($r['kind'] !== 'purchase' && (string)$r['expires_at'] !== '' && (string)$r['expires_at'] < $now) { continue; }
+        $seen[$em] = true;
+        if (isset($already[$em])) { $done[] = $r; } else { $todo[] = $r; }
+    }
+    return ['todo' => $todo, 'done' => $done];
+}
+
+/** お知らせの件名と本文（$maskUrl は、確かめるために見せるとき。その人の URL を伏せる）。 */
+function mind_notice_text(array $r, array $v, string $notes, bool $maskUrl = false): array
+{
+    $b = mind_book((string)$r['book_slug']);
+    $buyer = $r['kind'] === 'purchase';
+    $label = (string)$v['label'];
+    $subj = '【バージョンアップのお知らせ】『' . $b['title'] . '』が' . $label . 'になりました（' . MIND_NAME . '）';
+    $who = h2t(mind_reader_who($r));
+    $body = ($who !== '' ? $who . "\n\n" : '')
+        . "『" . $b['title'] . "』を" . ($buyer ? 'ご購入（応援）いただき' : 'お読みいただき') . "、ありがとうございます。\n"
+        . $label . "に更新しましたので、お知らせします。\n\n"
+        . "読むリンクは、これまでと同じです。開いていただくと、" . $label . "が表示されます。" . ($buyer ? "追加の料金はかかりません。" : '') . "\n"
+        . ($maskUrl ? mind_abs('read/' . $r['book_slug']) . '?k=（その方のリンク）' : mind_reader_url($r)) . "\n"
+        . ($buyer ? "Claude Code などの AI に登録していただいている場合も、そのままで" . $label . "を読みます。\n" : '')
+        . "\n■ " . $label . "で変わったところ\n\n" . trim($notes) . "\n\n"
+        . "読んでいて分かりにくいところ、もっと詳しく知りたいところがあれば、このメールへの返信でお知らせください。\n\n"
+        . "--\n" . MIND_NAME . "（" . MIND_OPERATOR . "）\n" . MIND_MAIL_FROM . "\n";
+    return [$subj, $body];
+}
+
+/**
+ * 版が上がったことを知らせる。$send が false なら、宛先と文面を返すだけ（何も送らず、何も残さない）。
+ * $mark は、別の手段でもう送った宛先（メールアドレスの並び）を「送った」と記録だけする。1回に送るのは $limit 通まで（残りは remaining）。
+ */
+function mind_version_notify(string $slug, string $version, string $notes, string $who = 'purchase', bool $send = false, array $mark = [], int $limit = 20): array
+{
+    $b = mind_book($slug);
+    if (!$b) { throw new InvalidArgumentException('本がありません: ' . $slug); }
+    $v = null;
+    foreach (mind_versions($slug) as $x) { if ($version === '' ? (string)$x['published_at'] <= mind_now() : (string)$x['version'] === $version) { $v = $x; break; } }
+    if (!$v) { throw new InvalidArgumentException('その版がありません: ' . ($version === '' ? '（公開済みの版なし）' : $version)); }
+    if ((string)$v['published_at'] > mind_now()) { throw new InvalidArgumentException('その版は、まだ公開の日時が来ていません'); }
+    $latest = mind_latest($slug);
+    if (!$latest || (string)$latest['version'] !== (string)$v['version']) { throw new InvalidArgumentException('読む人に出ているのは ' . ($latest['label'] ?? '') . ' です。いま出ている版だけ知らせられます'); }
+    if (!in_array($who, ['purchase', 'all'], true)) { throw new InvalidArgumentException('who は purchase（購入した人）か all（下書きの版なら招待の人も）'); }
+    $notes = trim(str_replace("\r", '', $notes));
+    if ($notes === '' && !$mark) { throw new InvalidArgumentException('変わったところ（notes）を入れてください'); }
+    if (mb_strlen($notes) > 4000) { throw new InvalidArgumentException('変わったところは 4000 字まで'); }
+    $limit = max(1, min(50, $limit));
+    $t = mind_notice_targets($slug, $v, $mark ? 'all' : $who);
+    $row = fn(array $r): array => ['no' => mind_reader_no($r), 'kind' => $r['kind'], 'who' => mind_reader_who($r), 'email' => (string)$r['email']];
+    $ins = mind_db()->prepare('INSERT OR IGNORE INTO version_notices (book_slug,version,reader_id,email,kind,status,notes,created_at) VALUES (?,?,?,?,?,?,?,?)');
+    $save = fn(array $r, string $status) => $ins->execute([$slug, (string)$v['version'], (int)$r['id'], strtolower(trim((string)$r['email'])), $r['kind'], $status, $notes, mind_now()]);
+    $out = ['ok' => true, 'book' => $slug, 'version' => (string)$v['version'], 'label' => (string)$v['label'], 'who' => $who,
+            'already' => array_map($row, $t['done']), 'sent' => [], 'failed' => [], 'marked' => []];
+    if ($mark) {   // 記録だけ
+        $want = array_flip(array_map(fn($e) => strtolower(trim((string)$e)), $mark));
+        foreach ($t['todo'] as $r) {
+            if (isset($want[strtolower(trim((string)$r['email']))])) { $save($r, 'marked'); $out['marked'][] = $row($r); }
+        }
+        return $out;
+    }
+    $out['targets'] = array_map($row, $t['todo']);
+    $sample = $t['todo'][0] ?? null;
+    if ($sample) { [$out['subject'], $out['body']] = mind_notice_text($sample, $v, $notes, true); }
+    if (!$send) { $out['remaining'] = count($t['todo']); return $out; }
+    $n = 0;
+    foreach ($t['todo'] as $r) {
+        if ($n >= $limit) { break; }
+        $n++;
+        [$subj, $body] = mind_notice_text($r, $v, $notes);
+        if (mind_send_mail((string)$r['email'], $subj, $body, MIND_NAME, MIND_MAIL_FROM, MIND_MAIL_BCC)) { $save($r, 'sent'); $out['sent'][] = $row($r); }
+        else { $out['failed'][] = $row($r); }
+    }
+    $out['remaining'] = count($t['todo']) - count($out['sent']) - count($out['failed']);
+    return $out;
+}
+
 function h2t(string $s): string
 {
     return str_replace(["\r", "\n"], ' ', $s);

@@ -16,6 +16,7 @@
 - 応援（購入）を Stripe Checkout で受ける。口数を選べ、何回でも応援できる
 - 先行応援価格: 本ごとに「この価格で売る本数」を決めると、「先行応援価格・残り◯本」と出し、売り切れたらその価格では受けない（1口を1本と数える。管理画面か道具の `price_limit`。0 は上限なし）
 - 招待（お試し）のリンクを一人ずつ出す。招待で読めるのは下書きの版だけ。取り消し・期限も付けられる
+- 版が上がったことを、購入した人にメールで知らせる（変わったところを書いて渡すと、その人のリンク入りで1通ずつ送る。同じ版は同じ人に1回だけ。まず宛先と文面を見て、確かめてから送る）
 - 管理画面で、読む人・購入・招待・評価（星とレビュー）を見て、評価は確認してから表に出す
 - 本ごとのページに、目次・登録情報・評価・構造化データ（Book・Offer・AggregateRating）を出し、検索に載せる
 
@@ -40,6 +41,7 @@
 3. `mind/data/` を PHP が書けるようにする（SQLite と本の中身が入る。外からは読めない）
 4. 本を置く: `scripts/put_version.py --src <index.html と images/ のあるフォルダ> --book <slug> --version 0.1 --label "下書き 0.1版" --title "…" --price 3000 --data mind/data --site https://…`
 5. 招待を作る: `scripts/invite.py`
+6. 版を上げたら知らせる: `scripts/notify_version.py --book <slug> --notes-file <変わったところを書いたファイル> --api https://…/mind` で宛先と文面を見て、よければ `--go` を付けて送る（`--who all` で、下書きの版のあいだは招待の人にも）
 
 ### 設定（`mind/config.php`）
 
@@ -48,7 +50,7 @@
 | `MIND_SITE`・`MIND_BASE` | 公開の場所（例 `https://example.jp` と `/mind`） |
 | `MIND_NAME` | サイトの名前（既定は X-Direct Kurage Mind） |
 | `MIND_ADMIN_HASH` | 管理画面のパスワードの `password_hash()` |
-| `MIND_API_TOKEN` | 道具（invite.py・put_version.py）から使う合言葉（24字以上） |
+| `MIND_API_TOKEN` | 道具（invite.py・put_version.py・notify_version.py）から使う合言葉（24字以上） |
 | `MIND_STRIPE_SECRET` | Stripe の秘密鍵 |
 | `MIND_MAIL_FROM`・`MIND_MAIL_BCC`・`MIND_SMTP` | 購入メールの差出人・控え・SMTP（`['host' => 'ssl://smtp.example.jp:465', 'user' => …, 'pass' => …]`。無ければ PHP の mail()） |
 | `MIND_PUBLISHER`・`MIND_PUBLISHER_URL`・`MIND_OPERATOR` | 発行・運営する会社の名前（証明書・EPUB・メールの署名に出る） |
