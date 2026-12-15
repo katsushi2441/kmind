@@ -8,7 +8,7 @@ if (!defined('MIND_BOOT')) { http_response_code(404); exit; }
 const MIND_HELP_CSS = '.hp-hero{background:linear-gradient(135deg,#eaf7f5 0%,#eef4fb 100%);border:1px solid #d3e6e3;border-radius:16px;padding:22px 22px 18px;margin:12px 0 18px}'
     . '.hp-hero h1{margin:0 0 8px;font-size:28px}.hp-hero .lead{margin:0 0 6px;font-size:16.5px;line-height:1.9}'
     . '.hp-k{display:inline-block;margin:0 0 6px;font-size:12.5px;font-weight:800;letter-spacing:.06em;color:#0a8f85}'
-    . '.hp-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:14px 0}'
+    . '.hp-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;margin:14px 0}'
     . '.hp-card{background:#fff;border:1px solid #e3eaef;border-radius:14px;padding:16px 18px}.hp-card .ic{font-size:28px;line-height:1}'
     . '.hp-card h3{margin:6px 0 6px;font-size:17px}.hp-card p{margin:0;font-size:15px}'
     . '.hp-steps{counter-reset:s;display:grid;gap:10px;margin:12px 0}'
