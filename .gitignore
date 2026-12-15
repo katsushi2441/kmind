@@ -5,3 +5,5 @@ mind/data/
 outputs/
 __pycache__/
 
+# X 返信候補の見張りの一覧・判定済みの記録（他人のアカウントの一覧なので入れない）
+xreply/data/

@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""Mind の書籍ページへのリンクを付けた X 返信候補（2026-12-16 ユーザー指示）。
+
+  /usr/bin/python3 kmind/xreply/run.py [--within 30] [--no-deploy] [--no-mail] [--dry]
+
+1. 見張る人 = data/watch.json（mutuals.py で作る。相互フォロー・フォロワー5万人以上）
+2. その人たちの投稿を Yahoo!リアルタイム検索（ID:<handle>・ログイン不要）で読み、投稿から within 分以内のものだけ残す
+   （X 返信候補 giin-x-reply-candidates と同じ「直近30分・公開の時点で30分を過ぎたものは出さない」）。返信（inReplyTo あり）は除く
+3. Mind の本の一覧（/mind/llms.txt）と照らし、合う本がある投稿だけを、claude -p の1回の呼び出しで判定し、返信文2案を作る
+4. 文の検査（X の数え方で URL 込み280以内・「無料」や売り込みの言葉なし・URL を書かない）。URL はこちらで最後に付ける
+   https://www.exdirect.net/mind/<slug>#ref=x-<handle>-<月日>（計測は #ref=）
+5. proto.exbridge.jp/xreply-<token>/mind.html に置き（X 返信候補と同じ token・noindex）、候補があればメールで知らせる。投稿は人がする
+   知らせる先は aixec/.env の KMIND_XREPLY_MAIL_TO（Gmail のアプリパスワード GMAIL_APP_PASSWORD と同じアカウント）。無ければ送らない
+"""
+import argparse, datetime, html, io, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DATA = os.path.join(HERE, "data")
+OUT = os.path.join(HERE, "outputs")
+ENV = "/home/kojima/work/aixec/.env"
+TOKEN_F = "/home/kojima/work/xb4g/giin/outputs/x_reply_pick/.token"
+UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0 Safari/537.36"
+JST = datetime.timezone(datetime.timedelta(hours=9))
+# 本の話題に関わりそうな語（本の題名の英字の語＝OSS・製品の名前、に足す）。ここに当たらない投稿は判定しない
+TOPIC = (r"AI|ＡＩ|人工知能|生成|LLM|GPT|Claude|Gemini|エージェント|MCP|自動化|業務|システム|DX|デジタル|OSS|オープンソース|"
+         r"メール|受注|発注|注文|FAX|通販|EC|ネットショップ|マーケティング|広告|集客|SEO|ステーブルコイン|決済|JPYC|暗号資産|"
+         r"電子書籍|本を書|出版|執筆|経費|会計|請求書|在庫|CRM|顧客管理|問い合わせ|ヘルプデスク|ノーコード|ローコード|プログラミング|エンジニア")
+NG = r"無料|タダ|今すぐ|お得|限定|ぜひ購入|買って|http|www\.|フォロー"
+
+
+def envget(key):
+    for ln in open(ENV, encoding="utf-8"):
+        if ln.startswith(key + "="):
+            return ln.split("=", 1)[1].strip().strip("\"'")
+    return ""
+
+
+def xlen(t):
+    return sum(1 if ord(c) < 0x1100 else 2 for c in t)
+
+
+def yahoo(handle):
+    u = "https://search.yahoo.co.jp/realtime/search?" + urllib.parse.urlencode({"p": "ID:" + handle, "ei": "UTF-8"})
+    h = urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": UA}), timeout=40).read().decode("utf-8", "replace")
+    m = re.search(r'<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>', h, re.S)
+    if not m:
+        return []
+    d = json.loads(m.group(1))
+    return ((((d.get("props") or {}).get("pageProps") or {}).get("pageData") or {}).get("timeline") or {}).get("entry") or []
+
+
+def books():
+    t = urllib.request.urlopen(urllib.request.Request("https://www.exdirect.net/mind/llms.txt", headers={"User-Agent": UA}), timeout=30).read().decode()
+    out = []
+    for ln in t.splitlines():
+        m = re.match(r"- \[(.+?)\]\(https://www\.exdirect\.net/mind/([a-z0-9-]+)\)(.*)$", ln)
+        if m and m.group(2) != "help":
+            rest = re.sub(r"（税込[^）]*）", "", m.group(3)).strip("：: ")
+            out.append({"slug": m.group(2), "title": m.group(1), "about": rest[:200]})
+    return out
+
+
+def collect(watch, within):
+    now = time.time()
+    shown_f = os.path.join(DATA, "shown.json")
+    shown = set(json.load(open(shown_f))) if os.path.exists(shown_f) else set()
+    posts = []
+    for w in watch:
+        try:
+            es = yahoo(w["handle"])
+        except Exception as e:  # noqa: BLE001
+            print("読めない", w["handle"], type(e).__name__, flush=True)
+            es = []
+        for e in es:
+            if (e.get("screenName") or "").lower() != w["handle"].lower():
+                continue
+            age = (now - (e.get("createdAt") or 0)) / 60
+            if age > within or e.get("inReplyTo") or e["id"] in shown:
+                continue
+            posts.append({"id": e["id"], "handle": e["screenName"], "name": e.get("name") or w.get("name"), "followers": w.get("followers", 0),
+                          "text": e.get("displayText") or "", "created": e.get("createdAt"), "likes": e.get("likesCount", 0),
+                          "url": f"https://x.com/{e['screenName']}/status/{e['id']}"})
+        time.sleep(0.8)
+    return posts
+
+
+def judge_and_draft(posts, cat):
+    prompt = (
+        "あなたは株式会社エクスブリッジの小嶋篤として、X の投稿に返信する文を考えます。\n"
+        "下の「本の一覧」は、当社が X-Direct Kurage Mind で出している電子書籍です（AI が読める本・下書きの版から応援して購入できる）。\n"
+        "各投稿について、投稿の話題に**直接**関わる本が一覧にあるときだけ、その本を選び、返信文を2案書いてください。"
+        "話題がずれる・こじつけになる・雑談や私生活・お祝い・政治の争いごとの投稿は、本を選ばず slug を \"none\" にしてください。迷ったら none。\n"
+        "返信文の決まり:\n"
+        "- まず相手の投稿の中身を受け止める（具体的に）。次に、その話題について当社が本に書いたこと・作ったことを1〜2文で添える\n"
+        "- 名乗らない（「エクスブリッジの小嶋です」等は書かない）。宣伝口調にしない。「無料」「お得」「ぜひ」「買って」は書かない\n"
+        "- 本の名前は『』で1回だけ出してよい。URL は書かない（こちらで最後に付ける）\n"
+        "- 1文ごとに改行する。本文は全角で110字以内\n"
+        "- 数字・事実は、投稿と本の一覧に書いてあることだけ使う\n"
+        "出力は JSON だけ: {\"items\":[{\"id\":\"投稿id\",\"slug\":\"本のslug か none\",\"why\":\"選んだ理由1文\",\"drafts\":[\"案1\",\"案2\"]}]}\n\n"
+        "## 本の一覧\n" + "\n".join(f"- {b['slug']}: 『{b['title']}』{b['about']}" for b in cat) +
+        "\n\n## 投稿\n" + "\n".join(json.dumps({"id": p["id"], "name": p["name"], "text": p["text"]}, ensure_ascii=False) for p in posts))
+    for _ in range(2):
+        try:
+            r = subprocess.run(["claude", "-p", "--model", "sonnet", "--tools", "", "--no-session-persistence", "--output-format", "text"],
+                               input=prompt, capture_output=True, text=True, timeout=600, cwd="/tmp")
+        except subprocess.TimeoutExpired:
+            continue
+        t = r.stdout.strip()
+        try:
+            return json.loads(t[t.index("{"):t.rindex("}") + 1]).get("items") or []
+        except Exception:  # noqa: BLE001
+            print("JSON にならない", t[:200], r.stderr[-200:], flush=True)
+    return []
+
+
+def build(cands, day, stamp, within):
+    css = ("body{font-family:system-ui,'Hiragino Sans','Noto Sans JP',sans-serif;max-width:760px;margin:0 auto;padding:14px;background:#f6f9fa;color:#17242b}"
+           "article{background:#fff;border:1px solid #dfe8ec;border-radius:12px;padding:14px;margin:12px 0}"
+           ".m{font-size:13px;color:#5f7078}.t{white-space:pre-wrap;background:#f6f9fa;border-radius:8px;padding:10px;margin:8px 0}"
+           ".d{white-space:pre-wrap;border:1px solid #cfe3e1;border-radius:8px;padding:10px;margin:8px 0}"
+           "a.b{display:inline-block;background:#0a8f85;color:#fff;border-radius:999px;padding:8px 14px;text-decoration:none;font-weight:700;font-size:14px;margin:4px 6px 0 0}")
+    h = [f"<!doctype html><html lang=ja><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+         f"<meta name=robots content='noindex,nofollow'><title>Mind の本で X 返信候補 {day} {stamp}</title><style>{css}</style></head><body>",
+         f"<h1 style='font-size:20px'>Mind の本で X 返信候補 {day} {stamp[:2]}:{stamp[2:]}</h1>",
+         f"<p class=m>相互フォロー・フォロワー5万人以上の人の、投稿から{within}分以内の投稿だけ。投稿は人が確かめてから行ってください。</p>"]
+    if not cands:
+        h.append("<p>今回は候補がありませんでした。</p>")
+    for c in cands:
+        p = c["p"]
+        h.append(f"<article><div class=m>{html.escape(p['name'])}（@{p['handle']}・フォロワー{p['followers']:,}）{c['ago']}分前・いいね{p['likes']}</div>"
+                 f"<div class=t>{html.escape(p['text'])}</div><div class=m>本: <a href='{c['book_url']}'>『{html.escape(c['title'])}』</a>　{html.escape(c['why'])}</div>"
+                 f"<div class=m><a href='{p['url']}'>元の投稿を開く</a></div>")
+        for i, (d, it) in enumerate(zip(c["drafts"], c["intents"]), 1):
+            h.append(f"<div class=d>{html.escape(d)}</div><a class=b href='{html.escape(it)}'>案{i}で返信画面を開く</a>")
+        h.append("</article>")
+    h.append("</body></html>")
+    return "\n".join(h)
+
+
+def deploy(page, day, stamp):
+    import ftplib
+    token = open(TOKEN_F).read().strip()
+    d = f"/web/proto_exbridge_jp/xreply-{token}"
+    f = ftplib.FTP_TLS(envget("FTP_HOST"), timeout=60); f.login(envget("FTP_USER"), envget("FTP_PASS")); f.prot_p()
+    b = page.encode()
+    f.storbinary(f"STOR {d}/mind.html", io.BytesIO(b))
+    f.storbinary(f"STOR {d}/mind-{day}-{stamp}.html", io.BytesIO(b))
+    f.quit()
+    return f"https://proto.exbridge.jp/xreply-{token}/mind.html"
+
+
+def mail(subject, body):
+    import smtplib
+    from email.mime.text import MIMEText
+    from email.header import Header
+    to, pw = envget("KMIND_XREPLY_MAIL_TO"), envget("GMAIL_APP_PASSWORD").replace(" ", "")
+    if not to or not pw:
+        return "skip（aixec/.env に KMIND_XREPLY_MAIL_TO が無い）"
+    msg = MIMEText(body, "plain", "utf-8"); msg["Subject"] = Header(subject, "utf-8"); msg["From"] = to; msg["To"] = to
+    with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=30) as sm:
+        sm.login(to, pw); sm.sendmail(to, [to], msg.as_string())
+    return "sent"
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--within", type=int, default=30)
+    ap.add_argument("--no-deploy", action="store_true")
+    ap.add_argument("--no-mail", action="store_true")
+    ap.add_argument("--dry", action="store_true", help="判定と文案だけ作り、shown に入れず・置かず・送らない")
+    ap.add_argument("--watch", default=os.path.join(DATA, "watch.json"), help="見張る人の一覧（試しに別の一覧を渡すとき）")
+    a = ap.parse_args()
+    os.makedirs(OUT, exist_ok=True)
+    watch = json.load(open(a.watch))
+    now = datetime.datetime.now(JST); day, stamp = now.date().isoformat(), now.strftime("%H%M")
+    posts = collect(watch, a.within)
+    print(f"見張り {len(watch)}人・{a.within}分以内の投稿 {len(posts)}件", flush=True)
+    cands = []
+    judged_f = os.path.join(DATA, "judged.json")
+    judged = set(json.load(open(judged_f))) if os.path.exists(judged_f) else set()
+    cat = books() if posts else []
+    # 判定（claude -p）に回すのは、まだ判定していない・本に関わりそうな語がある投稿だけ（10分おきに回すので、同じ投稿を何度も判定しない）
+    words = {w.lower() for b in cat for w in re.findall(r"[A-Za-z][A-Za-z0-9.+-]{2,}", b["title"] + " " + b["slug"].replace("-", " "))} - {"the", "and", "kurage", "kit"}
+    rx = re.compile(TOPIC + "|" + "|".join(re.escape(w) for w in sorted(words)), re.I) if cat else None
+    posts = [p for p in posts if p["id"] not in judged and rx and rx.search(p["text"])]
+    print(f"判定に回す {len(posts)}件", flush=True)
+    if posts:
+        slugs = {b["slug"]: b for b in cat}
+        byid = {p["id"]: p for p in posts}
+        for it in judge_and_draft(posts, cat):
+            p, b = byid.get(str(it.get("id"))), slugs.get(it.get("slug"))
+            if not p or not b:
+                continue
+            url = f"https://www.exdirect.net/mind/{b['slug']}#ref=x-{p['handle']}-{now.strftime('%m%d')}"
+            ok = []
+            for d in (it.get("drafts") or [])[:2]:
+                d = d.strip()
+                if re.search(NG, d) or xlen(d) + 1 + 23 > 280:
+                    print("検査で外す", p["handle"], xlen(d), d[:40], flush=True); continue
+                ok.append(d + "\n" + url)
+            if not ok:
+                continue
+            ago = int((time.time() - p["created"]) / 60)
+            if ago > a.within:   # 判定と文案のあいだに30分を過ぎたら出さない
+                continue
+            cands.append({"p": p, "slug": b["slug"], "title": b["title"], "book_url": url, "why": it.get("why", ""), "ago": ago, "drafts": ok,
+                          "intents": ["https://x.com/intent/post?" + urllib.parse.urlencode({"in_reply_to": p["id"], "text": d}) for d in ok]})
+    json.dump({"day": day, "stamp": stamp, "posts": posts, "cands": cands}, open(os.path.join(OUT, f"{day}-{stamp}.json"), "w"), ensure_ascii=False, indent=1)
+    print(f"候補 {len(cands)}件", flush=True)
+    if a.dry:
+        for c in cands:
+            print("■", c["p"]["handle"], c["slug"], c["p"]["text"][:50].replace("\n", " "))
+            for d in c["drafts"]:
+                print("  ", d.replace("\n", " / "))
+        return
+    judged |= {p["id"] for p in posts}
+    json.dump(sorted(judged)[-5000:], open(judged_f, "w"))
+    shown_f = os.path.join(DATA, "shown.json")
+    shown = set(json.load(open(shown_f))) if os.path.exists(shown_f) else set()
+    shown |= {c["p"]["id"] for c in cands}
+    json.dump(sorted(shown)[-3000:], open(shown_f, "w"))
+    url = deploy(build(cands, day, stamp, a.within), day, stamp) if not a.no_deploy and cands else ""
+    if cands and not a.no_mail:
+        L = [f"Mind の本で X 返信候補 {day} {stamp[:2]}:{stamp[2:]} ／ {len(cands)}件", "", f"一覧ページ: {url}", ""]
+        for i, c in enumerate(cands, 1):
+            L += [f"■{i}. {c['p']['name']}（@{c['p']['handle']}・フォロワー{c['p']['followers']:,}）{c['ago']}分前・返信の目安まであと{max(0, 60 - c['ago'])}分",
+                  f"元の投稿: {c['p']['url']}", f"内容: {c['p']['text']}", f"本: 『{c['title']}』 {c['why']}", ""]
+            for j, (d, it) in enumerate(zip(c["drafts"], c["intents"]), 1):
+                L += [f"［案{j}］", d, f"→ 文入りで返信画面を開く: {it}", ""]
+        L.append("投稿は人が確かめてから行ってください。このメールは kmind/xreply/run.py から自動で送っています。")
+        print("メール", mail(f"Mind の本で X 返信候補 {stamp[:2]}:{stamp[2:]} {len(cands)}件", "\n".join(L)), flush=True)
+
+
+if __name__ == "__main__":
+    main()
