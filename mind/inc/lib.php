@@ -1027,16 +1027,31 @@ function mind_kit_html(string $slug): string
 {
     $k = mind_kit_of($slug);
     if (!$k) { return ''; }
-    return '<section class="mkit" id="kit"><div class="tx"><p class="k">日本語導入キット（Kurage App Store）</p>'
-        . '<h2>この本のもとになった、日本語導入キット</h2>'
-        . '<p>この本は、導入の手順と使い方の解説です。キットは、当社が実機で確かめた版に合わせた設定ファイル・スクリプト・ひな形などの一式で、Kurage App Store で販売しています。本で流れをつかみ、キットを使って御社のサーバーに入れていけます。</p>'
+    if (mind_kit_is_kit($k[0])) {
+        return '<section class="mkit" id="kit"><div class="tx"><p class="k">日本語導入キット（Kurage App Store）</p>'
+            . '<h2>この本のもとになった、日本語導入キット</h2>'
+            . '<p>この本は、導入の手順と使い方の解説です。キットは、当社が実機で確かめた版に合わせた設定ファイル・スクリプト・ひな形などの一式で、Kurage App Store で販売しています。本で流れをつかみ、キットを使って御社のサーバーに入れていけます。</p>'
+            . '<p class="kn">' . h($k[0]) . '</p>'
+            . '<a class="b p" href="' . h(mind_ref($k[1], 'mind-kit-' . $slug)) . '">キットのページを見る（Kurage App Store）</a></div></section>';
+    }
+    // 自社のシステムの本（ai-ec・kaimail・web-unyo・jpycpay）。キットではないので「日本語導入キット」と書かない（2026-12-15）
+    return '<section class="mkit" id="kit"><div class="tx"><p class="k">この本で使うシステム（Kurage App Store）</p>'
+        . '<h2>この本で入れるシステム</h2>'
+        . '<p>この本は、考え方と、入れる手順・確かめ方・毎日の回し方の解説です。システムのプログラムと導入の手順一式は、Kurage App Store で販売しています。本で流れをつかみ、システムを御社のサーバーに入れていけます。</p>'
         . '<p class="kn">' . h($k[0]) . '</p>'
-        . '<a class="b p" href="' . h(mind_ref($k[1], 'mind-kit-' . $slug)) . '">キットのページを見る（Kurage App Store）</a></div></section>';
+        . '<a class="b p" href="' . h(mind_ref($k[1], 'mind-kit-' . $slug)) . '">システムのページを見る（Kurage App Store）</a></div></section>';
+}
+/** 関連の商品が日本語導入キットか（名前に「キット」がある） */
+function mind_kit_is_kit(string $name): bool
+{
+    return mb_strpos($name, 'キット') !== false;
 }
 /** 買う欄の下の小さな案内（キットの枠へ飛ぶ） */
 function mind_kit_link(string $slug): string
 {
-    return mind_kit_of($slug) ? '<p class="src" style="margin:6px 0 0"><a href="#kit">この本のもとになった日本語導入キット</a></p>' : '';
+    $k = mind_kit_of($slug);
+    if (!$k) { return ''; }
+    return '<p class="src" style="margin:6px 0 0"><a href="#kit">' . (mind_kit_is_kit($k[0]) ? 'この本のもとになった日本語導入キット' : 'この本で入れるシステム（Kurage App Store）') . '</a></p>';
 }
 function mind_author_html(string $ref): string
 {
