@@ -924,6 +924,50 @@ function mind_page_home(): void
 }
 
 /** /mind/llms.txt — AI 検索（ChatGPT・Perplexity・Gemini など）向けの要約。本の一覧はいま公開している本から毎回作る（2026-12-15） */
+/**
+ * Google Merchant Center のフィード（/gfeed.xml・2026-12-17）。公開している本を1冊1商品で出す。
+ * 送料は無い（ダウンロード・サイトで読む）。価格はいまの応援価格（税込）。先着の本数が尽きた本は在庫なし。
+ * Merchant Center には「ファイル（URL から取得）」のデータソースとして、この URL を登録する。
+ */
+function mind_page_gfeed(): void
+{
+    header('Content-Type: application/xml; charset=utf-8');
+    header('Cache-Control: public, max-age=3600');
+    $x = fn($v) => htmlspecialchars((string)$v, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+    $o = '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
+       . '<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel>'
+       . '<title>' . $x(MIND_NAME) . '</title><link>' . $x(mind_abs('')) . '</link><description>' . $x(MIND_NAME . 'の電子書籍') . '</description>' . "\n";
+    foreach (mind_books(true) as $b) {
+        $slug = (string)$b['slug'];
+        $v = mind_latest($slug);
+        if (!$v || (int)$b['price_yen'] <= 0) { continue; }
+        $cover = mind_public_file($slug, 'cover.jpg') ? mind_abs('pub/' . $slug . '/cover.jpg') : '';
+        if ($cover === '') { continue; }   // 画像の無い商品は Merchant Center で不承認になるので出さない
+        $title = (string)$b['title'];
+        $sub = trim((string)($b['subtitle'] ?? ''));
+        $full = mb_substr($title . ($sub !== '' ? '（' . $sub . '）' : '') . '［電子書籍・' . $v['label'] . '］', 0, 150);
+        $desc = trim(preg_replace('/\s+/u', ' ', strip_tags((string)$b['description'])));
+        if ($desc === '') { $desc = '『' . $title . '』（' . $v['label'] . '）。購入した方は、完全版も改訂版も追加の料金なしで読めます。'; }
+        $left = mind_left_at_price($b);
+        $o .= '<item>'
+            . '<g:id>mind-' . $x($slug) . '</g:id>'
+            . '<g:title>' . $x($full) . '</g:title>'
+            . '<g:description>' . $x(mb_substr($desc, 0, 5000)) . '</g:description>'
+            . '<g:link>' . $x(mind_abs($slug)) . '</g:link>'
+            . '<g:image_link>' . $x($cover) . '</g:image_link>'
+            . '<g:availability>' . ($left === 0 ? 'out_of_stock' : 'in_stock') . '</g:availability>'
+            . '<g:price>' . (int)$b['price_yen'] . ' JPY</g:price>'
+            . '<g:condition>new</g:condition>'
+            . '<g:brand>' . $x(MIND_PUBLISHER) . '</g:brand>'
+            . '<g:identifier_exists>no</g:identifier_exists>'
+            . '<g:product_type>' . $x(MIND_NAME . ' > 電子書籍') . '</g:product_type>'
+            . '<g:shipping><g:country>JP</g:country><g:price>0 JPY</g:price></g:shipping>'
+            . '<g:custom_label_0>mind</g:custom_label_0>'
+            . "</item>\n";
+    }
+    echo $o . '</channel></rss>' . "\n";
+}
+
 function mind_page_llms(): void
 {
     header('Content-Type: text/plain; charset=utf-8');

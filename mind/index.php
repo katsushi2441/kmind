@@ -53,6 +53,8 @@ try {
         mind_page_epub($m[1]);
     } elseif (preg_match('#^/demo-pay/(cs_demo_[a-f0-9]{40})$#', $path, $m)) {
         mind_page_demo_pay($m[1]);
+    } elseif ($path === '/gfeed.xml') {
+        mind_page_gfeed();
     } elseif ($path === '/llms.txt') {
         mind_page_llms();
     } elseif ($path === '/help' || $path === '/help/') {
