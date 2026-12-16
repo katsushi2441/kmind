@@ -1,4 +1,5 @@
 {
+ "group": "low",
  "feature": {
   "mcp_name": "freescout-book",
   "title": "Claude Code に読ませて、AI と一緒に FreeScout を導入できる本",

@@ -1,4 +1,5 @@
 {
+ "group": "low",
  "feature": {
   "mcp_name": "guacamole-book",
   "title": "Claude Code に読ませて、AI と一緒に Apache Guacamole を導入できる本",

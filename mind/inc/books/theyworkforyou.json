@@ -1,4 +1,5 @@
 {
+ "group": "low",
  "feature": {
   "mcp_name": "theyworkforyou-book",
   "title": "Claude Code に読ませて、AI と一緒に TheyWorkForYou を国会会議録で動かせる本",

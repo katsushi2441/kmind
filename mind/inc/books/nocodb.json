@@ -1,4 +1,5 @@
 {
+ "group": "low",
  "feature": {
   "mcp_name": "nocodb-book",
   "title": "Claude Code に読ませて、AI と一緒に NocoDB を導入できる本",

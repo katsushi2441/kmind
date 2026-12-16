@@ -1,4 +1,5 @@
 {
+ "group": "low",
  "feature": {
   "mcp_name": "penpot-book",
   "title": "Claude Code に読ませて、AI と一緒に Penpot を導入できる本",

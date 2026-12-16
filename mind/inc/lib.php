@@ -537,6 +537,20 @@ function mind_bookmeta(string $slug): array
     }
     return $c[$slug];
 }
+/**
+ * 一覧の並べ方（2026-12-17 ユーザー指示「日本語化キットの書籍は掲載順位下げて、AI駆動シリーズとかOSS以外が上位掲載したい」）。
+ * おすすめ（MIND_FEATURED）→ ふつうの本 → 本ごとの JSON に "group": "low" がある本（OSS の日本語導入キットの本）。同じ組の中は新しい順・同じ日なら slug 順。
+ */
+function mind_sort_books(array $books): array
+{
+    $rank = function (array $b): int {
+        $slug = (string)$b['slug'];
+        if ($slug === MIND_FEATURED) { return 0; }
+        return (mind_bookmeta($slug)['group'] ?? '') === 'low' ? 2 : 1;
+    };
+    usort($books, fn($a, $b) => ($rank($a) <=> $rank($b)) ?: (strcmp((string)$b['created_at'], (string)$a['created_at']) ?: strcmp((string)$a['slug'], (string)$b['slug'])));
+    return array_values($books);
+}
 function mind_feature_of(string $slug): ?array { return MIND_FEATURE[$slug] ?? (mind_bookmeta($slug)['feature'] ?? null); }
 function mind_faq_of(string $slug): array { return MIND_FAQ[$slug] ?? (mind_bookmeta($slug)['faq'] ?? []); }
 function mind_related_of(string $slug): array { return MIND_RELATED[$slug] ?? (mind_bookmeta($slug)['related'] ?? []); }
@@ -837,8 +851,8 @@ function mind_page_home(): void
 {
     // 2026-12-16 ユーザー指示「デモのトップにも本の一覧とFAQを出して」: 本が1冊でも、トップは一覧とよくある質問にする（以前は1冊ならその本の紹介）
     $books = mind_books(true);
-    // 新しい本から並べる（同じ日なら slug 順）
-    usort($books, fn($a, $b) => strcmp((string)$b['created_at'], (string)$a['created_at']) ?: strcmp((string)$a['slug'], (string)$b['slug']));
+    // おすすめ → ふつうの本 → 日本語導入キットの本（mind_sort_books）。それぞれ新しい本から
+    $books = mind_sort_books($books);
     // おすすめの本は一覧でも先頭に置く
     $feat = null;
     foreach ($books as $k => $fb) { if ((string)$fb['slug'] === MIND_FEATURED) { $feat = $fb; unset($books[$k]); array_unshift($books, $fb); $books = array_values($books); break; } }
@@ -973,7 +987,7 @@ function mind_page_llms(): void
     header('Content-Type: text/plain; charset=utf-8');
     header('Cache-Control: public, max-age=3600');
     $books = mind_books(true);
-    usort($books, fn($a, $b) => ((string)$a['slug'] === MIND_FEATURED ? -1 : ((string)$b['slug'] === MIND_FEATURED ? 1 : strcmp((string)$b['created_at'], (string)$a['created_at']))));
+    $books = mind_sort_books($books);
     $o = '# ' . MIND_NAME . "\n\n"
        . '> ' . MIND_PUBLISHER . '（名古屋市）が運営する、AI が読める（MCP 対応）電子書籍のストア。著者とファンの思いと力で、価値ある本を生み出す場所。書いている途中の下書きの版から購入して、作者の制作を応援できる。' . "\n\n"
        // 2026-12-16 ユーザー指示「llms.txt にも同じ考え方を入れて」（トップの「考え方」の欄・説明文・FAQ と同じ中身）

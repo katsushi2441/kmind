@@ -1,4 +1,5 @@
 {
+ "group": "low",
  "feature": {
   "mcp_name": "onlyoffice-book",
   "title": "Claude Code に読ませて、AI と一緒に ONLYOFFICE を導入できる本",

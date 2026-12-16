@@ -1,4 +1,5 @@
 {
+ "group": "low",
  "feature": {
   "mcp_name": "rustdesk-book",
   "title": "Claude Code に読ませて、AI と一緒に RustDesk の中継サーバーを立てられる本",

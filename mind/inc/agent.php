@@ -91,7 +91,7 @@ function mind_agent_price_line(array $b): string
 function mind_agent_books(): array
 {
     $books = array_values(array_filter(mind_books(true), fn($b) => mind_latest((string)$b['slug']) !== null));
-    usort($books, fn($a, $b) => ((string)$a['slug'] === MIND_FEATURED ? -1 : ((string)$b['slug'] === MIND_FEATURED ? 1 : strcmp((string)$b['created_at'], (string)$a['created_at']))));
+    $books = mind_sort_books($books);
     return $books;
 }
 function mind_agent_book_or_fail(array $args): array

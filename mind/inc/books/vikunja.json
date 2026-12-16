@@ -1,4 +1,5 @@
 {
+ "group": "low",
  "feature": {
   "mcp_name": "vikunja-book",
   "title": "Claude Code に読ませて、AI と一緒に Vikunja を導入できる本",

@@ -1,4 +1,5 @@
 {
+ "group": "low",
  "feature": {
   "mcp_name": "docuseal-book",
   "title": "Claude Code に読ませて、AI と一緒に DocuSeal を導入できる本",

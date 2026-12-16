@@ -1,4 +1,5 @@
 {
+ "group": "low",
  "feature": {
   "mcp_name": "budibase-book",
   "title": "Claude Code に読ませて、AI と一緒に Budibase を導入できる本",

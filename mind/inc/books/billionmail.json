@@ -1,4 +1,5 @@
 {
+ "group": "low",
  "feature": {
   "mcp_name": "billionmail-book",
   "title": "Claude Code に読ませて、AI と一緒にメール配信の基盤を立てられる本",

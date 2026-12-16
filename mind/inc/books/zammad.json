@@ -1,4 +1,5 @@
 {
+ "group": "low",
  "feature": {
   "mcp_name": "zammad-book",
   "title": "Claude Code に読ませて、AI と一緒に Zammad を導入できる本",

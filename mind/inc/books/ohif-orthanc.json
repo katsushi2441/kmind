@@ -1,4 +1,5 @@
 {
+ "group": "low",
  "feature": {
   "mcp_name": "ohif-orthanc-book",
   "title": "Claude Code に読ませて、AI と一緒に OHIF Viewer＋Orthanc を導入できる本",

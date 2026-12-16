@@ -1,4 +1,5 @@
 {
+ "group": "low",
  "feature": {
   "mcp_name": "excalidraw-book",
   "title": "Claude Code に読ませて、AI と一緒に Excalidraw を導入できる本",
