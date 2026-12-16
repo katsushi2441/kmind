@@ -654,7 +654,7 @@ try:
     def set_limit(n):
         return api({"action": "book", "slug": SLUG, "title": bk["title"], "price_yen": bk["price_yen"], "status": bk["status"], "price_limit": n})
     st, _, h = get(f"/mind/{SLUG}")
-    check("先行応援価格: 上限なし（0）のときは出さない", st == 200 and "先行応援価格" not in h)
+    check("先行応援価格: 上限なし（0）のときは出さない", st == 200 and "先行応援価格・残り" not in h and "この価格での応援は終了" not in h)   # 「考え方」の欄（mind_vision_html）は先行応援価格のしくみの説明を常に出す
     st, j = set_limit(sold + 2)
     check("先行応援価格: API で本数を入れられる", st == 200 and j.get("ok") and j["book"]["price_limit"] == sold + 2, str(j)[:160])
     st, _, h = get(f"/mind/{SLUG}")
@@ -675,7 +675,7 @@ try:
     check("先行応援価格: 売り切れたら POST でも Stripe を呼ばない", len(stripe_log()) == n_log)
     st, j = set_limit(0)
     st, _, h = get(f"/mind/{SLUG}")
-    check("先行応援価格: 0 に戻すと上限なしに", j.get("ok") and "先行応援価格" not in h and f'href="/mind/buy/{SLUG}"' in h)
+    check("先行応援価格: 0 に戻すと上限なしに", j.get("ok") and "先行応援価格・残り" not in h and "この価格での応援は終了" not in h and f'href="/mind/buy/{SLUG}"' in h)
 
     # ---------------------------------------------------------------- 版が上がったことのお知らせ（2026-12-15）
     NOTES = "1. 第13章に、守りの節を足しました。\n2. 付録Eに3つのシステムを足しました。"

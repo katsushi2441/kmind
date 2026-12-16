@@ -835,11 +835,8 @@ const MIND_STORE_CSS = '.mpick{margin:4px 0 22px}.mpick-in{display:flex;gap:22px
     . '@media (max-width:640px){.mst{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}.mst-head h1{font-size:22px}.mst-tools input{width:100%}.mst-tools{width:100%}}';
 function mind_page_home(): void
 {
+    // 2026-12-16 ユーザー指示「デモのトップにも本の一覧とFAQを出して」: 本が1冊でも、トップは一覧とよくある質問にする（以前は1冊ならその本の紹介）
     $books = mind_books(true);
-    if (count($books) === 1) {
-        mind_page_book($books[0]['slug'], true);
-        return;
-    }
     // 新しい本から並べる（同じ日なら slug 順）
     usort($books, fn($a, $b) => strcmp((string)$b['created_at'], (string)$a['created_at']) ?: strcmp((string)$a['slug'], (string)$b['slug']));
     // おすすめの本は一覧でも先頭に置く
@@ -877,7 +874,7 @@ function mind_page_home(): void
     // 2026-12-15 ユーザー「OGP画像、SEO,AEO,GEO対策して」: 題名を短く・サイトの OGP・運営者と本の一覧と FAQ の構造化データ・見える FAQ
     // 2026-12-16 ユーザー指示「両方に入れて」: 考え方（著者とファンで本を生み出す・何口でも何回でも・完成度とともに価格も上がる）を説明文にも
     $desc = '著者とファンの思いと力で、価値ある本を生み出す電子書籍のストアです。下書きの版から、クラウドファンディングのように応援価格で何口でも何回でも購入して制作を応援でき、完全版も改訂版も追加の料金なしで読めます。どの本も AI が読めて（MCP 対応）、Claude Code に読ませると本の手順を AI が説明しながら一緒に進めます。';
-    $faq = mind_home_faq($n);
+    $faq = mind_home_faq($n, $books);
     mind_head('AIが読める電子書籍（MCP対応）｜' . MIND_NAME, [
         'desc' => $desc,
         'canonical' => mind_abs(''),
@@ -972,12 +969,17 @@ function mind_page_llms(): void
 }
 
 /** トップのよくある質問（画面と FAQPage の構造化データで同じ文を使う）。AI 検索が「Kurage Mind とは」「AI が読める電子書籍とは」に答えられるように */
-function mind_home_faq(int $n): array
+function mind_home_faq(int $n, array $books = []): array
 {
+    // 見本（デモ）は本番の本が無いので、「どんな本がありますか？」は置いてある本の書名から作る
+    $kinds = '会社の業務を AI で自動化するための『AIシステム基盤の作り方』、Kurage App Store で販売している OSS の日本語導入キットそれぞれの入門書（EspoCRM・Penpot・Vaultwarden など）、AI CAD の『Sculta 入門』などです。業務システムやOSSを、自社のサーバーに入れて使うための本です。';
+    if (MIND_DEMO && $books) {
+        $kinds = 'いまは見本の本 ' . implode('、', array_map(fn($b) => '『' . $b['title'] . '』', array_slice($books, 0, 3))) . ' を置いています。この本で、下書きの版からの応援・EPUB のダウンロード・AI と一緒に読む入口（MCP）・応援証明書まで、本番と同じ流れを試せます。';
+    }
     return [
         [MIND_NAME . ' とは何ですか？', MIND_NAME . ' は、' . MIND_PUBLISHER . 'が運営する電子書籍のストアで、著者とファンの思いと力で、価値ある本を生み出す場所です。作者が書いている途中の本を下書きの版から公開し、本のコンセプトと下書きを見て応援したいと思った読者が、クラウドファンディングのように応援価格で購入して制作を支えます。応援は何口でも、何回でもでき、購入した方は完全版も改訂版も追加の料金なしで読めます。完成度が上がって本の価値が上がれば、応援価格も完成版の販売価格も上げていきます。いま ' . $n . ' 冊を公開していて、どの本も AI が読めます（MCP 対応）。'],
         ['「AIが読める電子書籍」とは、どういうものですか？', '購入した方には、その方専用の AI の入口（MCP の URL）をお渡しします。Claude Code や ChatGPT・Claude にコネクタとして足すと、AI が本の目次や本文を読み、検索して、本に書いた手順を説明しながら一緒に進めます。'],
-        ['どんな本がありますか？', '会社の業務を AI で自動化するための『AIシステム基盤の作り方』、Kurage App Store で販売している OSS の日本語導入キットそれぞれの入門書（EspoCRM・Penpot・Vaultwarden など）、AI CAD の『Sculta 入門』などです。業務システムやOSSを、自社のサーバーに入れて使うための本です。'],
+        ['どんな本がありますか？', $kinds],
         ['下書きの版を買ったら、完全版は別に買うのですか？', 'いいえ。購入した方は、完全版（1.0版）が出たあとも、そのあとの改訂版も、追加の料金なしで同じリンクで読めます。'],
         ['Kindle などの読書アプリで読めますか？', 'はい。購入した方は、電子書籍のファイル（EPUB）をダウンロードできます。Kindle は Amazon の「Send to Kindle」で送ると読めます。'],
         ['お金はどのように払いますか？', 'Stripe の決済画面で払います。カードの番号などは Stripe が預かり、当社には届きません。'],

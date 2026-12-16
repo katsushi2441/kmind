@@ -2,7 +2,7 @@
 /**
  * X-Direct Kurage Mind — 入口（https://www.exdirect.net/mind/）。
  *
- *   /mind/                         紹介（本が1冊ならその本の紹介）。検索に出してよい・本文は出さない
+ *   /mind/                         本の一覧とよくある質問（本が1冊でも一覧）。検索に出してよい・本文は出さない
  *   /mind/<slug>                   本の紹介
  *   /mind/read/<slug>?k=<token>    読む（noindex・透かし付き）。k はクッキーに覚えるので、次からは k なしでも読める
  *   /mind/read/<slug>/img/<file>   本の画像（読む条件を確かめてから、番号を焼き込んで出す）
