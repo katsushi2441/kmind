@@ -832,7 +832,7 @@ function mind_limit_html(array $b): string
     }
     $nx = (int)($b['next_price_yen'] ?? 0);
     $after = $nx > 0 ? $n . '本を超えると ' . number_format($nx) . '円（税込）に上がります。' : $n . '本を超えると価格が上がります。';
-    return '<span class="mlimit">先行応援価格・残り' . $left . '本<small>制作を応援してくださる最初の' . $n . '本の価格です（1口を1本と数えます）。' . $after . '</small></span>';
+    return '<span class="mlimit">先行応援価格・残り' . $left . '本<small>この価格は先着' . $n . '本です（1口を1本と数えます）。' . $after . '</small></span>';
 }
 
 function mind_buy_button(array $b, string $label = 'この本を応援して購入する'): string
