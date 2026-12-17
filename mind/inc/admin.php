@@ -103,6 +103,15 @@ function mind_api_dispatch(array $in): array
             $v = mind_version_add((string)($in['book'] ?? ''), (string)($in['version'] ?? ''), (string)($in['label'] ?? ''),
                 !empty($in['is_draft']), (string)($in['published_at'] ?? ''));
             return ['ok' => true, 'version' => $v];
+        case 'left':     // 先行応援価格の残りの本数だけを変える（price_limit＝いまの価格で売れた本数＋残り。2026-12-17 ユーザー「残り1本にして」）
+            $b = mind_book((string)($in['book'] ?? ''));
+            if (!$b) { throw new InvalidArgumentException('本がありません'); }
+            $left = (int)($in['left'] ?? -1);
+            if ($left < 0 || $left > 100000) { throw new InvalidArgumentException('left は 0 以上'); }
+            $limit = mind_sold_at_price($b) + $left;
+            mind_db()->prepare('UPDATE books SET price_limit=? WHERE slug=?')->execute([$limit, $b['slug']]);
+            $b = mind_book($b['slug']);
+            return ['ok' => true, 'book' => $b['slug'], 'price_limit' => $limit, 'left' => mind_left_at_price($b)];
         case 'notes':    // 改訂の履歴に出す「変わったところ」だけを残す（メールは送らない）
             mind_version_set_notes((string)($in['book'] ?? ''), (string)($in['version'] ?? ''), (string)($in['notes'] ?? ''));
             return ['ok' => true, 'history' => mind_abs((string)($in['book'] ?? '') . '/history')];
