@@ -830,9 +830,8 @@ function mind_limit_html(array $b): string
     if ($left === 0) {
         return '<span class="mlimit end">この価格での応援は終了しました<small>先行応援価格（先着' . $n . '本）は終わりました。次の価格は準備中です。</small></span>';
     }
-    $nx = (int)($b['next_price_yen'] ?? 0);
-    $after = $nx > 0 ? $n . '本を超えると ' . number_format($nx) . '円（税込）に上がります。' : $n . '本を超えると価格が上がります。';
-    return '<span class="mlimit">先行応援価格・残り' . $left . '本<small>この価格は先着' . $n . '本です（1口を1本と数えます）。' . $after . '</small></span>';
+    // 2026-12-17 ユーザー「「先行応援価格・残り1本」だけ」。説明の小さい文は出さない
+    return '<span class="mlimit">先行応援価格・残り' . $left . '本</span>';
 }
 
 function mind_buy_button(array $b, string $label = 'この本を応援して購入する'): string
