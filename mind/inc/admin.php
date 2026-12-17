@@ -112,6 +112,15 @@ function mind_api_dispatch(array $in): array
             mind_db()->prepare('UPDATE books SET price_limit=? WHERE slug=?')->execute([$limit, $b['slug']]);
             $b = mind_book($b['slug']);
             return ['ok' => true, 'book' => $b['slug'], 'price_limit' => $limit, 'left' => mind_left_at_price($b)];
+        case 'next':     // 売り切れたら切り替える次の価格（税込）と本数。price=0 で取り消し
+            $b = mind_book((string)($in['book'] ?? ''));
+            if (!$b) { throw new InvalidArgumentException('本がありません'); }
+            $np = (int)($in['price'] ?? 0); $nl = (int)($in['limit'] ?? 0);
+            if ($np < 0 || $np > 10000000 || $nl < 0 || $nl > 100000 || ($np > 0 && $nl <= 0)) { throw new InvalidArgumentException('price（税込）と limit（本数）を正しく'); }
+            mind_db()->prepare('UPDATE books SET next_price_yen=?, next_price_limit=? WHERE slug=?')->execute([$np, $np > 0 ? $nl : 0, $b['slug']]);
+            mind_price_step($b['slug']);
+            $b = mind_book($b['slug']);
+            return ['ok' => true, 'book' => $b['slug'], 'price_yen' => (int)$b['price_yen'], 'left' => mind_left_at_price($b), 'next_price_yen' => (int)$b['next_price_yen'], 'next_price_limit' => (int)$b['next_price_limit']];
         case 'notes':    // 改訂の履歴に出す「変わったところ」だけを残す（メールは送らない）
             mind_version_set_notes((string)($in['book'] ?? ''), (string)($in['version'] ?? ''), (string)($in['notes'] ?? ''));
             return ['ok' => true, 'history' => mind_abs((string)($in['book'] ?? '') . '/history')];

@@ -163,7 +163,9 @@ function mind_db(): PDO
     // price_limit: いまの価格（先行応援価格）で売る本数の上限。0 は上限なし（2026-12-14）
     foreach (['subtitle' => "TEXT NOT NULL DEFAULT ''", 'author' => "TEXT NOT NULL DEFAULT ''", 'price_limit' => 'INTEGER NOT NULL DEFAULT 0',
               // invite_open: 招待（下書きを無料で読む）を受け付ける本か。0 は購入した人だけが読める（2026-12-15 sculta）
-              'invite_open' => 'INTEGER NOT NULL DEFAULT 1'] as $c => $def) {
+              'invite_open' => 'INTEGER NOT NULL DEFAULT 1',
+              // 先行応援価格が売り切れたら自動で上げる次の価格と本数（2026-12-17 ユーザー「売れたら、3300円にして、残り10本にして」）。0 は決めていない
+              'next_price_yen' => 'INTEGER NOT NULL DEFAULT 0', 'next_price_limit' => 'INTEGER NOT NULL DEFAULT 0'] as $c => $def) {
         if (!in_array($c, $bcols, true)) { $db->exec("ALTER TABLE books ADD COLUMN $c $def"); }
     }
     // 改訂の履歴に出す「変わったところ」（2026-12-17 ユーザー「改訂履歴ページつくって」）
@@ -798,6 +800,19 @@ function mind_sold_at_price(array $b): int
     $st->execute([(string)$b['slug'], (int)$b['price_yen']]);
     return (int)$st->fetchColumn();
 }
+/** 先行応援価格の本数が売り切れたら、決めてある次の価格（next_price_yen）と本数（next_price_limit）に切り替える。次の価格が無ければ何もしない */
+function mind_price_step(string $slug): void
+{
+    $b = mind_book($slug);
+    if (!$b || !mind_limit_applies($b)) { return; }
+    $next = (int)($b['next_price_yen'] ?? 0); $nl = (int)($b['next_price_limit'] ?? 0);
+    if ($next <= 0 || $nl <= 0) { return; }
+    if ((int)$b['price_limit'] - mind_sold_at_price($b) > 0) { return; }
+    $nb = $b; $nb['price_yen'] = $next;
+    $limit = mind_sold_at_price($nb) + $nl;
+    mind_db()->prepare('UPDATE books SET price_yen=?, price_limit=?, next_price_yen=0, next_price_limit=0 WHERE slug=? AND price_yen=?')
+        ->execute([$next, $limit, $slug, (int)$b['price_yen']]);
+}
 /** いまの価格で、あと何本（何口）売れるか。上限の無い本は null */
 function mind_left_at_price(array $b): ?int
 {
@@ -815,7 +830,9 @@ function mind_limit_html(array $b): string
     if ($left === 0) {
         return '<span class="mlimit end">この価格での応援は終了しました<small>先行応援価格（先着' . $n . '本）は終わりました。次の価格は準備中です。</small></span>';
     }
-    return '<span class="mlimit">先行応援価格・残り' . $left . '本<small>制作を応援してくださる最初の' . $n . '本の価格です（1口を1本と数えます）。' . $n . '本を超えると価格が上がります。</small></span>';
+    $nx = (int)($b['next_price_yen'] ?? 0);
+    $after = $nx > 0 ? $n . '本を超えると ' . number_format($nx) . '円（税込）に上がります。' : $n . '本を超えると価格が上がります。';
+    return '<span class="mlimit">先行応援価格・残り' . $left . '本<small>制作を応援してくださる最初の' . $n . '本の価格です（1口を1本と数えます）。' . $after . '</small></span>';
 }
 
 function mind_buy_button(array $b, string $label = 'この本を応援して購入する'): string
@@ -1941,6 +1958,7 @@ function mind_purchase_record(string $slug, string $sid, array $o): array
         if ($p = $find()) { return ['reader' => mind_reader_by_id((int)$p['reader_id']), 'new' => false, 'purchase' => $p]; }
         throw $e;
     }
+    mind_price_step($slug);   // いまの価格の本数が売り切れたら、決めてある次の価格へ
     $p = $find();
     $ok = mind_purchase_mail($r, $p, $isNewReader);
     $db->prepare('UPDATE purchases SET mail_ok=? WHERE session_id=?')->execute([$ok ? 1 : 0, $sid]);
