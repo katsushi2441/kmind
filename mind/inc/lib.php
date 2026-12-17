@@ -36,7 +36,8 @@ if (!defined('MIND_STRIPE_VERSION')) { define('MIND_STRIPE_VERSION', '2026-10-28
 if (!defined('MIND_KV_CONFIG')) { define('MIND_KV_CONFIG', dirname(__DIR__, 2) . '/kv_config.php'); }
 if (!defined('MIND_LEGAL_URL')) { define('MIND_LEGAL_URL', 'https://www.exdirect.net/info'); }
 if (!defined('MIND_LOGO')) { define('MIND_LOGO', '/img/brand/exbridge-logo.svg'); }          // kvcart のヘッダーと同じロゴ
-if (!defined('MIND_MASCOT')) { define('MIND_MASCOT', '/img/brand/kurage-mascot.webp'); }
+// 2026-12-17 Mind 用のクラゲ: 志の真珠の貝を持つ（scripts/make_mind_mascot.py）
+if (!defined('MIND_MASCOT')) { define('MIND_MASCOT', '/mind/img/kurage-mind.webp'); }
 if (!defined('MIND_IP_DAYS')) { define('MIND_IP_DAYS', 7); }     // 何日の間の IP を数えるか
 if (!defined('MIND_FULL_PRICES')) { define('MIND_FULL_PRICES', []); }   // 完全版の価格（税込）。例 ['ai-kiban' => 99000]。完全版を実際に売り出すまでは空（将来の価格と並べる二重価格表示を避ける・2026-12-14 ユーザー指示で外した）
 if (!defined('MIND_FEATURED')) { define('MIND_FEATURED', 'ai-kiban'); }   // トップの一番上に「おすすめ書籍」として大きく出す本（2026-12-15 ユーザー指示『AIシステム基盤の作り方』）。'' なら出さない
