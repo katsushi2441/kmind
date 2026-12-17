@@ -677,7 +677,7 @@ function mind_footer_html(string $ref = 'mind-foot'): string
         . '<div class="mlegal">' . h(MIND_NAME) . '（' . h(MIND_OPERATOR) . '）｜<a href="' . h(MIND_LEGAL_URL) . '">特定商取引法に基づく表示</a></div></div>'
         . '</div></footer>';
 }
-function mind_header_html(string $sub = 'AIが読める電子書籍の制作を応援し活用する'): string
+function mind_header_html(string $sub = 'Brainより価値が高いMind｜AIが読める電子書籍の制作を応援し活用する'): string
 {
     return mind_demo_bar() . '<header class="mh"><div class="in">'
         . '<a class="logo" href="' . h(mind_url('')) . '"><img src="' . h(MIND_LOGO) . '" width="205" height="44" alt="' . h(MIND_LOGO_ALT) . '"></a>'
