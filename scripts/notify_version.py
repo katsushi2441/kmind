@@ -27,6 +27,7 @@ ap.add_argument("--who", default="purchase", choices=["purchase", "all"])
 ap.add_argument("--notes"); ap.add_argument("--notes-file")
 ap.add_argument("--mark", action="append", default=[], help="別の手段で送った人のメールアドレス（記録だけ）")
 ap.add_argument("--go", action="store_true", help="本当に送る")
+ap.add_argument("--notes-only", action="store_true", help="メールは送らず、改訂の履歴（/mind/<book>/history）に変わったところだけ残す（--version が要る）")
 g = ap.add_mutually_exclusive_group()
 g.add_argument("--local", action="store_true"); g.add_argument("--data"); g.add_argument("--api")
 ap.add_argument("--site", default=SITE)
@@ -36,6 +37,14 @@ notes = Path(a.notes_file).read_text(encoding="utf-8") if a.notes_file else (a.n
 call = (lambda p: api_call(a.api, p)) if a.api else (lambda p: local_call(Path(a.data) if a.data else LOCAL_DATA, a.site, p))
 base = {"action": "notify", "book": a.book, "version": a.version, "who": a.who, "notes": notes}
 line = lambda r: f"  {r['no']} {r['kind']} {r['who']} <{r['email']}>"
+
+if a.notes_only:
+    if not a.version:
+        sys.exit("--notes-only には --version が要ります")
+    res = call({"action": "notes", "book": a.book, "version": a.version, "notes": notes})
+    if not res.get("ok"):
+        sys.exit(f"できなかった: {res.get('error')}")
+    print("残した: " + res["history"]); sys.exit(0)
 
 if a.mark:
     res = call({**base, "mark": a.mark})
