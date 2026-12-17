@@ -1,4 +1,5 @@
 {
+ "group": "top",
  "feature": {
   "mcp_name": "qr-system-book",
   "title": "Claude Code に読ませて、AI と一緒に、アプリを作らずスマホのブラウザで動く QRコード業務システムを作れる本",
