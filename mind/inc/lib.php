@@ -810,8 +810,11 @@ function mind_price_step(string $slug): void
     if ((int)$b['price_limit'] - mind_sold_at_price($b) > 0) { return; }
     $nb = $b; $nb['price_yen'] = $next;
     $limit = mind_sold_at_price($nb) + $nl;
-    mind_db()->prepare('UPDATE books SET price_yen=?, price_limit=?, next_price_yen=0, next_price_limit=0 WHERE slug=? AND price_yen=?')
-        ->execute([$next, $limit, $slug, (int)$b['price_yen']]);
+    // 次の段も決めておく：同じ本数で、さらに MIND_PRICE_STEP_YEN 円上げる（2026-12-17 ユーザー「300円づつ上げよう」）
+    $step = defined('MIND_PRICE_STEP_YEN') ? (int)MIND_PRICE_STEP_YEN : 300;
+    $after = $step > 0 ? $next + $step : 0;
+    mind_db()->prepare('UPDATE books SET price_yen=?, price_limit=?, next_price_yen=?, next_price_limit=? WHERE slug=? AND price_yen=?')
+        ->execute([$next, $limit, $after, $after > 0 ? $nl : 0, $slug, (int)$b['price_yen']]);
 }
 /** いまの価格で、あと何本（何口）売れるか。上限の無い本は null */
 function mind_left_at_price(array $b): ?int
