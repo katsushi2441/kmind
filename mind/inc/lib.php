@@ -165,6 +165,9 @@ function mind_db(): PDO
               'invite_open' => 'INTEGER NOT NULL DEFAULT 1'] as $c => $def) {
         if (!in_array($c, $bcols, true)) { $db->exec("ALTER TABLE books ADD COLUMN $c $def"); }
     }
+    // 改訂の履歴に出す「変わったところ」（2026-12-17 ユーザー「改訂履歴ページつくって」）
+    $vcols = array_column($db->query('PRAGMA table_info(versions)')->fetchAll(), 'name');
+    if (!in_array('notes', $vcols, true)) { $db->exec("ALTER TABLE versions ADD COLUMN notes TEXT NOT NULL DEFAULT ''"); }
     $db->exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_purchases_cert ON purchases(cert_token)');
     $db->exec('CREATE INDEX IF NOT EXISTS ix_purchases_reader ON purchases(reader_id, id)');
     return $db;
@@ -1298,7 +1301,7 @@ function mind_page_book(string $slug, bool $asHome = false): void
     echo '<div class="bk-main"><h1>' . h($b['title']) . '</h1>'
         . ($sub !== '' ? '<p class="bk-sub">' . h($sub) . '</p>' : '')
         . '<p class="bk-by">' . ($author !== '' ? '<b>' . h($author) . '</b>（著）・' : '') . h(MIND_PUBLISHER) . '</p>'
-        . '<p class="bk-fmt">電子書籍（サイト上で読む）' . ($v ? '　<span class="ver">' . h($v['label']) . '</span>' : '') . '</p>'
+        . '<p class="bk-fmt">電子書籍（サイト上で読む）' . ($v ? '　<span class="ver">' . h($v['label']) . '</span>　<a href="' . h(mind_url($slug . '/history')) . '" style="font-size:13.5px">改訂の履歴</a>' : '') . '</p>'
         . mind_feature_badge($slug);
     if ($draft) { echo '<p class="src" style="margin:0 0 8px">いまは下書きの版です。書き進めて、同じ場所で完全版（1.0版）にしていきます。</p>'; }
     echo mind_share_html($b, $v);
@@ -1328,6 +1331,11 @@ function mind_page_book(string $slug, bool $asHome = false): void
         echo '<h2>目次</h2><div class="panel"><ol class="toc">';
         foreach ($toc as $t) { echo '<li>' . h($t) . '</li>'; }
         echo '</ol></div>';
+    }
+    if ($v) {   // 改訂の履歴（2026-12-17 ユーザー「新しく買う人にも履歴がわかるようにして」）
+        $hn = count(array_filter(mind_versions($slug), fn($x) => (string)$x['published_at'] <= mind_now()));
+        echo '<h2>改訂の履歴</h2><div class="panel"><p style="margin:0 0 6px">この本は下書きの版から公開し、版を重ねて育てています。いまの版は ' . h($v['label']) . '（' . h(mind_date_ja((string)$v['published_at'])) . '）で、これまでに ' . $hn . ' つの版を公開しました。版ごとに変わったところを、改訂の履歴のページに載せています。</p>'
+            . '<p style="margin:0"><a href="' . h(mind_url($slug . '/history')) . '"><b>改訂の履歴を見る →</b></a></p></div>';
     }
     // 登録情報（2列）
     $info = [['書名', $b['title']]];
@@ -2018,6 +2026,7 @@ function mind_notice_text(array $r, array $v, string $notes, bool $maskUrl = fal
         . ($maskUrl ? mind_abs('read/' . $r['book_slug']) . '?k=（その方のリンク）' : mind_reader_url($r)) . "\n"
         . ($buyer ? "Claude Code などの AI に登録していただいている場合も、そのままで" . $label . "を読みます。\n" : '')
         . "\n■ " . $label . "で変わったところ\n\n" . trim($notes) . "\n\n"
+        . "これまでの改訂の履歴は、次のページでご覧いただけます。\n" . mind_abs($r['book_slug'] . '/history') . "\n\n"
         . "読んでいて分かりにくいところ、もっと詳しく知りたいところがあれば、このメールへの返信でお知らせください。\n\n"
         . "--\n" . MIND_NAME . "（" . MIND_OPERATOR . "）\n" . MIND_MAIL_FROM . "\n";
     return [$subj, $body];
@@ -2068,8 +2077,99 @@ function mind_version_notify(string $slug, string $version, string $notes, strin
         if (MIND_DEMO || mind_send_mail((string)$r['email'], $subj, $body, MIND_NAME, MIND_MAIL_FROM, MIND_MAIL_BCC)) { $save($r, 'sent'); $out['sent'][] = $row($r); }
         else { $out['failed'][] = $row($r); }
     }
+    if ($out['sent']) { mind_version_set_notes($slug, (string)$v['version'], $notes); }   // 改訂の履歴にも残す
     $out['remaining'] = count($t['todo']) - count($out['sent']) - count($out['failed']);
     return $out;
+}
+
+/** 版の「変わったところ」を残す（改訂の履歴に出す）。 */
+function mind_version_set_notes(string $slug, string $version, string $notes): void
+{
+    $notes = trim(str_replace("\r", '', $notes));
+    if (mb_strlen($notes) > 4000) { throw new InvalidArgumentException('変わったところは 4000 字まで'); }
+    $st = mind_db()->prepare('UPDATE versions SET notes=? WHERE book_slug=? AND version=?');
+    $st->execute([$notes, $slug, $version]);
+    if ($st->rowCount() < 1) { throw new InvalidArgumentException('その版がありません: ' . $slug . ' ' . $version); }
+}
+
+/** 版の「変わったところ」。versions に無ければ、そのとき送ったお知らせの文面から。 */
+function mind_version_notes(array $v): string
+{
+    $n = trim((string)($v['notes'] ?? ''));
+    if ($n !== '') { return $n; }
+    mind_notice_tables();
+    $st = mind_db()->prepare("SELECT notes FROM version_notices WHERE book_slug=? AND version=? AND status='sent' AND notes<>'' ORDER BY id DESC LIMIT 1");
+    $st->execute([(string)$v['book_slug'], (string)$v['version']]);
+    return trim((string)($st->fetchColumn() ?: ''));
+}
+
+/** 公開済みの版ごとに、足した章・直した章（章の題と字数の増減）。本文は出さない。 */
+function mind_history_rows(string $slug): array
+{
+    require_once __DIR__ . '/mcp.php';
+    $vs = array_values(array_filter(mind_versions($slug), fn($x) => (string)$x['published_at'] <= mind_now()));
+    usort($vs, fn($a, $b) => version_compare((string)$a['version'], (string)$b['version']));
+    $rows = []; $prev = null;
+    foreach ($vs as $x) {
+        $chap = []; $title = [];
+        foreach (mind_mcp_sections($x) as $s) {
+            $c = (string)$s['chapter'];
+            if ((int)$s['level'] === 1) { $title[$c] = (string)$s['title']; }
+            $chap[$c] = ($chap[$c] ?? '') . "\n" . $s['title'] . "\n" . $s['text'];
+        }
+        $len = array_sum(array_map('mb_strlen', $chap));
+        $add = []; $chg = [];
+        if ($prev !== null) {
+            foreach ($chap as $c => $t) {
+                $name = $title[$c] ?? $c;
+                if (!isset($prev[$c])) { $add[] = $name; }
+                elseif ($prev[$c] !== $t) { $d = mb_strlen($t) - mb_strlen($prev[$c]); $chg[] = $name . '（' . ($d >= 0 ? '+' : '') . number_format($d) . '字）'; }
+            }
+        }
+        $rows[] = ['v' => $x, 'len' => $len, 'chapters' => count($title), 'first' => $prev === null, 'add' => $add, 'chg' => $chg, 'notes' => mind_version_notes($x)];
+        $prev = $chap;
+    }
+    return array_reverse($rows);
+}
+
+/** /mind/<slug>/history 改訂の履歴（誰でも見られる。本文は出さず、版・日付・変わったところ・章ごとの増減だけ） */
+function mind_page_history(string $slug): void
+{
+    $b = mind_book($slug);
+    if (!$b || $b['status'] !== 'public') { mind_nocache(); mind_deny(404, 'ページが見つかりません', 'この本は見つかりません。'); return; }
+    $rows = mind_history_rows($slug);
+    $canon = mind_abs($slug . '/history');
+    $title = '改訂の履歴｜『' . $b['title'] . '』｜' . MIND_NAME;
+    $desc = '電子書籍『' . $b['title'] . '』の改訂の履歴です。版ごとに、公開した日、変わったところ、足した章と直した章を載せています。購入した方は、いまの版も、これからの版も、追加の料金なしで読めます。';
+    mind_head($title, ['desc' => $desc, 'canonical' => $canon, 'jsonld' => ['@context' => 'https://schema.org', '@graph' => [
+        mind_org_ld(), mind_site_ld(), mind_crumb_ld([[MIND_NAME, mind_abs('')], [$b['title'], mind_abs($slug)], ['改訂の履歴', $canon]])]]]);
+    echo '<style>.hist{list-style:none;margin:0;padding:0}.hist>li{border:1px solid #e3eaef;border-radius:14px;padding:16px 18px;margin:0 0 14px;background:#fff}'
+        . '.hist h2{margin:0 0 4px;font-size:19px}.hist .d{margin:0 0 10px;color:#5a6b74;font-size:13.5px}.hist .now{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:999px;background:#0a8f85;color:#fff;font-size:12px;font-weight:700;vertical-align:2px}'
+        . '.hist .n{white-space:pre-wrap;font-size:14.5px;line-height:1.85;margin:0 0 10px;color:#22313a}.hist h3{margin:10px 0 4px;font-size:14px;color:#0a6f67}.hist ul.c{margin:0;padding-left:1.2em;font-size:14px;line-height:1.8;color:#3c4a55}'
+        . '.hist-lead{font-size:14.5px;line-height:1.85;color:#3c4a55}</style>';
+    echo '<div class="wrap" style="max-width:860px">';
+    echo '<p class="src" style="margin:0"><a href="' . h(mind_url('')) . '">' . h(MIND_NAME) . '</a> ＞ <a href="' . h(mind_url($slug)) . '">' . h($b['title']) . '</a> ＞ 改訂の履歴</p>';
+    echo '<h1 style="margin:8px 0 6px">『' . h($b['title']) . '』改訂の履歴</h1>';
+    echo '<p class="hist-lead">この本は、書いている途中の下書きの版から公開し、版を重ねて完全版（1.0版）へ育てています。版ごとに、公開した日と、変わったところを載せています。「足した章」「直した章」は、前の版と比べて自動で出しています（本文は、購入した方だけが読めます）。</p>';
+    echo '<p class="hist-lead"><b>' . h(mind_forever_text(mind_latest($slug))) . '</b> <a href="' . h(mind_url($slug)) . '">本の紹介ページへ →</a></p>';
+    if (!$rows) { echo '<div class="panel">まだ公開した版がありません。</div>'; }
+    echo '<ol class="hist">';
+    foreach ($rows as $i => $r) {
+        $v = $r['v'];
+        echo '<li><h2>' . h($v['label']) . ($i === 0 ? '<span class="now">いまの版</span>' : '') . '</h2>'
+            . '<p class="d">' . h(mind_date_ja((string)$v['published_at'])) . ' 公開・全体 ' . number_format($r['len']) . '字・' . (int)$r['chapters'] . '章</p>';
+        if ($r['notes'] !== '') { echo '<h3>変わったところ</h3><p class="n">' . h($r['notes']) . '</p>'; }
+        if ($r['first']) { echo '<p class="n" style="margin:0">最初に公開した版です。</p>'; }
+        else {
+            if ($r['add']) { echo '<h3>足した章</h3><ul class="c">' . implode('', array_map(fn($t) => '<li>' . h($t) . '</li>', $r['add'])) . '</ul>'; }
+            if ($r['chg']) { echo '<h3>直した章（前の版からの字数の増減）</h3><ul class="c">' . implode('', array_map(fn($t) => '<li>' . h($t) . '</li>', $r['chg'])) . '</ul>'; }
+            if (!$r['add'] && !$r['chg'] && $r['notes'] === '') { echo '<p class="n" style="margin:0">本文の変化はありません（表示や体裁の直し）。</p>'; }
+        }
+        echo '</li>';
+    }
+    echo '</ol>';
+    echo '<p style="margin:18px 0"><a class="btn" href="' . h(mind_url($slug)) . '">本の紹介ページへ</a></p></div>';
+    mind_foot();
 }
 
 function h2t(string $s): string

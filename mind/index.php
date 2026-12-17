@@ -81,6 +81,8 @@ try {
         mind_page_buy($m[1]);
     } elseif (preg_match('#^/buy/(' . $S . ')/done$#', $path, $m)) {
         mind_page_done($m[1]);
+    } elseif (preg_match('#^/(' . $S . ')/history/?$#', $path, $m)) {
+        mind_page_history($m[1]);
     } elseif (preg_match('#^/(' . $S . ')/?$#', $path, $m) && !in_array($m[1], ['read', 'buy', 'invite', 'cert', 'pub', 'mcp', 'help', 'review', 'epub', 'demo-pay', 'admin', 'data', 'inc', 'x402'], true)) {
         mind_page_book($m[1]);
     } else {
