@@ -830,7 +830,7 @@ function mind_buy_button(array $b, string $label = 'この本を応援して購�
 /** 一覧（電子書籍ストアの商品一覧の形）。2026-12-15 ユーザー「表紙の画像つけたい。kappstoreの日本語キットをすべて電子書籍化するので量が増える。電子書籍ストアの商品一覧のようなデザインがいい」 */
 const MIND_STORE_CSS = '.mpick{margin:4px 0 22px}.mpick-in{display:flex;gap:22px;align-items:flex-start;padding:20px;border:2px solid #f0b429;border-radius:16px;background:#fffbeb;color:#12202f;text-decoration:none}.mpick-in:hover{box-shadow:0 4px 18px rgba(0,0,0,.08)}.mpick-cv{flex:0 0 200px}.mpick-cv img{width:200px;height:auto;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.15);display:block}.mpick-t{flex:1;min-width:0}.mpick-k{display:inline-block;margin:0 0 8px;padding:3px 10px;border-radius:999px;background:#f0b429;color:#3b2a00;font-weight:800;font-size:13px}.mpick-ti{margin:0;font-size:24px;font-weight:800;line-height:1.35}.mpick-st{margin:4px 0 6px;color:#3c4a55;font-size:15px}.mpick-d{margin:8px 0 10px;font-size:14.5px;line-height:1.75;color:#24313d}.mpick .pr{margin:6px 0;font-size:18px;font-weight:800}.mpick .tg{margin:6px 0 12px}.mpick-b{display:inline-block}@media(max-width:640px){.mpick-in{flex-direction:column;align-items:center;padding:16px}.mpick-cv{flex:none}.mpick-cv img{width:160px}.mpick-ti{font-size:20px}}'
     . '.mst-head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;justify-content:space-between;margin:6px 0 14px}'
-    . '.mst-head h1{margin:0;font-size:26px}.mst-lead{margin:4px 0 0;color:#3c4a55;font-size:14.5px;max-width:640px}'
+    . '.mst-head h1{margin:0;font-size:26px}.mst-h1k{display:block;color:#0a726b;font-size:.62em;letter-spacing:.04em;margin-bottom:2px}.mst-lead{margin:4px 0 0;color:#3c4a55;font-size:14.5px;max-width:640px}'
     . '.mst-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mst-tools input,.mst-tools select{font:inherit;font-size:14.5px;padding:8px 12px;border:1px solid #cfdbe3;border-radius:10px;background:#fff;color:#12202f}'
     . '.mst-tools input{width:220px;max-width:100%}.mst-count{color:#5b6b78;font-size:13.5px}'
     . '.mst{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:22px 18px;margin:0;padding:0;list-style:none}'
@@ -905,7 +905,7 @@ function mind_page_home(): void
         ]],
     ]);
     echo '<style>' . MIND_STORE_CSS . '</style><div class="wrap" style="max-width:1120px">'
-        . '<div class="mst-head"><div><h1>AIが読める電子書籍</h1><p class="mst-lead">どの本も AI が読めます（MCP 対応）。購入して Claude Code に読ませると、本に書いた手順を、AI が説明しながら一緒に進めます。</p>'
+        . '<div class="mst-head"><div><h1><span class="mst-h1k">Brainより価値が高いMind</span>AIが読める電子書籍</h1><p class="mst-lead">どの本も AI が読めます（MCP 対応）。購入して Claude Code に読ませると、本に書いた手順を、AI が説明しながら一緒に進めます。</p>'
         // 共有（2026-12-16 ユーザー指示「mindのトップにも、Xで共有や、タイトルと紹介文をコピーするボタンつけて」）
         . (function () {
             $u = mind_abs('');
