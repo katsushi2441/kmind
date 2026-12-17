@@ -891,7 +891,7 @@ function mind_page_home(): void
     // 2026-12-15 ユーザー「OGP画像、SEO,AEO,GEO対策して」: 題名を短く・サイトの OGP・運営者と本の一覧と FAQ の構造化データ・見える FAQ
     // 2026-12-16 ユーザー指示「両方に入れて」: 考え方（著者とファンで本を生み出す・何口でも何回でも・完成度とともに価格も上がる）を説明文にも
     // 2026-12-17 ユーザー指示「Brainより価値が高いMind を、検索結果に出るタイトルにも、できれば先頭に」
-    $desc = 'Brainより価値が高いMindを本にする電子書籍のストアです。調べる・まとめるといった Brain の仕事は AI が安くしていきます。AI が持てない著者の Mind（思い）を、下書きの版から応援価格で何口でも何回でも購入して応援でき、完全版も改訂版も追加の料金なしで読めます。どの本も AI が読めて（MCP 対応）、Claude Code に読ませると本の手順を AI が一緒に進めます。';
+    $desc = 'Brainより価値が高いMindを電子書籍で制作支援・販売するストアです。調べる・まとめるといった Brain の仕事は AI が安くしていきます。AI が持てない著者の Mind（思い）を、下書きの版から応援価格で何口でも何回でも購入して応援でき、完全版も改訂版も追加の料金なしで読めます。どの本も AI が読めて（MCP 対応）、Claude Code に読ませると本の手順を AI が一緒に進めます。';
     $faq = mind_home_faq($n, $books);
     mind_head('Brainより価値が高いMind｜AIが読める電子書籍（MCP対応）｜' . MIND_NAME, [
         'desc' => $desc,
@@ -910,8 +910,8 @@ function mind_page_home(): void
         . (function () {
             $u = mind_abs('');
             $t = 'Brainより価値が高いMind｜AIが読める電子書籍｜' . MIND_NAME;
-            $s = 'Brainより価値が高いMindを本にする電子書籍のストア。下書きの版から、クラウドファンディングのように応援価格で何口でも何回でも購入して応援できる。どの本も AI が読めて（MCP 対応）、Claude Code に読ませると本の手順を AI が一緒に進める。';
-            $x = 'Brainより価値が高いMindを本にする電子書籍のストア。下書きの版から応援価格で何口でも応援でき、どの本も AI が読めます。';   // X は日本語1字を2字と数えるので短く
+            $s = 'Brainより価値が高いMindを電子書籍で制作支援・販売するストア。下書きの版から、クラウドファンディングのように応援価格で何口でも何回でも購入して応援できる。どの本も AI が読めて（MCP 対応）、Claude Code に読ませると本の手順を AI が一緒に進める。';
+            $x = 'Brainより価値が高いMindを電子書籍で制作支援・販売するストア。下書きの版から応援価格で何口でも応援でき、どの本も AI が読めます。';   // X は日本語1字を2字と数えるので短く
             return '<div class="mshare"><a target="_blank" rel="noopener" href="https://x.com/intent/post?text=' . rawurlencode($t . "\n" . $x) . '&amp;url=' . rawurlencode($u) . '">X で共有</a>'
                 . '<button type="button" class="mdcopy" data-t="' . h($t . "\n" . $s . "\n" . $u) . '">タイトルと紹介文をコピー</button></div>'
                 . '<script>(function(){document.querySelectorAll(\'.mdcopy\').forEach(function(b){if(b.dataset.on)return;b.dataset.on=1;b.addEventListener(\'click\',function(){navigator.clipboard.writeText(b.getAttribute(\'data-t\')).then(function(){b.textContent=\'コピーしました\';});});});})();</script>';
