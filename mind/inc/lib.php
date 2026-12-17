@@ -1315,7 +1315,8 @@ function mind_page_book(string $slug, bool $asHome = false): void
         . '<p style="margin:6px 0 12px;font-size:14.5px">' . h(mind_forever_text($v)) . '</p>'
         . mind_buy_button($b, $draft ? '応援して購入する' : '購入する')
         . '<p class="src" style="margin:8px 0 0">何口でも、何回でも応援できます。応援のたびに「応援証明書」をお出しします。</p>';
-    $inviteOk = $draft && mind_invite_open($b);
+    // 2026-12-17 ユーザー指示「招待を申し込むボタン、ちょっと非表示にして」: ボタンだけ隠す（invite_open は触らない＝送った招待のリンクは読める）。戻すときはここから外す
+    $inviteOk = $draft && mind_invite_open($b) && !in_array($slug, ['ai-kiban'], true);
     if ($inviteOk) {
         echo '<hr style="border:0;border-top:1px solid #e3eaef;margin:14px 0">'
             . '<p style="margin:0 0 8px;font-size:14.5px">購入の前に、いまの下書きの版を読んでみたい方は、招待をお申し込みください。お一人ずつの読むリンクを、メールでお送りします。</p>'
