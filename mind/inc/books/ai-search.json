@@ -1,0 +1,62 @@
+{
+ "feature": {
+  "mcp_name": "ai-search-book",
+  "title": "Claude Code に読ませて、AI と一緒に、会社のサイトを検索と AI 検索（ChatGPT・Perplexity・Gemini）に載るように直せる本",
+  "value": [
+   "この本を読ませた AI が、SEO・AEO・GEO（LLMO）の順番で、robots.txt・noindex・canonical・題名と説明文・サイトマップ・構造化データ・よくある質問・llms.txt を点検し、直す案を出して、直したあとを公開の URL で確かめるところまで解説します。",
+   "当社が X-Direct Kurage Mind と X-Direct で実際に直したコード（構造化データを @graph にまとめる・上限を超えたサイトマップを分ける・AI のクローラーを許可する robots.txt）と、Kurage Track & GEO & SEO での確かめ方も書いています。"
+  ],
+  "lead": "この本は、AI が読める電子書籍です（MCP 対応）。応援（購入）すると、あなた専用の URL をお渡しします。Claude Code に足せば、AI がこの本を読んで解説しながら、あなたの会社のサイトを、Google・Bing の検索と ChatGPT などの AI 検索に載るように、一緒に点検して直せます。",
+  "steps": [
+   [
+    "応援（購入）する",
+    "購入のあとの画面とメールで、あなた専用の URL をお知らせします。"
+   ],
+   [
+    "Claude Code に1行で足す",
+    "claude mcp add --transport http {slug} <あなた専用の URL>"
+   ],
+   [
+    "AI に頼む",
+    "「この本の第10章の順番で、うちのサイトを点検して、直す案を表にして。robots.txt と noindex と canonical は変える前に見せて」"
+   ]
+  ],
+  "note": "ChatGPT や Claude のアプリにも足せます。本の中を探して読み、要約や解説をしてくれます。"
+ },
+ "faq": [
+  [
+   "SEO・AEO・GEO（LLMO）は、何が違うのですか？",
+   "SEO は Google や Bing の検索にページが正しく載るようにすること、AEO は AI や検索の答えの中でページの文が答えとして引用されやすい書き方と構造にすること、GEO（LLMO）は ChatGPT・Perplexity・Gemini などの AI 検索にサイトが読まれ、引用元として出るようにすることです。SEO が土台で、その上に AEO と GEO を積み重ねる順番で説明しています。"
+  ],
+  [
+   "この本の通りにすれば、ChatGPT の答えに載りますか？",
+   "載ることを約束するものではありません。どのページを引用するかは AI の会社が決めます。この本で書いているのは、検索エンジンの索引に載っていない・AI のクローラーを止めている・答えになる文が無い、といった、出る候補から外れる理由を自社で1つずつ取り除き、それを確かめる方法です。"
+  ],
+  [
+   "llms.txt を置けば AI 検索に載るのですか？",
+   "llms.txt は、サイトの要点と主なページを AI が読みやすい形でまとめたファイルの提案で、AI の会社が読むと約束しているものではありません。Google は、AI の機能に出るために新しいファイルは要らないと説明しています。この本では、検索の索引に載ることを先に整え、llms.txt はサイトの説明を AI に正しく伝えるために置く、という位置づけで書いています。"
+  ],
+  [
+   "ChatGPT のクローラーは許可したほうがよいのですか？",
+   "OpenAI は、ChatGPT の検索の答えにサイトを出すためのクローラー（OAI-SearchBot）と、モデルの学習のためのクローラー（GPTBot）を分けて公開していて、それぞれ別に許可・拒否できます。答えに出たいなら OAI-SearchBot を止めないこと、学習に使われたくないなら GPTBot だけを止める書き方を説明しています。"
+  ],
+  [
+   "WordPress のサイトでも使えますか？",
+   "使えます。第2部のコードは当社の PHP のサイトのものですが、ページの head・robots.txt・サイトマップ・構造化データに何が出ていればよいか、という答えは CMS でも同じです。確かめ方は公開の URL を開いて読む形で書いているので、どのサイトでも同じ手順で点検できます。"
+  ],
+  [
+   "この本を AI に読ませるには？",
+   "購入のあとにお知らせする、あなた専用の URL を使います。Claude Code なら claude mcp add --transport http ai-search-book <あなた専用の URL> の1行で足せます。ChatGPT や Claude のアプリにも足せます。"
+  ]
+ ],
+ "related": [
+  [
+   "Kurage Track & GEO & SEO（URL ひとつで SEO・AEO・GEO を診断し、AI のクローラーの訪問を記録）",
+   "https://kappstore.exbridge.jp/app.php?id=85d96326308722b1"
+  ],
+  [
+   "電子書籍『AI駆動マーケティングの始め方』（集客の数字・検索と AI 検索・サイトの守りを AI と見る）",
+   "https://www.exdirect.net/mind/web-unyo"
+  ]
+ ]
+}
