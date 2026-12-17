@@ -4,6 +4,8 @@
   /usr/bin/python3 kmind/xreply/run.py [--within 30] [--no-deploy] [--no-mail] [--dry]
 
 1. 見張る人 = data/watch.json（mutuals.py で作る。相互フォロー・フォロワー5万人以上）
+1b. 本の話題の言葉 = keywords.json（2026-12-18 ユーザー指示「書籍に関連するニュースやインフルエンサーの投稿にも返信案を」）。
+   言葉で Yahoo!リアルタイム検索を引き、見張りの一覧に無い人でもフォロワー min_followers 人以上（fxtwitter で引いて data/followers_cache.json に覚える）なら拾う
 2. その人たちの投稿を Yahoo!リアルタイム検索（ID:<handle>・ログイン不要）で読み、投稿から within 分以内のものだけ残す
    （X 返信候補 giin-x-reply-candidates と同じ「直近30分・公開の時点で30分を過ぎたものは出さない」）。返信（inReplyTo あり）は除く
 3. Mind の本の一覧（/mind/llms.txt）と照らし、合う本がある投稿だけを、claude -p の1回の呼び出しで判定し、返信文2案を作る
@@ -28,7 +30,7 @@ TOPIC = (r"AI|ＡＩ|人工知能|生成|LLM|GPT|Claude|Gemini|エージェン�
          # 2026-12-17 新しい本（保守2冊・QRコード・分析台帳・OSS入門書）の話題も拾う
          r"保守|ベンダー|ロックイン|丸投げ|基幹|QR|ＱＲ|点検|現場|分析|ナレッジ|社内文書|就業規則|規程|パスワード|リモート|ホワイトボード|"
          r"メルマガ|メール配信|申請|承認|ワークフロー|DICOM|医療画像|デザイン|共同編集|Word|Excel|オンプレ|自社サーバー|経営者")
-NG = r"無料|タダ|今すぐ|お得|限定|ぜひ購入|買って|http|www\.|フォロー"
+NG = r"無料|タダ|今すぐ|お得|限定|ぜひ購入|買って|http|www\.|フォロー|なのですね|受け止め|よく分かります|注目して"
 
 
 def envget(key):
@@ -42,8 +44,8 @@ def xlen(t):
     return sum(1 if ord(c) < 0x1100 else 2 for c in t)
 
 
-def yahoo(handle):
-    u = "https://search.yahoo.co.jp/realtime/search?" + urllib.parse.urlencode({"p": "ID:" + handle, "ei": "UTF-8"})
+def yahoo(handle=None, query=None):
+    u = "https://search.yahoo.co.jp/realtime/search?" + urllib.parse.urlencode({"p": query or ("ID:" + handle), "ei": "UTF-8"})
     h = urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": UA}), timeout=40).read().decode("utf-8", "replace")
     m = re.search(r'<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>', h, re.S)
     if not m:
@@ -87,21 +89,83 @@ def collect(watch, within):
     return posts
 
 
+def load_keywords():
+    f = os.path.join(HERE, "keywords.json")
+    return json.load(open(f)) if os.path.exists(f) else {"min_followers": 10000, "books": {}}
+
+
+def followers(handles, max_new=30):
+    """フォロワー数（data/followers_cache.json に覚える。mutuals.py と同じ fxtwitter・ログイン不要）。1回に新しく引くのは max_new 人まで"""
+    cache_f = os.path.join(DATA, "followers_cache.json")
+    cache = json.load(open(cache_f)) if os.path.exists(cache_f) and os.path.getsize(cache_f) > 2 else {}
+    new = 0
+    for h in handles:
+        if h in cache or new >= max_new:
+            continue
+        new += 1
+        try:
+            u = json.load(urllib.request.urlopen(urllib.request.Request(f"https://api.fxtwitter.com/{h}", headers={"User-Agent": "kmind-xreply"}), timeout=20)).get("user") or {}
+            cache[h] = {"followers": u.get("followers") or 0, "name": u.get("name") or h, "desc": (u.get("description") or "")[:200]}
+        except Exception:  # noqa: BLE001  （404 のこともある。次の回にまた引く）
+            pass
+        time.sleep(0.5)
+    if new:
+        json.dump(cache, open(cache_f, "w"), ensure_ascii=False)
+    return cache
+
+
+def collect_keywords(kw, within, have):
+    """本の話題の言葉で探す（見張りの一覧に無いニュース・インフルエンサーの投稿）。have=もう拾った投稿の id"""
+    now = time.time()
+    shown_f = os.path.join(DATA, "shown.json")
+    shown = set(json.load(open(shown_f))) if os.path.exists(shown_f) else set()
+    hits = {}
+    for slug, words in (kw.get("books") or {}).items():
+        for w in words:
+            try:
+                es = yahoo(query=w)
+            except Exception as e:  # noqa: BLE001
+                print("読めない", w, type(e).__name__, flush=True)
+                es = []
+            for e in es:
+                age = (now - (e.get("createdAt") or 0)) / 60
+                if age > within or e.get("inReplyTo") or e["id"] in shown or e["id"] in have or not e.get("screenName"):
+                    continue
+                if (e.get("displayText") or "").lstrip().startswith("@"):   # 返信（inReplyTo が無いこともある）
+                    continue
+                hits.setdefault(e["id"], (e, slug, w))
+            time.sleep(0.8)
+    fc = followers(sorted({e["screenName"] for e, _, _ in hits.values()}))
+    posts = []
+    for e, slug, w in hits.values():
+        u = fc.get(e["screenName"]) or {}
+        if (u.get("followers") or 0) < kw.get("min_followers", 10000) and (e.get("likesCount") or 0) < kw.get("min_likes", 30):
+            continue   # フォロワーが少なくても、いいねが集まっている投稿（話題になっている）は拾う
+        posts.append({"id": e["id"], "handle": e["screenName"], "name": e.get("name") or u.get("name"), "followers": u.get("followers") or 0,
+                      "text": (e.get("displayText") or "").replace("\tSTART\t", "").replace("\tEND\t", ""), "created": e.get("createdAt"),
+                      "likes": e.get("likesCount", 0), "url": f"https://x.com/{e['screenName']}/status/{e['id']}", "src": f"言葉「{w}」", "hint": slug})
+    return posts
+
+
 def judge_and_draft(posts, cat):
     prompt = (
         "あなたは株式会社エクスブリッジの小嶋篤として、X の投稿に返信する文を考えます。\n"
         "下の「本の一覧」は、当社が X-Direct Kurage Mind で出している電子書籍です（AI が読める本・下書きの版から応援して購入できる）。\n"
         "各投稿について、投稿の話題に**直接**関わる本が一覧にあるときだけ、その本を選び、返信文を2案書いてください。"
-        "話題がずれる・こじつけになる・雑談や私生活・お祝い・政治の争いごとの投稿は、本を選ばず slug を \"none\" にしてください。迷ったら none。\n"
+        "話題がずれる・こじつけになる・雑談や私生活・お祝い・政党や人を攻撃し合う投稿は、本を選ばず slug を \"none\" にしてください。迷ったら none。\n"
+        "時事・制度の本（カブアンド・年収の壁・内密出産・陸自の事件・障害者グループホーム・国会など）は、その話題のニュースや解説の投稿にも合います。"
+        "そのときは賛否や評価を言わず、相手・政党・企業を批判せず、目論見書・会議録・制度など原文で確かめられることを添えてください。\n"
         "返信文の決まり:\n"
         "- まず相手の投稿の中身を受け止める（具体的に）。次に、その話題について当社が本に書いたこと・作ったことを1〜2文で添える\n"
         "- 名乗らない（「エクスブリッジの小嶋です」等は書かない）。宣伝口調にしない。「無料」「お得」「ぜひ」「買って」は書かない\n"
         "- 本の名前は『』で1回だけ出してよい。URL は書かない（こちらで最後に付ける）\n"
         "- 1文ごとに改行する。本文は全角で110字以内\n"
+        "- 決まり文句で受けない（「〜なのですね」「受け止めました」「よく分かります」「注目しています」「参考になります」は書かない）。人が口で言う言い方で\n"
+        "- がっかりしている・怒っている投稿に、本の案内で返さない（そのときは none）\n"
         "- 数字・事実は、投稿と本の一覧に書いてあることだけ使う\n"
         "出力は JSON だけ: {\"items\":[{\"id\":\"投稿id\",\"slug\":\"本のslug か none\",\"why\":\"選んだ理由1文\",\"drafts\":[\"案1\",\"案2\"]}]}\n\n"
         "## 本の一覧\n" + "\n".join(f"- {b['slug']}: 『{b['title']}』{b['about']}" for b in cat) +
-        "\n\n## 投稿\n" + "\n".join(json.dumps({"id": p["id"], "name": p["name"], "text": p["text"]}, ensure_ascii=False) for p in posts))
+        "\n\n## 投稿\n" + "\n".join(json.dumps({"id": p["id"], "name": p["name"], "text": p["text"], **({"言葉で見つけた本": p["hint"]} if p.get("hint") else {})}, ensure_ascii=False) for p in posts))
     for _ in range(2):
         try:
             r = subprocess.run(["claude", "-p", "--model", "sonnet", "--tools", "", "--no-session-persistence", "--output-format", "text"],
@@ -125,12 +189,12 @@ def build(cands, day, stamp, within):
     h = [f"<!doctype html><html lang=ja><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
          f"<meta name=robots content='noindex,nofollow'><title>Mind の本で X 返信候補 {day} {stamp}</title><style>{css}</style></head><body>",
          f"<h1 style='font-size:20px'>Mind の本で X 返信候補 {day} {stamp[:2]}:{stamp[2:]}</h1>",
-         f"<p class=m>相互フォロー・フォロワー5万人以上の人の、投稿から{within}分以内の投稿だけ。投稿は人が確かめてから行ってください。</p>"]
+         f"<p class=m>相互フォロー・フォロワー5万人以上の人と、本の話題の言葉で見つけたフォロワー1万人以上の人（ニュース・インフルエンサー）の、投稿から{within}分以内の投稿だけ。投稿は人が確かめてから行ってください。</p>"]
     if not cands:
         h.append("<p>今回は候補がありませんでした。</p>")
     for c in cands:
         p = c["p"]
-        h.append(f"<article><div class=m>{html.escape(p['name'])}（@{p['handle']}・フォロワー{p['followers']:,}）{c['ago']}分前・いいね{p['likes']}</div>"
+        h.append(f"<article><div class=m>{html.escape(p['name'] or p['handle'])}（@{p['handle']}・フォロワー{p['followers']:,}）{c['ago']}分前・いいね{p['likes']}・{html.escape(p.get('src') or '見張り')}</div>"
                  f"<div class=t>{html.escape(p['text'])}</div><div class=m>本: <a href='{c['book_url']}'>『{html.escape(c['title'])}』</a>　{html.escape(c['why'])}</div>"
                  f"<div class=m><a href='{p['url']}'>元の投稿を開く</a></div>")
         for i, (d, it) in enumerate(zip(c["drafts"], c["intents"]), 1):
@@ -178,12 +242,17 @@ def main():
     now = datetime.datetime.now(JST); day, stamp = now.date().isoformat(), now.strftime("%H%M")
     posts = collect(watch, a.within)
     print(f"見張り {len(watch)}人・{a.within}分以内の投稿 {len(posts)}件", flush=True)
+    kw = load_keywords()
+    kposts = collect_keywords(kw, a.within, {p["id"] for p in posts})
+    print(f"本の話題の言葉 {sum(len(v) for v in kw['books'].values())}語・フォロワー{kw.get('min_followers', 10000):,}人以上の投稿 {len(kposts)}件", flush=True)
+    posts += kposts
     cands = []
     judged_f = os.path.join(DATA, "judged.json")
     judged = set(json.load(open(judged_f))) if os.path.exists(judged_f) else set()
     cat = books() if posts else []
     # 判定（claude -p）に回すのは、まだ判定していない・本に関わりそうな語がある投稿だけ（10分おきに回すので、同じ投稿を何度も判定しない）
     words = {w.lower() for b in cat for w in re.findall(r"[A-Za-z][A-Za-z0-9.+-]{2,}", b["title"] + " " + b["slug"].replace("-", " "))} - {"the", "and", "kurage", "kit"}
+    words |= {w for ws in kw["books"].values() for w in ws}   # 時事の本の言葉（カブアンド・年収の壁など）も判定に回す
     rx = re.compile(TOPIC + "|" + "|".join(re.escape(w) for w in sorted(words)), re.I) if cat else None
     posts = [p for p in posts if p["id"] not in judged and rx and rx.search(p["text"])]
     print(f"判定に回す {len(posts)}件", flush=True)
@@ -226,7 +295,7 @@ def main():
     if cands and not a.no_mail:
         L = [f"Mind の本で X 返信候補 {day} {stamp[:2]}:{stamp[2:]} ／ {len(cands)}件", "", f"一覧ページ: {url}", ""]
         for i, c in enumerate(cands, 1):
-            L += [f"■{i}. {c['p']['name']}（@{c['p']['handle']}・フォロワー{c['p']['followers']:,}）{c['ago']}分前・返信の目安まであと{max(0, 60 - c['ago'])}分",
+            L += [f"■{i}. {c['p']['name']}（@{c['p']['handle']}・フォロワー{c['p']['followers']:,}・{c['p'].get('src') or '見張り'}）{c['ago']}分前・返信の目安まであと{max(0, 60 - c['ago'])}分",
                   f"元の投稿: {c['p']['url']}", f"内容: {c['p']['text']}", f"本: 『{c['title']}』 {c['why']}", ""]
             for j, (d, it) in enumerate(zip(c["drafts"], c["intents"]), 1):
                 L += [f"［案{j}］", d, f"→ 文入りで返信画面を開く: {it}", ""]
