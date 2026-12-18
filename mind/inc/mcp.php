@@ -8,8 +8,8 @@ declare(strict_types=1);
  * 要約や対話は、その人の AI がする（こちらで生成 AI は動かさない）。
  *
  * - 入口は Streamable HTTP（POST に JSON-RPC 2.0・答えは application/json の1通）。GET は 405。
- * - 鍵は読むリンクとは別（readers.mcp_key・40桁）。招待の人には出さない。取り消した人・期限切れは使えない。
- * - 1日に呼べる回数と渡す字数に上限（MIND_MCP_DAY_CALLS・MIND_MCP_DAY_CHARS）。呼んだ記録は mcp_calls に残す。
+ * - 鍵は読むリンクとは別（readers.mcp_key・40桁）。招待の人には出さない（管理で mcp_ok の印を付けた招待の人は使える）。取り消した人・期限切れは使えない。
+ * - 直前の24時間に呼べる回数と渡す字数に上限（MIND_MCP_DAY_CALLS・MIND_MCP_DAY_CHARS）。呼んだ記録は mcp_calls に残す。
  * - 渡す本文の頭に「◯◯様（ご購入・No.…）の閲覧用」を付ける。
  */
 
