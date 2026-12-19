@@ -73,6 +73,10 @@ function mind_api_dispatch(array $in): array
             $r = mind_reader_create((string)($in['book'] ?? ''), 'invite', (string)($in['name'] ?? ''), (string)($in['company'] ?? ''),
                 (string)($in['email'] ?? ''), $days, (string)($in['note'] ?? ''));
             return ['ok' => true, 'id' => (int)$r['id'], 'no' => mind_reader_no($r), 'url' => mind_reader_url($r), 'expires_at' => $r['expires_at']];
+        case 'owner': // 管理API認証済みの場合だけ、購入・招待と別に所有者の閲覧権を発行する
+            $r = mind_reader_create((string)($in['book'] ?? ''), 'owner', (string)($in['name'] ?? ''),
+                (string)($in['company'] ?? ''), '', null, '所有者確認用');
+            return ['ok' => true, 'id' => (int)$r['id'], 'no' => mind_reader_no($r), 'url' => mind_reader_url($r)];
         case 'book':
             $b = mind_book_save((string)($in['slug'] ?? ''), (string)($in['title'] ?? ''), (int)($in['price_yen'] ?? 0),
                 (string)($in['status'] ?? 'public'), isset($in['description']) ? (string)$in['description'] : null,
@@ -329,7 +333,7 @@ function mind_admin(): void
             : ((!empty($r['expires_at']) && $r['expires_at'] < $now) ? '<span style="color:#b3261e">期限切れ</span>'
             : (($r['kind'] === 'invite' && $lv && !(int)$lv['is_draft']) ? '<span style="color:#8a5a00">完全版は読めない</span>' : '読める'));
         echo '<tr' . ($warn ? ' style="background:#fde8e7"' : '') . '><td style="white-space:nowrap">' . h(mind_reader_no($r)) . ($warn ? ' <span class="warn">IPが多い</span>' : '') . '</td>'
-            . '<td>' . ($r['kind'] === 'purchase' ? '<b>購入</b>' : '招待') . '</td><td>' . h($r['book_slug']) . '</td>'
+            . '<td>' . ($r['kind'] === 'purchase' ? '<b>購入</b>' : ($r['kind'] === 'owner' ? '所有者' : '招待')) . '</td><td>' . h($r['book_slug']) . '</td>'
             . '<td>' . h($r['name']) . '<br><span class="src">' . h($r['company']) . '</span></td><td style="font-size:12.5px;white-space:nowrap">' . h($r['email']) . '</td>'
             . '<td class="src" style="white-space:nowrap">' . h(substr((string)$r['created_at'], 0, 16)) . '</td>'
             . '<td class="src" style="white-space:nowrap">' . h($r['expires_at'] ? substr((string)$r['expires_at'], 0, 10) : 'なし') . '</td>'

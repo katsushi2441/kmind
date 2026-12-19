@@ -123,7 +123,7 @@ function mind_db(): PDO
       id INTEGER PRIMARY KEY AUTOINCREMENT, -- 読む権利の番号（透かしに出す）
       book_slug TEXT NOT NULL,
       token TEXT NOT NULL UNIQUE,
-      kind TEXT NOT NULL,                   -- invite／purchase
+      kind TEXT NOT NULL,                   -- invite／purchase／owner
       name TEXT NOT NULL DEFAULT '',
       company TEXT NOT NULL DEFAULT '',
       email TEXT NOT NULL DEFAULT '',
@@ -294,7 +294,7 @@ function mind_new_token(): string
 function mind_reader_create(string $slug, string $kind, string $name, string $company, string $email, ?int $days = null, string $note = ''): array
 {
     if (!mind_book($slug)) { throw new InvalidArgumentException('本がありません: ' . $slug); }
-    if (!in_array($kind, ['invite', 'purchase'], true)) { throw new InvalidArgumentException('kind は invite か purchase'); }
+    if (!in_array($kind, ['invite', 'purchase', 'owner'], true)) { throw new InvalidArgumentException('kind が正しくありません'); }
     $name = mb_substr(trim($name), 0, 80);
     $company = mb_substr(trim($company), 0, 120);
     $email = mb_substr(trim($email), 0, 200);
@@ -379,7 +379,7 @@ function mind_access(?array $r, ?array $v): array
     if ($r['kind'] === 'invite' && (int)$v['is_draft'] !== 1) {
         return ['ok' => false, 'code' => 'need_purchase', 'msg' => '下書きの公開は終わり、完全版（' . $v['label'] . '）になりました。完全版は購入した方が読めます。'];
     }
-    if (!in_array($r['kind'], ['invite', 'purchase'], true)) { return ['ok' => false, 'code' => 'kind', 'msg' => 'このリンクでは読めません。']; }
+    if (!in_array($r['kind'], ['invite', 'purchase', 'owner'], true)) { return ['ok' => false, 'code' => 'kind', 'msg' => 'このリンクでは読めません。']; }
     return ['ok' => true, 'code' => 'ok', 'msg' => ''];
 }
 
@@ -1426,7 +1426,7 @@ function mind_page_read(string $slug): void
 
     $who = mind_reader_who($r);
     $no = mind_reader_no($r);
-    $kindJa = $r['kind'] === 'purchase' ? 'ご購入' : '招待';
+    $kindJa = $r['kind'] === 'purchase' ? 'ご購入' : ($r['kind'] === 'owner' ? '所有者' : '招待');
     $day = date('Y-m-d');
     $body = (string)file_get_contents(mind_version_dir($v) . '/index.html');
     // 画像は PHP 経由（同じ条件を確かめてから出す）
