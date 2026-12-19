@@ -888,7 +888,7 @@ function mind_page_home(): void
         $v = mind_latest($slug);
         $sub = trim((string)($b['subtitle'] ?? ''));
         $author = trim((string)($b['author'] ?? ''));
-        $cover = mind_public_file($slug, 'cover.jpg') ? mind_url('pub/' . $slug . '/cover.jpg') : '';
+        $cover = mind_public_image_url($slug, 'cover.jpg');
         $rv = function_exists('mind_review_summary') ? mind_review_summary($slug) : ['n' => 0, 'avg' => 0];
         $left = mind_left_at_price($b);
         $tags = !empty(mind_feature_of($slug)) ? '<span class="a">🤖 AI が読める</span>' : '';
@@ -982,7 +982,7 @@ function mind_page_gfeed(): void
         $slug = (string)$b['slug'];
         $v = mind_latest($slug);
         if (!$v || (int)$b['price_yen'] <= 0) { continue; }
-        $cover = mind_public_file($slug, 'cover.jpg') ? mind_abs('pub/' . $slug . '/cover.jpg') : '';
+        $cover = mind_public_image_url($slug, 'cover.jpg', true);
         if ($cover === '') { continue; }   // 画像の無い商品は Merchant Center で不承認になるので出さない
         $title = (string)$b['title'];
         $sub = trim((string)($b['subtitle'] ?? ''));
@@ -1077,7 +1077,7 @@ function mind_featured_html(array $b): string
     $slug = (string)$b['slug'];
     $sub = trim((string)($b['subtitle'] ?? ''));
     $author = trim((string)($b['author'] ?? ''));
-    $cover = mind_public_file($slug, 'cover.jpg') ? mind_url('pub/' . $slug . '/cover.jpg') : '';
+    $cover = mind_public_image_url($slug, 'cover.jpg');
     $paras = preg_split('/\n\s*\n/u', trim((string)$b['description']));
     $lead = trim((string)($paras[0] ?? ''));
     if (mb_strlen($lead) > 220) { $lead = mb_substr($lead, 0, 218) . '…'; }
@@ -1171,7 +1171,7 @@ function mind_author_html(string $ref): string
 function mind_read_hub_html(array $b, array $v, array $r): string
 {
     $slug = (string)$b['slug'];
-    $cover = mind_public_file($slug, 'cover.jpg') ? mind_url('pub/' . $slug . '/cover.jpg') : '';
+    $cover = mind_public_image_url($slug, 'cover.jpg');
     $o = '<section class="mhub" aria-label="この本について"><h2>この本について</h2><div class="panel mhub-book">'
         . ($cover !== '' ? '<a class="c" href="' . h(mind_url($slug)) . '"><img src="' . h($cover) . '" width="960" height="1536" loading="lazy" alt="『' . h($b['title']) . '』の表紙"></a>' : '')
         . '<div class="t"><p class="tt">' . h($b['title']) . '</p>'
@@ -1253,6 +1253,14 @@ function mind_public_file(string $slug, string $name): ?string
     }
     return null;
 }
+/** 画像が更新されたらURLも変え、ブラウザの古いキャッシュを使わない。 */
+function mind_public_image_url(string $slug, string $name, bool $absolute = false): string
+{
+    $file = mind_public_file($slug, $name);
+    if (!$file) { return ''; }
+    $path = 'pub/' . $slug . '/' . $name;
+    return ($absolute ? mind_abs($path) : mind_url($path)) . '?v=' . filemtime($file);
+}
 function mind_page_public_img(string $slug, string $name): void
 {
     $b = mind_book($slug);
@@ -1285,8 +1293,8 @@ function mind_page_book(string $slug, bool $asHome = false): void
     $canon = mind_abs($slug);   // /mind/ も同じ中身なので、正本は本の紹介ページにそろえる
     $sub = (string)($b['subtitle'] ?? '');
     $author = (string)($b['author'] ?? '');
-    $cover = mind_public_file($slug, 'cover.jpg') ? mind_abs('pub/' . $slug . '/cover.jpg') : '';
-    $ogp = mind_public_file($slug, 'ogp.png') ? mind_abs('pub/' . $slug . '/ogp.png') : $cover;
+    $cover = mind_public_image_url($slug, 'cover.jpg', true);
+    $ogp = mind_public_image_url($slug, 'ogp.png', true) ?: $cover;
     $ld = ['@context' => 'https://schema.org', '@type' => 'Book', 'name' => $b['title'], 'url' => $canon,
            'inLanguage' => 'ja', 'bookFormat' => 'https://schema.org/EBook', 'description' => preg_replace('/\s+/u', ' ', $desc),
            'publisher' => ['@type' => 'Organization', 'name' => MIND_PUBLISHER, 'url' => MIND_PUBLISHER_URL],

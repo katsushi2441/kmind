@@ -270,11 +270,17 @@ try:
         if path != "/mind/":   # 本が2冊（試験の別の本）あるので /mind/ は一覧。1冊ならその本の紹介になる
             check(f"紹介 {path}: 目次（h1 の一覧）", "第1章　人をむしばむ働き方" in h and "付録D　失敗と決まり集" in h)
         if path != "/mind/":
-            check(f"紹介 {path}: 商品ページの形（表紙・著者・登録情報・ずっと読める文・OGP）", f'src="{ORIGIN}/mind/pub/{SLUG}/cover.jpg"' in h and "登録情報" in h
+            check(f"紹介 {path}: 商品ページの形（表紙・著者・登録情報・ずっと読める文・OGP）", f'src="{ORIGIN}/mind/pub/{SLUG}/cover.jpg?v=' in h and "登録情報" in h
                   and "いまの下書き 0.1版から、完全版（1.0版）が出たあとも、そのあとの改訂版も、追加の料金なしで、同じリンクからずっと読めます。" in h
                   and 'og:image" content="' in h and "summary_large_image" in h and "図</th><td>" in h)
             st2, hd2, im = req("GET", f"/mind/pub/{SLUG}/cover.jpg")
             check("表紙は誰でも見られる（JPEG）", st2 == 200 and im[:3] == b"\xff\xd8\xff", f"HTTP {st2}")
+            cover_file = DATA / "books" / SLUG / "0.1" / "images" / "cover.jpg"
+            old_mtime = cover_file.stat().st_mtime
+            cover_file.touch()
+            os.utime(cover_file, (old_mtime + 10, old_mtime + 10))
+            _, _, updated = get(path)
+            check("表紙を更新すると紹介ページの画像URLも変わる", f'/mind/pub/{SLUG}/cover.jpg?v={int(old_mtime) + 10}' in updated)
             st2, _, _ = req("GET", f"/mind/pub/{SLUG}/fig01.png")
             check("本文の図は公開の経路では出ない", st2 == 404, f"HTTP {st2}")
         check(f"紹介 {path}: 本文が出ない", PHRASE not in h and "mdbk-wm" not in h and "/read/" not in h and "<main" not in h)
