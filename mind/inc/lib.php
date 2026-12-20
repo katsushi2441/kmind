@@ -548,6 +548,7 @@ function mind_bookmeta(string $slug): array
  * おすすめ（MIND_FEATURED）→ ふつうの本 → 本ごとの JSON に "group": "low" がある本（OSS の日本語導入キットの本）。同じ組の中は新しい順・同じ日なら slug 順。
  * "group": "bottom" の本は、いちばん下に置く（2026-12-17 ユーザー指示「障害者グループホームの書籍は、mindの並び順の一番下でいい」）。
  * "group": "top" の本は、おすすめのすぐ次に置く（2026-12-18 ユーザー指示「QRの本を、売れてる本なので、ＡＩシステム基盤の次においてほしい」）。
+ * "group": "second" の本は、おすすめの次・"top" より前（2026-12-21 ユーザー指示「mind-vision この本をmindの掲載順の２番目にして」）。
  */
 function mind_sort_books(array $books): array
 {
@@ -555,7 +556,7 @@ function mind_sort_books(array $books): array
         $slug = (string)$b['slug'];
         if ($slug === MIND_FEATURED) { return 0; }
         $g = mind_bookmeta($slug)['group'] ?? '';
-        return $g === 'top' ? 1 : ($g === 'bottom' ? 4 : ($g === 'low' ? 3 : 2));
+        return $g === 'second' ? 1 : ($g === 'top' ? 2 : ($g === 'bottom' ? 5 : ($g === 'low' ? 4 : 3)));
     };
     usort($books, fn($a, $b) => ($rank($a) <=> $rank($b)) ?: (strcmp((string)$b['created_at'], (string)$a['created_at']) ?: strcmp((string)$a['slug'], (string)$b['slug'])));
     return array_values($books);
