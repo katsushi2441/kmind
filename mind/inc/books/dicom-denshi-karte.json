@@ -38,10 +38,14 @@
   ],
   [
    "エクスブリッジは電子カルテを売っていますか？",
-   "いいえ。当社は AI を使って業務システムを作る会社で、電子カルテや DICOM ビューアは作っていません。この本は、紹介する立場で書いています。"
+   "いいえ。当社は AI を使って業務システムを作る会社で、電子カルテや DICOM ビューアは作っていません。この本を書いたあと、問診の答えをカルテの下書きにまとめる「Kurage AI 問診カルテ」を作り、第13章で紹介しています（病名や治療の提案は書かず、A と P は医師が書く作りです）。"
   ]
  ],
  "related": [
+  [
+   "Kurage AI 問診カルテ（Kurage App Store）",
+   "https://kappstore.exbridge.jp/app.php?id=8a3d46a915b809f3"
+  ],
   [
    "Macで使えるDICOMビューア「PHORLIX」（記事）",
    "https://exbridge.jp/vibeblog/2026-11-23-phorlix-dicom-viewer-mac.html"
