@@ -73,7 +73,7 @@ function mind_ref_reader(string $code): ?array
     return ($r && $r['kind'] === 'purchase' && (int)$r['revoked'] === 0) ? $r : null;
 }
 
-/** 紹介リンクで来たら、紹介番号をクッキーに覚える（ページはキャッシュされるので、ブラウザ側で書く） */
+/** 紹介リンクで来たら、紹介番号をクッキーに覚える（紹介ページはだれが開いても同じ HTML を返し、サーバーではクッキーを書かないので、ブラウザ側で書く） */
 function mind_ref_js(): string
 {
     return '<script>(function(){var m=location.search.match(/[?&]by=([a-f0-9]{12})(?:&|$)/);if(m){document.cookie="' . MIND_REF_COOKIE . '="+m[1]+";path=' . MIND_BASE . '/;max-age=2592000;SameSite=Lax"+(location.protocol==="https:"?";Secure":"");}})();</script>';
