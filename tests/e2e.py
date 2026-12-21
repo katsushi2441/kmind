@@ -555,7 +555,10 @@ try:
 
     # ---------------------------------------------------------------- 招待の申し込み（ブログの読者が自分で）
     st, _, h = get(f"/mind/{SLUG}")
-    check("紹介ページに「招待を申し込む」", f'href="/mind/invite/{SLUG}"' in h)
+    # 2026-12-17 ユーザー「招待を申し込むボタン、ちょっと非表示にして」: ai-kiban だけボタンを隠す（招待の申し込みページとリンクは生きている）
+    check("ai-kiban の紹介ページには「招待を申し込む」ボタンを出さない（12/17 の指示）", f'href="/mind/invite/{SLUG}"' not in h and "招待のリンクやご購入のリンクをお持ちの方" in h)
+    st2, _, h2 = get(f"/mind/{SLUG2}")
+    check("ほかの下書きの本の紹介ページには「招待を申し込む」", f'href="/mind/invite/{SLUG2}"' in h2, f"HTTP {st2}")
     st, _, h = get(f"/mind/invite/{SLUG}?src=vibeblog-kabuand")
     check("申し込みページ 200・src を持つ・noindex なし", st == 200 and 'value="vibeblog-kabuand"' in h and "noindex" not in h and "無料" not in h, f"HTTP {st}")
     n0 = len(mails())
@@ -652,7 +655,7 @@ try:
     check("招待を閉じる: 購入した人は読める", st == 200 and PHRASE in h, f"HTTP {st}")
     st, j = set_invite(True)
     st, _, h = get(read_url(SLUG, itok))
-    check("招待を開き直すと、招待の人はまた読める", st == 200 and f"/mind/invite/{SLUG}" in get(f"/mind/{SLUG}")[2], f"HTTP {st}")
+    check("招待を開き直すと、招待の人はまた読める", st == 200 and PHRASE in h and "招待のリンクやご購入のリンクをお持ちの方" in get(f"/mind/{SLUG}")[2], f"HTTP {st}")
 
     # ---------------------------------------------------------------- 先行応援価格（本ごとの本数の上限・2026-12-14）
     bk = dict(db().execute("SELECT * FROM books WHERE slug=?", (SLUG,)).fetchone())
@@ -664,7 +667,7 @@ try:
     st, j = set_limit(sold + 2)
     check("先行応援価格: API で本数を入れられる", st == 200 and j.get("ok") and j["book"]["price_limit"] == sold + 2, str(j)[:160])
     st, _, h = get(f"/mind/{SLUG}")
-    check("先行応援価格: 紹介ページに「先行応援価格・残り2本」と最初の◯本", "先行応援価格・残り2本" in h and f"最初の{sold + 2}本の価格です" in h and "InStock" in h)
+    check("先行応援価格: 紹介ページに「先行応援価格・残り2本」だけ", "先行応援価格・残り2本" in h and "InStock" in h)   # 2026-12-17 ユーザー「「先行応援価格・残り1本」だけ」: 説明の小さい文は出さない
     st, _, h = get(f"/mind/buy/{SLUG}", pcookie)
     check("先行応援価格: 購入画面の口数の上限は残りの本数", 'name="qty" min="1" max="2"' in h and "先行応援価格・残り2本" in h)
     n_log = len(stripe_log())
