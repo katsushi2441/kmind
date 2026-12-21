@@ -1,0 +1,341 @@
+{
+ "ai-kiban": [
+  "Claude Code MCP",
+  "MCP サーバー 業務",
+  "Model Context Protocol"
+ ],
+ "mind-vision": [
+  "経営者 発信 ファン",
+  "企業 ファン 価値",
+  "社長 X 発信"
+ ],
+ "nft-shingan": [
+  "NFT 偽物対策",
+  "NFT 真贋",
+  "ブランド品 偽造 ブロックチェーン"
+ ],
+ "qr-system": [
+  "QRコード 現場 記録",
+  "QRコード 棚卸",
+  "QRコード 点検 スマホ"
+ ],
+ "genba-houtei-daichou": [
+  "アスベスト 事前調査",
+  "電子マニフェスト",
+  "グリーンファイル 建設"
+ ],
+ "kagaku-kanri": [
+  "化学物質管理者",
+  "PRTR 化学物質",
+  "リスクアセスメント 化学物質"
+ ],
+ "dicom-denshi-karte": [
+  "DICOM ビューア",
+  "PHORLIX",
+  "電子カルテ 開業医"
+ ],
+ "joho-roei-security": [
+  "GMO 情報漏えい",
+  "国民民主党 情報漏えい",
+  "不正アクセス 脆弱性"
+ ],
+ "it-vendor-fuman": [
+  "ベンダーロックイン",
+  "ソースコード 納品",
+  "基幹システム ベンダー"
+ ],
+ "hazardmap-bousai-ai": [
+  "ハザードマップ 更新",
+  "防災 チャットボット",
+  "ハザードマップ 自治体"
+ ],
+ "ai-jidai-content": [
+  "Brain 電子書籍",
+  "電子書籍 AI 売れない",
+  "国会会議録 API"
+ ],
+ "shoken": [
+  "商圏分析 出店",
+  "地価公示 出店",
+  "用途地域 出店"
+ ],
+ "brain-hanbai": [
+  "Brain note 販売",
+  "情報商材 ノウハウ",
+  "Brain 記事 販売"
+ ],
+ "groupware": [
+  "サイボウズ 乗り換え",
+  "グループウェア 自社サーバー",
+  "Garoon kintone"
+ ],
+ "ai-search": [
+  "LLMO 対策",
+  "GEO AEO"
+ ],
+ "ai-keiei": [
+  "AI 経営 社長",
+  "AIエージェント 経営者",
+  "Claude Code 経営"
+ ],
+ "hoshu-cost-down": [
+  "保守料金 高い",
+  "システム保守 見直し",
+  "保守契約 値下げ"
+ ],
+ "hoshu-ticket": [
+  "保守 チケット",
+  "システム保守 AI",
+  "運用保守 Claude Code"
+ ],
+ "knowledge-search": [
+  "RAG 社内文書",
+  "RAG 見積",
+  "社内ナレッジ 検索"
+ ],
+ "b2b-order": [
+  "受注 FAX",
+  "BtoB 受注 EDI",
+  "FAX 発注 自動化"
+ ],
+ "ai-ec": [
+  "ネットショップ 運営 AI",
+  "EC 自社構築",
+  "Shopify 乗り換え"
+ ],
+ "web-unyo": [
+  "Google Analytics 4",
+  "Search Console 数字",
+  "サイト 運用 広告"
+ ],
+ "kaimail": [
+  "メール 自動返信 AI",
+  "受信箱 AI",
+  "メール 対応 Claude"
+ ],
+ "jpycpay": [
+  "JPYC 決済",
+  "x402",
+  "AIエージェント 決済"
+ ],
+ "onlyoffice": [
+  "ONLYOFFICE",
+  "Office 共同編集 自社サーバー",
+  "Google ドキュメント 乗り換え"
+ ],
+ "n8n": [
+  "n8n Zapier",
+  "n8n セルフホスト",
+  "ワークフロー自動化 n8n"
+ ],
+ "dify": [
+  "Dify Ollama",
+  "Dify RAG",
+  "Dify ローカルLLM"
+ ],
+ "penpot": [
+  "Penpot Figma",
+  "Penpot オープンソース",
+  "Figma 代替"
+ ],
+ "anythingllm": [
+  "AnythingLLM Ollama",
+  "AnythingLLM RAG",
+  "ローカルLLM 社内文書"
+ ],
+ "vaultwarden": [
+  "Vaultwarden Bitwarden",
+  "Bitwarden 自前",
+  "パスワード管理 漏洩"
+ ],
+ "excalidraw": [
+  "Excalidraw 図",
+  "Excalidraw セルフホスト",
+  "Excalidraw ホワイトボード"
+ ],
+ "listmonk": [
+  "listmonk メルマガ",
+  "特定電子メール法 改正",
+  "メール配信 オープンソース"
+ ],
+ "budibase": [
+  "Budibase ローコード",
+  "Budibase 社内アプリ",
+  "ローコード 申請 承認"
+ ],
+ "ohif-orthanc": [
+  "Orthanc DICOM",
+  "OHIF Viewer",
+  "DICOM PACS"
+ ],
+ "rustdesk": [
+  "RustDesk TeamViewer",
+  "RustDesk 中継サーバー",
+  "TeamViewer 代替"
+ ],
+ "guacamole": [
+  "Apache Guacamole",
+  "Guacamole RDP",
+  "リモートアクセス 踏み台"
+ ],
+ "ocrmypdf": [
+  "OCRmyPDF Tesseract",
+  "電子帳簿保存法 OCR",
+  "請求書 OCR PDF"
+ ],
+ "baserow": [
+  "Baserow Airtable",
+  "Baserow ノーコード",
+  "Airtable 代替"
+ ],
+ "leantime": [
+  "Leantime Jira",
+  "Leantime プロジェクト管理",
+  "Jira 代替"
+ ],
+ "nocodb": [
+  "NocoDB Airtable",
+  "NocoDB ノーコード",
+  "Airtable 代替"
+ ],
+ "zammad": [
+  "Zammad Zendesk",
+  "Zammad ヘルプデスク",
+  "Zendesk 代替"
+ ],
+ "theyworkforyou": [
+  "TheyWorkForYou mySociety",
+  "国会会議録 検索",
+  "国会 議事録 オープンデータ"
+ ],
+ "fixmystreet": [
+  "FixMyStreet mySociety",
+  "道路 通報 アプリ",
+  "不法投棄 通報 自治体"
+ ],
+ "docuseal": [
+  "DocuSeal DocuSign",
+  "電子契約 クラウドサイン",
+  "電子署名法 電子契約"
+ ],
+ "alaveteli": [
+  "Alaveteli mySociety",
+  "情報公開請求 開示",
+  "情報公開法 開示請求"
+ ],
+ "openvpm": [
+  "OpenVPM 動物病院",
+  "動物病院 電子カルテ",
+  "動物病院 ワクチン"
+ ],
+ "docspell": [
+  "Docspell 書類管理",
+  "電子帳簿保存法 スキャン保存",
+  "書類 自動取り込み"
+ ],
+ "planka": [
+  "Planka カンバン",
+  "Trello 代替",
+  "カンバン セルフホスト"
+ ],
+ "paperless-ngx": [
+  "paperless-ngx",
+  "電子帳簿保存法 請求書",
+  "ドキュメント管理 OCR"
+ ],
+ "pdfmathtranslate": [
+  "PDFMathTranslate",
+  "pdf2zh",
+  "論文 PDF 翻訳"
+ ],
+ "appsmith": [
+  "Appsmith ローコード",
+  "Retool Appsmith",
+  "社内ツール 内製"
+ ],
+ "vikunja": [
+  "Vikunja",
+  "Asana Trello 乗り換え",
+  "タスク管理 セルフホスト"
+ ],
+ "docmost": [
+  "Docmost",
+  "Notion Confluence 代替",
+  "社内Wiki セルフホスト"
+ ],
+ "codealmanac": [
+  "CodeAlmanac",
+  "Claude Code CLAUDE.md",
+  "Claude Code 設計判断"
+ ],
+ "kouchou-ai": [
+  "広聴AI",
+  "安野たかひろ チームみらい",
+  "デジタル民主主義2030"
+ ],
+ "libredesk": [
+  "LibreDesk",
+  "Zendesk 代替",
+  "ヘルプデスク オープンソース"
+ ],
+ "decap-cms": [
+  "Decap CMS",
+  "Netlify CMS",
+  "GitHub Pages 静的サイト"
+ ],
+ "billionmail": [
+  "BillionMail",
+  "Mailchimp 代替",
+  "メルマガ 自社ドメイン"
+ ],
+ "freescout": [
+  "FreeScout",
+  "Help Scout 代替",
+  "問い合わせ 共有メール"
+ ],
+ "krayin": [
+  "Krayin CRM",
+  "Salesforce 代替",
+  "オープンソース CRM"
+ ],
+ "espocrm": [
+  "EspoCRM",
+  "テレアポ 通話記録",
+  "HubSpot 代替"
+ ],
+ "sculta": [
+  "Sculta",
+  "AI CAD",
+  "Text-to-CAD STEP"
+ ],
+ "livedoor-zeroichi": [
+  "ライブドア事件",
+  "堀江貴文 ライブドア",
+  "ニッポン放送 買収"
+ ],
+ "kpop-ai": [
+  "Stray Kids Suno",
+  "AI音楽 K-POP",
+  "aespa ATEEZ AI"
+ ],
+ "yozawa-tsubasa": [
+  "与沢翼",
+  "秒速で1億円",
+  "与沢翼 ネオヒルズ"
+ ],
+ "sub-battery": [
+  "サブバッテリー 車中泊",
+  "走行充電器 インバーター",
+  "ポータブル電源 車中泊"
+ ],
+ "kaigo-shisetsu": [
+  "特養 老健",
+  "サ高住 有料老人ホーム",
+  "介護施設 費用"
+ ],
+ "houkago-day": [
+  "放課後等デイサービス",
+  "児童発達支援 受給者証",
+  "放デイ 見学"
+ ]
+}

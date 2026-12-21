@@ -94,6 +94,51 @@ def load_keywords():
     return json.load(open(f)) if os.path.exists(f) else {"min_followers": 10000, "books": {}}
 
 
+KW_AUTO = os.path.join(HERE, "keywords_auto.json")
+
+
+def claude_json(prompt):
+    for _ in range(2):
+        try:
+            r = subprocess.run(["claude", "-p", "--model", "sonnet", "--tools", "", "--no-session-persistence", "--output-format", "text"],
+                               input=prompt, capture_output=True, text=True, timeout=600, cwd="/tmp")
+        except subprocess.TimeoutExpired:
+            continue
+        t = r.stdout.strip()
+        try:
+            return json.loads(t[t.index("{"):t.rindex("}") + 1])
+        except Exception:  # noqa: BLE001
+            print("JSON にならない", t[:200], r.stderr[-200:], flush=True)
+    return {}
+
+
+def ensure_keywords(kw, cat):
+    """全部の本に話題の言葉を持たせる（2026-12-21 ユーザー指示「私的訓練ばっかり」。言葉が手で足した7冊にしか無かった）。
+    keywords.json（手で書いた言葉）に無い本は、題名と紹介から claude -p で言葉を作り keywords_auto.json に覚える。
+    本が増えたら次の回に自動で足されるので、手で足す作業は要らない。手で直したいときは keywords.json に書けばそちらが勝つ"""
+    auto = json.load(open(KW_AUTO)) if os.path.exists(KW_AUTO) else {}
+    hand = kw.get("books") or {}
+    miss = [b for b in cat if b["slug"] not in hand and b["slug"] not in auto]
+    for i in range(0, len(miss), 25):
+        part = miss[i:i + 25]
+        d = claude_json(
+            "下は当社の電子書籍の一覧です。本ごとに、その本の話題を X（旧Twitter）で投稿する人が実際に書く検索語を3つ作ってください。\n"
+            "- ニュース・インフルエンサー・経営者の投稿が引っかかる語。固有名詞（人名・事件名・制度名・法律名・製品名・OSS名・会社名）を優先する\n"
+            "- 固有名詞が無い本は、2語を半角の空白でつないだ語（例: 「電子カルテ 開業医」「受注 FAX」）にする。空白でつなぐと両方を含む投稿だけが出る\n"
+            "- 「AI」「DX」「業務」「システム」「マーケティング」のような広すぎる1語だけの語は作らない\n"
+            "- 当社の製品名（Kurage ◯◯・X-Direct）と本の題名そのままは入れない（誰も投稿しない）\n"
+            "出力は JSON だけ: {\"books\":{\"slug\":[\"語1\",\"語2\",\"語3\"]}}\n\n" +
+            "\n".join(f"- {b['slug']}: 『{b['title']}』{b['about']}" for b in part)).get("books") or {}
+        for b in part:
+            ws = [w.strip() for w in (d.get(b["slug"]) or []) if isinstance(w, str) and 2 <= len(w.strip()) <= 24][:3]
+            if ws:
+                auto[b["slug"]] = ws
+        json.dump(auto, open(KW_AUTO, "w"), ensure_ascii=False, indent=1)
+    live = {b["slug"] for b in cat}
+    kw["books"] = {s: (hand.get(s) or auto.get(s) or []) for s in sorted(live | set(hand)) if (hand.get(s) or auto.get(s))}
+    return kw
+
+
 def followers(handles, max_new=30):
     """フォロワー数（data/followers_cache.json に覚える。mutuals.py と同じ fxtwitter・ログイン不要）。1回に新しく引くのは max_new 人まで"""
     cache_f = os.path.join(DATA, "followers_cache.json")
@@ -133,9 +178,13 @@ def collect_keywords(kw, within, have):
                     continue
                 if (e.get("displayText") or "").lstrip().startswith("@"):   # 返信（inReplyTo が無いこともある）
                     continue
+                if not all(x.lower() in (e.get("displayText") or "").lower() for x in w.split()):   # 名前や ID にだけ当たったものは外す
+                    continue
                 hits.setdefault(e["id"], (e, slug, w))
-            time.sleep(0.8)
-    fc = followers(sorted({e["screenName"] for e, _, _ in hits.values()}))
+            time.sleep(0.4)
+    # いいねの多い投稿の人から先にフォロワー数を引く（言葉が全部の本に広がり、初めて見る人が増えたため）
+    order = sorted(hits.values(), key=lambda v: -(v[0].get("likesCount") or 0))
+    fc = followers(list(dict.fromkeys(e["screenName"] for e, _, _ in order)), max_new=60)
     posts = []
     for e, slug, w in hits.values():
         u = fc.get(e["screenName"]) or {}
@@ -166,18 +215,7 @@ def judge_and_draft(posts, cat):
         "出力は JSON だけ: {\"items\":[{\"id\":\"投稿id\",\"slug\":\"本のslug か none\",\"why\":\"選んだ理由1文\",\"drafts\":[\"案1\",\"案2\"]}]}\n\n"
         "## 本の一覧\n" + "\n".join(f"- {b['slug']}: 『{b['title']}』{b['about']}" for b in cat) +
         "\n\n## 投稿\n" + "\n".join(json.dumps({"id": p["id"], "name": p["name"], "text": p["text"], **({"言葉で見つけた本": p["hint"]} if p.get("hint") else {})}, ensure_ascii=False) for p in posts))
-    for _ in range(2):
-        try:
-            r = subprocess.run(["claude", "-p", "--model", "sonnet", "--tools", "", "--no-session-persistence", "--output-format", "text"],
-                               input=prompt, capture_output=True, text=True, timeout=600, cwd="/tmp")
-        except subprocess.TimeoutExpired:
-            continue
-        t = r.stdout.strip()
-        try:
-            return json.loads(t[t.index("{"):t.rindex("}") + 1]).get("items") or []
-        except Exception:  # noqa: BLE001
-            print("JSON にならない", t[:200], r.stderr[-200:], flush=True)
-    return []
+    return claude_json(prompt).get("items") or []
 
 
 def build(cands, day, stamp, within):
@@ -242,19 +280,20 @@ def main():
     now = datetime.datetime.now(JST); day, stamp = now.date().isoformat(), now.strftime("%H%M")
     posts = collect(watch, a.within)
     print(f"見張り {len(watch)}人・{a.within}分以内の投稿 {len(posts)}件", flush=True)
-    kw = load_keywords()
+    cat = books()
+    kw = ensure_keywords(load_keywords(), cat)
+    print(f"言葉のある本 {len(kw['books'])}冊／公開の本 {len(cat)}冊", flush=True)
     kposts = collect_keywords(kw, a.within, {p["id"] for p in posts})
     print(f"本の話題の言葉 {sum(len(v) for v in kw['books'].values())}語・フォロワー{kw.get('min_followers', 10000):,}人以上の投稿 {len(kposts)}件", flush=True)
     posts += kposts
     cands = []
     judged_f = os.path.join(DATA, "judged.json")
     judged = set(json.load(open(judged_f))) if os.path.exists(judged_f) else set()
-    cat = books() if posts else []
     # 判定（claude -p）に回すのは、まだ判定していない・本に関わりそうな語がある投稿だけ（10分おきに回すので、同じ投稿を何度も判定しない）
     words = {w.lower() for b in cat for w in re.findall(r"[A-Za-z][A-Za-z0-9.+-]{2,}", b["title"] + " " + b["slug"].replace("-", " "))} - {"the", "and", "kurage", "kit"}
     words |= {w for ws in kw["books"].values() for w in ws}   # 時事の本の言葉（カブアンド・年収の壁など）も判定に回す
     rx = re.compile(TOPIC + "|" + "|".join(re.escape(w) for w in sorted(words)), re.I) if cat else None
-    posts = [p for p in posts if p["id"] not in judged and rx and rx.search(p["text"])]
+    posts = [p for p in posts if p["id"] not in judged and rx and (p.get("hint") or rx.search(p["text"]))]
     print(f"判定に回す {len(posts)}件", flush=True)
     if posts:
         slugs = {b["slug"]: b for b in cat}
