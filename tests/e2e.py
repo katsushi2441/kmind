@@ -683,6 +683,67 @@ try:
     st, _, h = get(f"/mind/{SLUG}")
     check("先行応援価格: 0 に戻すと上限なしに", j.get("ok") and "先行応援価格・残り" not in h and "この価格での応援は終了" not in h and f'href="/mind/buy/{SLUG}"' in h)
 
+    # ---------------------------------------------------------------- 紹介（売れたら本を1冊・2026-12-22）
+    def mail_body(m):
+        return m.get_payload(decode=True).decode("utf-8")
+    def mail_subj(m):
+        return str(email.header.make_header(email.header.decode_header(m["Subject"] or "")))
+    st, _, h = get(f"/mind/read/{SLUG}", pcookie)
+    code = q1("SELECT code FROM ref_codes WHERE reader_id=?", prow["id"]) or ""
+    check("紹介: 購入した人の読むページに専用の紹介リンクと #PR 入りの文", st == 200 and "この本を紹介する" in h and len(code) == 12
+          and f"{ORIGIN}/mind/{SLUG}?by={code}" in h and "#PR 【X-Direct Kurage Mind】" in h, f"HTTP {st}")
+    st, _, h = get(f"/mind/{SLUG}?by={code}")
+    check("紹介: 紹介リンクの紹介ページは 200・クッキーを書く script・canonical は ?by なし",
+          st == 200 and "mind_by=" in h and f'rel="canonical" href="{ORIGIN}/mind/{SLUG}"' in h, f"HTTP {st}")
+    REF_EM = "hanako@example.invalid"
+    st, hd, _ = req("POST", f"/mind/buy/{SLUG}", body={"name": "紹介 花子", "company": "", "email": REF_EM}, headers={"Cookie": f"mind_by={code}"})
+    sidr = (hget(hd, "Location") or [""])[0].rsplit("/", 1)[1]
+    fm = [x for x in stripe_log() if x["method"] == "POST"][-1]["form"]
+    check("紹介: Checkout の metadata に紹介番号", fm.get("metadata[mind_by]") == code)
+    stripe_paid(sidr)
+    n_mail = len(mails())
+    st, _, h = get(f"/mind/buy/{SLUG}/done?session_id={sidr}")
+    w = db().execute("SELECT * FROM referral_rewards WHERE session_id=?", (sidr,)).fetchone()
+    check("紹介: 売れたら紹介した人にお礼の権利（上限は売れた本の1口の価格）", st == 200 and w is not None and w["email"] == EM.lower()
+          and w["referrer_id"] == prow["id"] and w["max_price"] == 3000 and w["mail_ok"] == 1, f"HTTP {st}")
+    gm = [m for m in mails()[n_mail:] if "紹介のお礼" in mail_subj(m)]
+    check("紹介: 紹介した人へ本を選ぶページのメール", len(gm) == 1 and EM in (gm[0]["To"] or "") and w is not None and f"{ORIGIN}/mind/gift/{w['token']}" in mail_body(gm[0]))
+    get(f"/mind/buy/{SLUG}/done?session_id={sidr}")
+    check("紹介: 同じ購入を開き直してもお礼は1つ", q1("SELECT COUNT(*) FROM referral_rewards WHERE session_id=?", sidr) == 1)
+    st, hd, _ = req("POST", f"/mind/buy/{SLUG}", body={"name": NM, "company": CO, "email": EM.upper()}, headers={"Cookie": f"{pcookie}; mind_by={code}"})
+    sids = (hget(hd, "Location") or [""])[0].rsplit("/", 1)[1]
+    stripe_paid(sids)
+    get(f"/mind/buy/{SLUG}/done?session_id={sids}")
+    check("紹介: 自分で買った分は数えない（大文字小文字の違うメールでも）", q1("SELECT COUNT(*) FROM purchases WHERE session_id=?", sids) == 1
+          and q1("SELECT COUNT(*) FROM referral_rewards WHERE session_id=?", sids) == 0)
+    st, hd, _ = req("POST", f"/mind/buy/{SLUG}", body={"name": "番号違い", "company": "", "email": "chigau@example.invalid"}, headers={"Cookie": "mind_by=000000000000"})
+    sidx = (hget(hd, "Location") or [""])[0].rsplit("/", 1)[1]
+    stripe_paid(sidx)
+    get(f"/mind/buy/{SLUG}/done?session_id={sidx}")
+    check("紹介: 知らない紹介番号では作らない", q1("SELECT COUNT(*) FROM referral_rewards WHERE session_id=?", sidx) == 0)
+    gu = f"/mind/gift/{w['token']}"
+    st, _, h = get(gu)
+    p2 = q1("SELECT price_yen FROM books WHERE slug=?", SLUG2)
+    check("紹介: 本を選ぶページは noindex・持っている本は出さない", st == 200 and "noindex" in h and f'value="{SLUG}"' not in h, f"HTTP {st}")
+    check("紹介: 上限以下の本だけが出る", (f'value="{SLUG2}"' in h) == (p2 <= 3000), f"{SLUG2} {p2}円")
+    st, _, b = req("POST", gu, body={"book": SLUG})
+    check("紹介: 持っている本は選べない", st == 200 and "その本は選べません" in b.decode() and q1("SELECT claimed_slug FROM referral_rewards WHERE id=?", w["id"]) == "")
+    if p2 <= 3000:
+        n_mail = len(mails())
+        st, _, b = req("POST", gu, body={"book": SLUG2})
+        g = db().execute("SELECT * FROM referral_rewards WHERE id=?", (w["id"],)).fetchone()
+        gr = db().execute("SELECT * FROM readers WHERE id=?", (g["claimed_reader_id"],)).fetchone() if g["claimed_reader_id"] else None
+        check("紹介: 選ぶと、その本の読む権利（購入と同じ）ができる・売上には入らない", st == 200 and g["claimed_slug"] == SLUG2 and gr is not None
+              and gr["kind"] == "purchase" and gr["book_slug"] == SLUG2 and gr["email"].lower() == EM.lower() and gr["token"] in b.decode()
+              and q1("SELECT COUNT(*) FROM purchases WHERE reader_id=?", gr["id"]) == 0)
+        check("紹介: 選んだ本の読むリンクをメールで", any(gr["token"] in mail_body(m) for m in mails()[n_mail:]) if gr else False)
+        st, _, b = req("POST", gu, body={"book": SLUG2})
+        check("紹介: 2回目に選んでも増えない", q1("SELECT COUNT(*) FROM readers WHERE book_slug=? AND lower(email)=lower(?) AND kind='purchase'", SLUG2, EM) == 1)
+    st, _, _ = req("GET", "/mind/gift/" + "0" * 40)
+    check("紹介: 知らない鍵は 404", st == 404)
+    st, _, h = get(f"/mind/read/{SLUG}", pcookie)
+    check("紹介: 読むページに紹介で売れた本の数", "紹介で売れた本（1冊）" in h)
+
     # ---------------------------------------------------------------- 版が上がったことのお知らせ（2026-12-15）
     NOTES = "1. 第13章に、守りの節を足しました。\n2. 付録Eに3つのシステムを足しました。"
     n_mail = len(mails())

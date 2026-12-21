@@ -8,6 +8,7 @@
  *   /mind/read/<slug>/img/<file>   本の画像（読む条件を確かめてから、番号を焼き込んで出す）
  *   /mind/buy/<slug>               応援購入（Stripe Checkout へ）
  *   /mind/buy/<slug>/done          Checkout から戻る（支払い済みを確かめて読む権利を作る）
+ *   /mind/gift/<鍵>                紹介で売れたときのお礼の本を選ぶ（inc/referral.php）
  *   /mind/epub/<slug>              購入した人に電子書籍のファイル（EPUB）を渡す
  *   /mind/help                     ご利用案内（検索に出す）
  *   /mind/llms.txt                 AI 検索向けの要約（本の一覧・AI が読めるとは・ページの案内）
@@ -77,13 +78,15 @@ try {
         mind_page_cert_png($m[1]);
     } elseif (preg_match('#^/cert/([a-f0-9]{32})/?$#', $path, $m)) {
         mind_page_cert($m[1]);
+    } elseif (preg_match('#^/gift/([a-f0-9]{40})/?$#', $path, $m)) {
+        mind_page_gift($m[1]);
     } elseif (preg_match('#^/buy/(' . $S . ')/?$#', $path, $m)) {
         mind_page_buy($m[1]);
     } elseif (preg_match('#^/buy/(' . $S . ')/done$#', $path, $m)) {
         mind_page_done($m[1]);
     } elseif (preg_match('#^/(' . $S . ')/history/?$#', $path, $m)) {
         mind_page_history($m[1]);
-    } elseif (preg_match('#^/(' . $S . ')/?$#', $path, $m) && !in_array($m[1], ['read', 'buy', 'invite', 'cert', 'pub', 'mcp', 'help', 'review', 'epub', 'demo-pay', 'admin', 'data', 'inc', 'x402'], true)) {
+    } elseif (preg_match('#^/(' . $S . ')/?$#', $path, $m) && !in_array($m[1], ['read', 'buy', 'invite', 'cert', 'pub', 'mcp', 'help', 'review', 'epub', 'demo-pay', 'admin', 'data', 'inc', 'x402', 'gift'], true)) {
         mind_page_book($m[1]);
     } else {
         mind_nocache();

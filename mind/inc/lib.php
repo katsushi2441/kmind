@@ -766,7 +766,7 @@ function mind_head(string $title, array $opt = []): void
 function mind_track_js(): string
 {
     $u = MIND_DEMO ? 'https://kurage.exbridge.jp/simpletrack.php' : '/simpletrack.php';
-    return '<script>(function(){var s=document.createElement("script");s.src="' . $u . '?url="+encodeURIComponent(location.href)+"&ref="+encodeURIComponent(document.referrer);s.async=true;document.head.appendChild(s);})();</script>';
+    return '<script>(function(){var s=document.createElement("script");s.src="' . $u . '?url="+encodeURIComponent(location.href)+"&ref="+encodeURIComponent(document.referrer);s.async=true;document.head.appendChild(s);})();</script>' . mind_ref_js();
 }
 
 /** サイトの運営者（構造化データの Organization）と、サイト（WebSite）。どのページの @graph にも入れる */
@@ -1123,11 +1123,19 @@ function mind_featured_html(array $b): string
 function mind_share_html(array $b, ?array $v, bool $copy = true): string
 {
     $canon = mind_abs((string)$b['slug']);
+    $shareT = mind_share_text($b, $v);
+    return '<div class="mshare"><a target="_blank" rel="noopener" href="https://x.com/intent/post?text=' . rawurlencode($shareT) . '&amp;url=' . rawurlencode($canon) . '">X で共有</a>'
+        . ($copy ? '<button type="button" class="mdcopy" data-t="' . h($shareT . "\n" . $canon) . '">紹介文とリンクをコピー</button>' : '') . '</div>'
+        . (!$copy ? '' : '<script>(function(){document.querySelectorAll(\'.mdcopy\').forEach(function(b){if(b.dataset.on)return;b.dataset.on=1;b.addEventListener(\'click\',function(){navigator.clipboard.writeText(b.getAttribute(\'data-t\')).then(function(){b.textContent=\'コピーしました\';});});});})();</script>');
+}
+/** X に貼る紹介文（URL は別。$pre は頭に付ける文字。紹介リンクの「#PR 」） */
+function mind_share_text(array $b, ?array $v, string $pre = ''): string
+{
     // 空白は詰める。ただし英字どうしの間（Claude Code など）は1つ残す
     $flat = preg_replace('/\s+/u', '', (string)preg_replace('/(?<=[!-~])\s+(?=[!-~])/u', "\x01", $b['description']));
     // 紹介文は X にそのまま投稿できる長さ（日本語1字=2・英数字=1・URL=23 で合計280まで）いっぱいまで、最初の文からつなぐ
     $xw = static fn(string $t): int => array_sum(array_map(static fn($c) => strlen($c) > 1 ? 2 : 1, preg_split('//u', $t, -1, PREG_SPLIT_NO_EMPTY)));
-    $head = '【' . MIND_NAME . '】『' . $b['title'] . '』' . ($v ? '（' . $v['label'] . '）' : '');
+    $head = $pre . '【' . MIND_NAME . '】『' . $b['title'] . '』' . ($v ? '（' . $v['label'] . '）' : '');
     $room = 280 - 23 - $xw($head) - 2;   // 2 = 改行2つ
     $sum = '';
     if ($b['description'] !== '') {
@@ -1140,10 +1148,7 @@ function mind_share_html(array $b, ?array $v, bool $copy = true): string
             $sum .= $sen;
         }
     }
-    $shareT = $head . ($sum !== '' ? "\n" . $sum : '');
-    return '<div class="mshare"><a target="_blank" rel="noopener" href="https://x.com/intent/post?text=' . rawurlencode($shareT) . '&amp;url=' . rawurlencode($canon) . '">X で共有</a>'
-        . ($copy ? '<button type="button" class="mdcopy" data-t="' . h($shareT . "\n" . $canon) . '">紹介文とリンクをコピー</button>' : '') . '</div>'
-        . (!$copy ? '' : '<script>(function(){document.querySelectorAll(\'.mdcopy\').forEach(function(b){if(b.dataset.on)return;b.dataset.on=1;b.addEventListener(\'click\',function(){navigator.clipboard.writeText(b.getAttribute(\'data-t\')).then(function(){b.textContent=\'コピーしました\';});});});})();</script>');
+    return $head . ($sum !== '' ? "\n" . $sum : '');
 }
 function mind_related_html(string $slug, string $ref): string
 {
@@ -1224,6 +1229,7 @@ function mind_read_hub_html(array $b, array $v, array $r): string
                 . '<a class="btn buy" href="' . h(mind_url('buy/' . $slug)) . '">応援証明書を見る・もう一口応援する</a></div>'
                 . mind_epub_panel_html($r, $v)
                 . mind_mcp_panel_html($r)
+                . mind_ref_panel_html($b, $v, $r)
                 . mind_review_form_html($b, $v, $r);
         } else {
             $o .= '<div class="panel mhub-cta"><p style="margin:0 0 6px;font-weight:800">読んでみて、よかったら応援してください</p>'
@@ -1268,6 +1274,7 @@ function mind_benefits_html(array $b, ?array $v, string $h = 'h2', string $title
         . $card('🤖', 'AI と一緒に読める（MCP）', 'あなた専用の URL を Claude Code・ChatGPT・Claude に足すと、AI が本の中を探して読み、要約や解説をしてくれます。Claude Code なら、本に書かれた手順を AI と一緒に進められます。')
         . $card('🏅', '応援証明書がもらえる', 'いつ・どの版のときに・何口応援したかと、応援者の番号を記した証明書（画像）をお出しします。X などで共有でき、早くから応援した証しになります。')
         . $card('⭐', '星とレビューを書ける', '読んだ感想を、星（1〜5）とレビューで、これから読む方に伝えられます。')
+        . $card('🎁', '紹介すると本がもらえる', 'あなた専用の紹介リンクから誰かが購入すると、売れた本の価格以下の本から、好きな1冊をお贈りします。')
         . '</div>' . (!mind_invite_open($b) ? '' : '<p class="mben-note">招待（お試し）では、書いている途中の下書きの版を、サイト上で読めます。完全版が出ると、招待のリンクでは読めなくなります。くわしくは <a href="' . h(mind_url('help')) . '">ご利用案内</a> をご覧ください。</p>');
 }
 /** 買った人が、いつまで・どの版まで読めるかの1文（「版が上がっても」だけでは完全版も読めるか分からないので、版の名前で言う） */
@@ -1726,7 +1733,7 @@ function mind_card_checkout_url(array $b, array $f, int $qty, ?array $r = null, 
                        'mind_email' => $f['email'], 'mind_from_reader' => $r ? (string)$r['id'] : '',
                        'mind_qty' => (string)$qty, 'mind_unit' => (string)(int)$b['price_yen'],
                        'mind_version' => (string)(mind_latest($slug)['version'] ?? ''), 'mind_cert_name' => mb_substr($f['cert_name'], 0, 40),
-                       'mind_via' => $via],
+                       'mind_via' => $via, 'mind_by' => mind_ref_from_cookie()],
         'payment_intent_data' => ['description' => MIND_NAME . ' 電子書籍『' . $b['title'] . '』',
                                   'metadata' => ['mind_book' => $slug]],
         'locale' => 'ja',
@@ -1953,7 +1960,7 @@ function mind_purchase_from_session(string $slug, string $sid): array
     $x = mind_purchase_record($slug, $sid, [
         'amount' => (int)($s['amount_total'] ?? 0), 'email' => $email, 'name' => $name, 'company' => (string)($md['mind_company'] ?? ''),
         'qty' => (int)($md['mind_qty'] ?? 1), 'version' => (string)($md['mind_version'] ?? ''), 'cert_name' => (string)($md['mind_cert_name'] ?? ''),
-        'payment_ref' => (string)(is_string($s['payment_intent'] ?? null) ? $s['payment_intent'] : ''),
+        'payment_ref' => (string)(is_string($s['payment_intent'] ?? null) ? $s['payment_intent'] : ''), 'by' => (string)($md['mind_by'] ?? ''),
         'note' => 'Stripe ' . $sid . (($md['mind_from_reader'] ?? '') !== '' ? '（招待 No.' . sprintf('%05d', (int)$md['mind_from_reader']) . ' から）' : ''),
     ]);
     return ['ok' => true, 'reader' => $x['reader'], 'new' => $x['new'], 'msg' => ''];
@@ -2013,6 +2020,9 @@ function mind_purchase_record(string $slug, string $sid, array $o): array
     $p = $find();
     $ok = mind_purchase_mail($r, $p, $isNewReader);
     $db->prepare('UPDATE purchases SET mail_ok=? WHERE session_id=?')->execute([$ok ? 1 : 0, $sid]);
+    if ($p && (string)($o['by'] ?? '') !== '') {   // 紹介リンクから売れたら、紹介した人に本を1冊（inc/referral.php）
+        try { mind_ref_credit($p, (string)$o['by'], $email); } catch (Throwable $e) { error_log('mind ref: ' . $e->getMessage()); }
+    }
     return ['reader' => $r, 'new' => true, 'purchase' => $find()];
 }
 
@@ -2443,6 +2453,7 @@ function mind_page_done(string $slug): void
         . '<p class="src" style="margin:10px 0 0">読む権利の番号: ' . h(mind_reader_no($r)) . '。画面と印刷には、お名前・会社名が透かしで入ります。社外への共有はご遠慮ください。</p></div>';
     echo '<h2>電子書籍のアプリで読む</h2>' . mind_epub_panel_html($r, mind_latest($slug));
     echo '<h2>AI と一緒に読む</h2>' . str_replace('class="panel mhub-ai"', 'class="panel"', mind_mcp_panel_html($r));
+    if (($rp = mind_ref_panel_html($b, mind_latest($slug), $r)) !== '') { echo '<h2>この本を紹介する</h2>' . $rp; }
     $st = mind_db()->prepare('SELECT * FROM purchases WHERE session_id=?');
     $st->execute([(string)($_GET['session_id'] ?? '')]);
     if ($p = $st->fetch()) {
@@ -2460,5 +2471,6 @@ require_once __DIR__ . '/mcp.php';   // 購入した人の AI の入口（/mind/
 require_once __DIR__ . '/agent.php'; // AI が本を選んで買う入口（/mind/mcp・/mind/x402/<slug>）
 require_once __DIR__ . '/review.php';   // 購入した人の評価（星とレビュー）
 require_once __DIR__ . '/help.php';     // ご利用案内（/mind/help）
-require_once __DIR__ . '/demo.php';     // 見本（デモ）の決済の見本（MIND_DEMO のときだけ使う）
+require_once __DIR__ . '/demo.php';
+require_once __DIR__ . '/referral.php'; // 紹介（売れたら本を1冊・/mind/gift/<鍵>）     // 見本（デモ）の決済の見本（MIND_DEMO のときだけ使う）
 require_once __DIR__ . '/epub.php';     // 購入した人の電子書籍のファイル（/mind/epub/<slug>）

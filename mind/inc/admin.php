@@ -364,6 +364,8 @@ function mind_admin(): void
     }
     echo '</table></div>';
 
+    echo mind_ref_admin_html();
+
     // ---- 評価（購入した人の星とレビュー）----
     mind_review_tables();
     $rvs = mind_db()->query("SELECT * FROM reviews ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, updated_at DESC LIMIT 500")->fetchAll();
