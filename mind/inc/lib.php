@@ -1097,6 +1097,31 @@ function mind_featured_html(array $b): string
         . ($tags !== '' ? '<div class="tg">' . $tags . '</div>' : '')
         . '<span class="btn buy mpick-b">この本の紹介を見る</span></div></a></div>';
 }
+/** コピー用の詳しい紹介文（全冊共通）: 書名・副題・著者・説明の最初の段落・本の売り・価格・URL */
+function mind_share_long_text(array $b, ?array $v): string
+{
+    $slug = (string)$b['slug'];
+    $flat = static fn(string $t): string => str_replace("\x01", ' ', (string)preg_replace('/\s+/u', '', (string)preg_replace('/(?<=[!-~])\s+(?=[!-~])/u', "\x01", $t)));
+    $sub = trim((string)($b['subtitle'] ?? ''));
+    $author = trim((string)($b['author'] ?? ''));
+    $paras = preg_split('/\n\s*\n/u', trim((string)$b['description']));
+    $lead = $flat((string)($paras[0] ?? ''));
+    if (mb_strlen($lead) > 320) {   // 文の切れ目で止める
+        $cut = mb_substr($lead, 0, 320);
+        $pos = mb_strrpos($cut, '。');
+        $lead = $pos !== false ? mb_substr($cut, 0, $pos + 1) : $cut . '…';
+    }
+    $f = mind_feature_of($slug);
+    $lines = ['【' . MIND_NAME . '】『' . $b['title'] . '』' . ($v ? '（' . $v['label'] . '）' : '')];
+    if ($sub !== '') { $lines[] = $sub; }
+    if ($author !== '') { $lines[] = $author . '（著）'; }
+    if ($lead !== '') { $lines[] = ''; $lines[] = $lead; }
+    if (!empty($f['title'])) { $lines[] = ''; $lines[] = '▶ ' . $f['title']; }
+    $lines[] = '';
+    $lines[] = '電子書籍・税込' . number_format((int)$b['price_yen']) . '円（購入すると、サイトで読めて EPUB もダウンロードできます）';
+    $lines[] = mind_abs($slug);
+    return implode("\n", $lines);
+}
 /** 共有（X・コピー）。リンクは本の紹介ページ（読むリンクは渡さない） */
 function mind_share_html(array $b, ?array $v, bool $copy = true): string
 {
@@ -1106,7 +1131,8 @@ function mind_share_html(array $b, ?array $v, bool $copy = true): string
     $sum = $b['description'] !== '' ? str_replace("\x01", ' ', (string)preg_replace('/。.*$/su', '。', $flat)) : '';
     $shareT = '【' . MIND_NAME . '】『' . $b['title'] . '』' . ($v ? '（' . $v['label'] . '）' : '') . ($sum !== '' ? "\n" . $sum : '');
     return '<div class="mshare"><a target="_blank" rel="noopener" href="https://x.com/intent/post?text=' . rawurlencode($shareT) . '&amp;url=' . rawurlencode($canon) . '">X で共有</a>'
-        . ($copy ? '<button type="button" class="mdcopy" data-t="' . h($shareT . "\n" . $canon) . '">紹介文とリンクをコピー</button>' : '') . '</div>'
+        . ($copy ? '<button type="button" class="mdcopy" data-t="' . h(mind_share_long_text($b, $v)) . '">詳しい紹介文とリンクをコピー</button>'
+            . '<button type="button" class="mdcopy" data-t="' . h($shareT . "\n" . $canon) . '">短い紹介文とリンクをコピー</button>' : '') . '</div>'
         . (!$copy ? '' : '<script>(function(){document.querySelectorAll(\'.mdcopy\').forEach(function(b){if(b.dataset.on)return;b.dataset.on=1;b.addEventListener(\'click\',function(){navigator.clipboard.writeText(b.getAttribute(\'data-t\')).then(function(){b.textContent=\'コピーしました\';});});});})();</script>');
 }
 function mind_related_html(string $slug, string $ref): string
