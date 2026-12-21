@@ -1103,16 +1103,24 @@ function mind_share_html(array $b, ?array $v, bool $copy = true): string
     $canon = mind_abs((string)$b['slug']);
     // 空白は詰める。ただし英字どうしの間（Claude Code など）は1つ残す
     $flat = preg_replace('/\s+/u', '', (string)preg_replace('/(?<=[!-~])\s+(?=[!-~])/u', "\x01", $b['description']));
-    // 紹介文は最初の文から。80字に届くまで次の文もつなぐ（1文目が短い本でも中身が伝わるように）
+    // 紹介文は X にそのまま投稿できる長さ（日本語1字=2・英数字=1・URL=23 で合計280まで）に収まるまで、最初の文からつなぐ
+    $xw = static fn(string $t): int => array_sum(array_map(static fn($c) => strlen($c) > 1 ? 2 : 1, preg_split('//u', $t, -1, PREG_SPLIT_NO_EMPTY)));
+    $head = '【' . MIND_NAME . '】『' . $b['title'] . '』' . ($v ? '（' . $v['label'] . '）' : '');
+    $room = 280 - 23 - $xw($head) - 2;   // 2 = 改行2つ
     $sum = '';
     if ($b['description'] !== '') {
-        foreach (preg_split('/(?<=。)/u', $flat, -1, PREG_SPLIT_NO_EMPTY) as $sen) {
+        foreach (preg_split('/(?<=。)/u', str_replace("\x01", ' ', $flat), -1, PREG_SPLIT_NO_EMPTY) as $sen) {
+            if ($xw($sum . $sen) > $room) {
+                if ($sum === '') {   // 1文目だけで入らないときは、入るところで切る
+                    while ($sen !== '' && $xw($sen . '…') > $room) { $sen = mb_substr($sen, 0, -1); }
+                    $sum = $sen . '…';
+                }
+                break;
+            }
             $sum .= $sen;
-            if (mb_strlen($sum) >= 80) { break; }
         }
-        $sum = str_replace("\x01", ' ', $sum);
     }
-    $shareT = '【' . MIND_NAME . '】『' . $b['title'] . '』' . ($v ? '（' . $v['label'] . '）' : '') . ($sum !== '' ? "\n" . $sum : '');
+    $shareT = $head . ($sum !== '' ? "\n" . $sum : '');
     return '<div class="mshare"><a target="_blank" rel="noopener" href="https://x.com/intent/post?text=' . rawurlencode($shareT) . '&amp;url=' . rawurlencode($canon) . '">X で共有</a>'
         . ($copy ? '<button type="button" class="mdcopy" data-t="' . h($shareT . "\n" . $canon) . '">紹介文とリンクをコピー</button>' : '') . '</div>'
         . (!$copy ? '' : '<script>(function(){document.querySelectorAll(\'.mdcopy\').forEach(function(b){if(b.dataset.on)return;b.dataset.on=1;b.addEventListener(\'click\',function(){navigator.clipboard.writeText(b.getAttribute(\'data-t\')).then(function(){b.textContent=\'コピーしました\';});});});})();</script>');
