@@ -413,6 +413,7 @@ const MIND_CSS = '*{box-sizing:border-box}body{margin:0;font-family:"Hiragino Sa
     . '.btn.buy{background:#e07a00}.btn.gray{background:#e7edf2;color:#3c4a55}'
     . '.src{color:#5b6b78;font-size:13.5px}.price{font-size:22px;font-weight:900}.price small{font-size:13px;font-weight:600;color:#5b6b78}'
     . '.mlimit{display:block;margin:8px 0 0;padding:6px 12px;border:2px solid #c0392b;border-radius:10px;background:#fff;color:#c0392b;font-weight:800;font-size:15px;line-height:1.5}'
+    . '.mconsult{margin:22px 0;padding:18px 20px;border-radius:14px;background:#e9f6ee;border:2px solid #2f8f5b}.mconsult h2{margin:0 0 8px;font-size:19px;color:#1f6b42}.mconsult p{margin:0 0 12px;line-height:1.8}.mconsult .btn{background:#2f8f5b;border-color:#2f8f5b}'
     . '.mfeat{margin:22px 0;padding:20px 22px;border-radius:14px;background:linear-gradient(135deg,#0f2a3a,#0b6fa8);color:#fff}'
     . '.mfeat-k{margin:0 0 4px;font-size:13px;font-weight:800;color:#ffd86b}.mfeat h2,.mfeat h3{margin:0 0 10px;font-size:22px;line-height:1.45;color:#fff;border:0;padding:0}'
     . '.mfeat-value{margin:0 0 14px;padding:12px 14px;border-radius:10px;background:#fff;color:#0f2a3a;border-left:6px solid #ffd86b}'
@@ -583,6 +584,27 @@ function mind_mcp_name(string $slug): string
     return (string)(mind_feature_of($slug)['mcp_name'] ?? $slug);
 }
 /** 本ごとの売りの帯（MIND_FEATURE）。無ければ空 */
+/** 相談の入口（2026-12-22）。本で紹介しているシステム（related に kappstore の商品）がある本に出す。
+ *  本の json の consult（topic・title・text・button）があればその言葉で（ベンダーロックインの本は乗り換えの相談）。
+ *  問い合わせへは本の名前と来たページ（#from・#ref）を渡し、どの本から相談が来たかを数える。 */
+function mind_consult_html(array $b): string
+{
+    $slug = (string)$b['slug'];
+    $c = mind_bookmeta($slug)['consult'] ?? null;
+    if (!$c) {
+        $sys = false;
+        foreach (mind_related_of($slug) as $r) { if (strpos((string)($r[1] ?? ''), 'kappstore.exbridge.jp') !== false) { $sys = true; break; } }
+        if (!$sys) { return ''; }
+        $c = ['topic' => 'consult', 'title' => 'この本のシステムを、御社の業務に合わせて入れる相談',
+              'text' => '本で紹介しているシステムを、御社の業務の流れや帳票、いま使っているシステムに合わせて当社が直し、御社のサーバーに入れるところまで行います。本を読んで「うちならここが違う」と思ったところを、そのまま書いて送ってください。',
+              'button' => '導入の相談をする'];
+    }
+    $topic = ($c['topic'] ?? 'consult') === 'norikae' ? 'norikae' : 'consult';
+    $u = 'https://exbridge.jp/contact.php?topic=' . $topic . ($topic === 'consult' ? '&p=' . rawurlencode('『' . $b['title'] . '』で紹介しているシステム') : '')
+        . '#ref=mind-' . $topic . '-' . rawurlencode($slug) . '&from=' . rawurlencode(mind_abs($slug));
+    return '<section class="mconsult"><h2>' . h($c['title']) . '</h2><p>' . h($c['text']) . '</p>'
+        . '<a class="btn" href="' . h($u) . '">' . h($c['button'] ?? '相談する') . '</a></section>';
+}
 function mind_feature_html(string $slug, string $h = 'h2'): string
 {
     $f = mind_feature_of($slug);
@@ -1373,6 +1395,7 @@ function mind_page_book(string $slug, bool $asHome = false): void
     echo '</div>';   // .bk
     echo mind_kit_html($slug);
     echo mind_feature_html($slug);
+    echo mind_consult_html($b);
     echo mind_vision_html();
     echo mind_benefits_html($b, $v);
     if ($toc) {
