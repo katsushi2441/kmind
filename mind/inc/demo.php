@@ -32,6 +32,12 @@ function mind_demo_stripe(string $method, string $path, array $params): array
             ->execute([$id, json_encode($params, JSON_UNESCAPED_UNICODE), mind_now()]);
         return ['id' => $id, 'url' => mind_abs('demo-pay/' . $id)];
     }
+    if ($method === 'POST' && preg_match('#^/checkout/sessions/(cs_demo_[a-f0-9]{40})/expire$#', $path, $m)) {   // 開いたままの決済を閉じる（paid=-1）
+        $st = mind_db()->prepare('UPDATE demo_sessions SET paid=-1 WHERE id=? AND paid=0');
+        $st->execute([$m[1]]);
+        if ($st->rowCount() !== 1) { throw new RuntimeException('Stripe のエラー: Only Checkout Sessions with a status in ["open"] can be expired'); }
+        return ['id' => $m[1], 'status' => 'expired'];
+    }
     if ($method === 'GET' && preg_match('#^/checkout/sessions/(cs_demo_[a-f0-9]{40})$#', $path, $m)) {
         $st = mind_db()->prepare('SELECT * FROM demo_sessions WHERE id=?');
         $st->execute([$m[1]]);
@@ -40,12 +46,20 @@ function mind_demo_stripe(string $method, string $path, array $params): array
         $p = json_decode((string)$row['data'], true) ?: [];
         $li = $p['line_items'][0] ?? [];
         $paid = (int)$row['paid'] === 1;
+        $gone = mind_demo_gone($row, $p);
         return ['id' => $row['id'], 'mode' => 'payment', 'currency' => 'jpy', 'metadata' => $p['metadata'] ?? [],
-                'payment_status' => $paid ? 'paid' : 'unpaid', 'status' => $paid ? 'complete' : 'open',
+                'payment_status' => $paid ? 'paid' : 'unpaid', 'status' => $paid ? 'complete' : ($gone ? 'expired' : 'open'),
                 'amount_total' => (int)($li['price_data']['unit_amount'] ?? 0) * (int)($li['quantity'] ?? 1),
                 'customer_email' => (string)($p['customer_email'] ?? ''), 'payment_intent' => ''];
     }
     throw new RuntimeException('見本では使えない呼び出しです: ' . $path);
+}
+
+/** 閉じた決済か（やめた、または expires_at を過ぎた）。本番の Stripe の status=expired に当たる */
+function mind_demo_gone(array $row, array $p): bool
+{
+    if ((int)$row['paid'] === 1) { return false; }
+    return (int)$row['paid'] === -1 || (isset($p['expires_at']) && (int)$p['expires_at'] < time());
 }
 
 /** /demo-pay/<セッション>: 見本の決済画面 */
@@ -62,6 +76,7 @@ function mind_page_demo_pay(string $id): void
     $li = $p['line_items'][0] ?? [];
     $unit = (int)($li['price_data']['unit_amount'] ?? 0);
     $qty = (int)($li['quantity'] ?? 1);
+    if (mind_demo_gone($row, $p)) { mind_deny(410, '見本の決済', 'この決済の見本は閉じました。最初からやり直してください。'); return; }
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         mind_db()->prepare('UPDATE demo_sessions SET paid=1 WHERE id=?')->execute([$id]);
         header('Location: ' . str_replace('{CHECKOUT_SESSION_ID}', $id, (string)($p['success_url'] ?? mind_abs(''))), true, 303);
@@ -71,7 +86,7 @@ function mind_page_demo_pay(string $id): void
     echo '<div class="wrap" style="max-width:560px"><h1>見本の決済画面</h1>'
         . '<div class="note">これは見本（デモ）です。お金は動きません。本番では、この画面の代わりに Stripe の決済画面（カード払い）が開きます。</div>'
         . '<div class="panel"><p style="margin:0 0 6px;font-weight:800">' . h((string)($li['price_data']['product_data']['name'] ?? '')) . '</p>'
-        . '<p style="margin:0 0 6px">' . number_format($unit) . '円 × ' . $qty . '口 ＝ <b>' . number_format($unit * $qty) . '円</b>（税込・見本）</p>'
+        . '<p style="margin:0 0 6px">' . number_format($unit) . '円 × ' . $qty . ' ＝ <b>' . number_format($unit * $qty) . '円</b>（税込・見本）</p>'
         . '<p class="src" style="margin:0">メール: ' . h((string)($p['customer_email'] ?? '')) . '</p></div>'
         . '<form method="post" action="' . h(mind_url('demo-pay/' . $id)) . '"><button class="btn buy" type="submit">支払ったことにする（見本）</button></form>'
         . '<p style="margin:12px 0 0"><a href="' . h((string)($p['cancel_url'] ?? mind_url(''))) . '">やめて戻る</a></p></div>';

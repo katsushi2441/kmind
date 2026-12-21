@@ -676,6 +676,7 @@ function mind_footer_html(string $ref = 'mind-foot'): string
     foreach ($books as $b) { $bookLinks .= '<li><a href="' . h(mind_url($b['slug'])) . '">『' . h($b['title']) . '』</a></li>'; }
     if (is_string(MIND_FOOTER_HTML)) {   // 別の会社が使うとき: 本の一覧・ご利用案内・設定の HTML・特商法の行
         return '<footer class="mf2"><div class="in"><div class="mcols"><div><h3>読む</h3><ul>' . $bookLinks
+            . (MIND_GC_ON ? '<li><a href="' . h(mind_url('giftcard')) . '">' . h(MIND_NAME) . ' ギフト券</a></li>' : '')
             . '<li><a href="' . h(mind_url('help')) . '">' . h(MIND_NAME) . ' のご利用案内</a></li></ul></div></div>'
             . MIND_FOOTER_HTML
             . '<div class="mlegal">' . h(MIND_NAME) . '（' . h(MIND_OPERATOR) . '）｜<a href="' . h(MIND_LEGAL_URL) . '">特定商取引法に基づく表示</a></div></div></footer>';
@@ -693,7 +694,7 @@ function mind_footer_html(string $ref = 'mind-foot'): string
         . $L('AI-IT顧問', 'https://exbridge.jp/ai-it-komon.html') . $L('AI-SNS顧問', 'https://exbridge.jp/ai-sns-komon.html')
         . $L('AI業務システムを2日で作る', 'https://kappstore.exbridge.jp/ai-2days') . $L('Kurage App Store（業務システム）', 'https://kappstore.exbridge.jp/')
         . $L('AIでできること', 'https://exbridge.jp/ai-system/') . $L('システム開発 名古屋', 'https://exbridge.jp/system-kaihatsu-nagoya.html') . '</ul></div>'
-        . '<div><h3>読む</h3><ul>' . $bookLinks . '<li><a href="' . h(mind_url('help')) . '">' . h(MIND_NAME) . ' のご利用案内</a></li>'
+        . '<div><h3>読む</h3><ul>' . $bookLinks . (MIND_GC_ON ? '<li><a href="' . h(mind_url('giftcard')) . '">' . h(MIND_NAME) . ' ギフト券</a></li>' : '') . '<li><a href="' . h(mind_url('help')) . '">' . h(MIND_NAME) . ' のご利用案内</a></li>'
         . $L('電子書籍の紹介と目次', 'https://exbridge.jp/vibeblog/2026-12-11-ai-system-kiban-ebook.html')
         . $L('バイブコーディング的仕事ブログ', 'https://exbridge.jp/vibeblog/') . $L('AI OSS技術解説', 'https://exbridge.jp/vibeblog/oss.html')
         . $L('業務OSSカタログ', 'https://kurage.exbridge.jp/oss/') . '</ul></div>'
@@ -983,7 +984,8 @@ function mind_page_home(): void
     echo '<section class="mhfaq"><h2>よくある質問</h2>';
     foreach ($faq as $f) { echo '<details><summary>' . h($f[0]) . '</summary><p>' . h($f[1]) . '</p></details>'; }
     echo '</section>';
-    echo '<p class="src" style="margin:26px 0 0"><a href="' . h(mind_url('help')) . '">ご利用案内（応援のしくみ・AI と一緒に読む）</a></p></div>';
+    echo '<p class="src" style="margin:26px 0 0"><a href="' . h(mind_url('help')) . '">ご利用案内（応援のしくみ・AI と一緒に読む）</a>'
+        . (MIND_GC_ON ? '　｜　<a href="' . h(mind_url('giftcard')) . '">' . h(MIND_NAME) . ' ギフト券（電子書籍を贈る）</a>' : '') . '</p></div>';
     mind_foot();
 }
 
@@ -1060,6 +1062,7 @@ function mind_page_llms(): void
        . "## 主なページ\n\n"
        . '- [電子書籍の一覧](' . mind_abs('') . ")\n"
        . '- [ご利用案内](' . mind_abs('help') . "): 応援（購入）のしくみ・AI と一緒に読む方法・よくある質問\n"
+       . (MIND_GC_ON ? '- [' . MIND_NAME . ' ギフト券](' . mind_abs('giftcard') . '): 金額を選んで購入し、コードを贈る。本の購入の画面でコードを入れて使う。有効期限は発行の日から' . (int)MIND_GC_MONTHS . "か月\n" : '')
        . '- [特定商取引法に基づく表示](' . MIND_LEGAL_URL . ")\n\n"
        . '## 電子書籍（' . count($books) . "冊）\n\n";
     foreach ($books as $b) {
@@ -1722,27 +1725,41 @@ function mind_order_error(array $b, array $f, int $qty): string
 /** Stripe Checkout のセッションを作り、カードで払う画面の URL を返す（点検は mind_order_error で済ませてから呼ぶ） */
 function mind_card_checkout_url(array $b, array $f, int $qty, ?array $r = null, string $via = ''): string
 {
+    return (string)mind_card_checkout_session($b, $f, $qty, $r, $via)['url'];
+}
+
+/**
+ * Checkout のセッションを作って返す（id と url）。$gc があれば、ギフト券の残高を引いた差額だけをカードで受ける
+ * （$gc: use_id・token・apply＝ギフト券で払う額・rest＝カードで払う額。inc/giftcard.php）
+ */
+function mind_card_checkout_session(array $b, array $f, int $qty, ?array $r = null, string $via = '', ?array $gc = null): array
+{
     $slug = (string)$b['slug'];
+    $item = $gc
+        ? ['price_data' => ['currency' => 'jpy', 'unit_amount' => (int)$gc['rest'],
+            'product_data' => ['name' => '電子書籍『' . $b['title'] . '』の応援 ' . $qty . '口（ギフト券 ' . number_format((int)$gc['apply']) . '円ご利用後の差額・' . MIND_NAME . '・税込）']], 'quantity' => 1]
+        : ['price_data' => ['currency' => 'jpy', 'unit_amount' => (int)$b['price_yen'],
+            'product_data' => ['name' => '電子書籍『' . $b['title'] . '』の応援 1口（' . MIND_NAME . '・税込）']], 'quantity' => $qty];
     $s = mind_stripe_call('POST', '/checkout/sessions', [
         'mode' => 'payment',
-        'line_items' => [['price_data' => ['currency' => 'jpy', 'unit_amount' => (int)$b['price_yen'],
-                          'product_data' => ['name' => '電子書籍『' . $b['title'] . '』の応援 1口（' . MIND_NAME . '・税込）']], 'quantity' => $qty]],
+        'line_items' => [$item],
         'customer_email' => $f['email'],
         'client_reference_id' => 'mind-' . $slug,
         'metadata' => ['mind_book' => $slug, 'mind_name' => mb_substr($f['name'], 0, 80), 'mind_company' => mb_substr($f['company'], 0, 120),
                        'mind_email' => $f['email'], 'mind_from_reader' => $r ? (string)$r['id'] : '',
                        'mind_qty' => (string)$qty, 'mind_unit' => (string)(int)$b['price_yen'],
                        'mind_version' => (string)(mind_latest($slug)['version'] ?? ''), 'mind_cert_name' => mb_substr($f['cert_name'], 0, 40),
-                       'mind_via' => $via, 'mind_by' => mind_ref_from_cookie()],
+                       'mind_via' => $via, 'mind_by' => mind_ref_from_cookie()]
+                      + ($gc ? ['mind_gc_use' => (string)(int)$gc['use_id'], 'mind_gc_amount' => (string)(int)$gc['apply']] : []),
         'payment_intent_data' => ['description' => MIND_NAME . ' 電子書籍『' . $b['title'] . '』',
                                   'metadata' => ['mind_book' => $slug]],
         'locale' => 'ja',
         'success_url' => mind_abs('buy/' . $slug . '/done') . '?session_id={CHECKOUT_SESSION_ID}',
-        'cancel_url' => mind_abs($slug) . '?canceled=1',
-    ], 'mind-cs-' . bin2hex(random_bytes(8)));
+        'cancel_url' => $gc ? mind_abs('giftcard/cancel/' . $gc['token']) : mind_abs($slug) . '?canceled=1',
+    ] + ($gc ? ['expires_at' => time() + MIND_GC_HOLD_SEC] : []), 'mind-cs-' . bin2hex(random_bytes(8)));
     $u = (string)($s['url'] ?? '');
-    if ($u === '' || !preg_match('#^https?://#', $u)) { throw new RuntimeException('決済の画面の URL がありません'); }
-    return $u;
+    if ($u === '' || (string)($s['id'] ?? '') === '' || !preg_match('#^https?://#', $u)) { throw new RuntimeException('決済の画面の URL がありません'); }
+    return $s;
 }
 
 /** /mind/buy/<slug>（GET: 入力・POST: Checkout へ） */
@@ -1862,15 +1879,24 @@ function mind_page_buy(string $slug): void
     $f = ['name' => (string)($r['name'] ?? ''), 'company' => (string)($r['company'] ?? ''), 'email' => (string)($r['email'] ?? ''), 'cert_name' => ''];
     $qty = 1;
     $err = '';
+    $gcIn = '';
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         foreach ($f as $k => $_) { $f[$k] = trim(str_replace(["\r", "\n"], ' ', (string)($_POST[$k] ?? ''))); }
         $qty = (int)($_POST['qty'] ?? 1);
+        $gcIn = trim((string)($_POST['giftcard'] ?? ''));
         $err = mind_order_error($b, $f, $qty);
         if ($err === '') {
             try {
+                if ($gcIn !== '') {   // ギフト券の残高を先に使う（inc/giftcard.php）
+                    $g = mind_gc_checkout($b, $f, $qty, $r, $gcIn);
+                    if (isset($g['url'])) { header('Location: ' . $g['url'], true, 303); return; }
+                    throw new DomainException((string)$g['err']);
+                }
                 $u = mind_card_checkout_url($b, $f, $qty, $r);
                 header('Location: ' . $u, true, 303);
                 return;
+            } catch (DomainException $e) {
+                $err = $e->getMessage();
             } catch (Throwable $e) {
                 error_log('mind buy: ' . $e->getMessage());
                 $err = '決済の画面を開けませんでした。時間をおいてもう一度お試しください。';
@@ -1915,6 +1941,7 @@ function mind_page_buy(string $slug): void
         . '<label>メールアドレス（必須）<input type="email" name="email" required maxlength="200" autocomplete="email" value="' . h($f['email']) . '"></label>'
         . '<label>口数（1口 ' . number_format((int)$b['price_yen']) . '円・税込）<input type="number" name="qty" min="1" max="' . $qmax . '" step="1" required value="' . min((int)$qty, $qmax) . '" style="max-width:9em"></label>'
         . '<label>応援証明書に載せるお名前（任意・空ならお名前）<input type="text" name="cert_name" maxlength="40" value="' . h($f['cert_name']) . '"></label>'
+        . mind_gc_buy_field($gcIn)
         . '<p class="src" style="margin:12px 0 0">画面と印刷には、お名前・会社名が透かしで入ります。応援証明書は、そのリンクを知っている人が見られます（会社名とメールアドレスは載りません）。</p>'
         . '<p style="margin:14px 0 0"><button class="btn buy" type="submit">カードで支払う（合計 <span id="mdtot">' . number_format((int)$b['price_yen'] * min((int)$qty, $qmax)) . '</span>円・税込）</button></p>'
         . '<p class="src" style="margin:10px 0 0">デジタルの中身のため、購入後の返品はできません。</p>'
@@ -1957,11 +1984,12 @@ function mind_purchase_from_session(string $slug, string $sid): array
     if ($email === '') { $email = (string)($s['customer_details']['email'] ?? ($s['customer_email'] ?? '')); }
     $name = (string)($md['mind_name'] ?? '');
     if ($name === '') { $name = (string)($s['customer_details']['name'] ?? 'ご購入者'); }
+    $gcAmt = mind_gc_paid_amount($md, $sid, $slug);   // ギフト券と合わせた購入: カードで払った差額にギフト券の分を足して、本の価格で記録する
     $x = mind_purchase_record($slug, $sid, [
-        'amount' => (int)($s['amount_total'] ?? 0), 'email' => $email, 'name' => $name, 'company' => (string)($md['mind_company'] ?? ''),
+        'amount' => (int)($s['amount_total'] ?? 0) + $gcAmt, 'email' => $email, 'name' => $name, 'company' => (string)($md['mind_company'] ?? ''),
         'qty' => (int)($md['mind_qty'] ?? 1), 'version' => (string)($md['mind_version'] ?? ''), 'cert_name' => (string)($md['mind_cert_name'] ?? ''),
         'payment_ref' => (string)(is_string($s['payment_intent'] ?? null) ? $s['payment_intent'] : ''), 'by' => (string)($md['mind_by'] ?? ''),
-        'note' => 'Stripe ' . $sid . (($md['mind_from_reader'] ?? '') !== '' ? '（招待 No.' . sprintf('%05d', (int)$md['mind_from_reader']) . ' から）' : ''),
+        'note' => 'Stripe ' . $sid . ($gcAmt > 0 ? '＋ギフト券 ' . $gcAmt . '円' : '') . (($md['mind_from_reader'] ?? '') !== '' ? '（招待 No.' . sprintf('%05d', (int)$md['mind_from_reader']) . ' から）' : ''),
     ]);
     return ['ok' => true, 'reader' => $x['reader'], 'new' => $x['new'], 'msg' => ''];
 }
@@ -2473,4 +2501,5 @@ require_once __DIR__ . '/review.php';   // 購入した人の評価（星とレ�
 require_once __DIR__ . '/help.php';     // ご利用案内（/mind/help）
 require_once __DIR__ . '/demo.php';
 require_once __DIR__ . '/referral.php'; // 紹介（売れたら本を1冊・/mind/gift/<鍵>）     // 見本（デモ）の決済の見本（MIND_DEMO のときだけ使う）
+require_once __DIR__ . '/giftcard.php'; // ギフト券（/mind/giftcard）
 require_once __DIR__ . '/epub.php';     // 購入した人の電子書籍のファイル（/mind/epub/<slug>）

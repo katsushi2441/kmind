@@ -66,6 +66,21 @@ class H(BaseHTTPRequestHandler):
                     return self.send(404, {"ok": False})
                 SESS[sid].update({"payment_status": "paid", "status": "complete", "payment_intent": "pi_test_" + secrets.token_hex(8)})
             return self.send(200, {"ok": True})
+        if p.startswith("/v1/checkout/sessions/") and p.endswith("/expire"):
+            sid = p.split("/")[-2]
+            with LOCK:
+                LOG.append({"method": "POST", "path": p, "auth_ok": self.auth()})
+                s = SESS.get(sid)
+                if not s or s["status"] != "open":
+                    return self.send(400, {"error": {"message": "Only Checkout Sessions with a status in [\"open\"] can be expired"}})
+                s["status"] = "expired"
+            return self.send(200, s)
+        if p.startswith("/_ctl/expire/"):
+            sid = p.rsplit("/", 1)[1]
+            with LOCK:
+                if sid in SESS and SESS[sid]["status"] == "open":
+                    SESS[sid]["status"] = "expired"
+            return self.send(200, {"ok": True})
         if p == "/v1/checkout/sessions":
             ok = self.auth()
             form = dict(urllib.parse.parse_qsl(body, keep_blank_values=True))
@@ -79,7 +94,7 @@ class H(BaseHTTPRequestHandler):
             s = {"id": sid, "object": "checkout.session", "mode": form.get("mode"), "currency": form.get("line_items[0][price_data][currency]"),
                  "amount_total": amt, "metadata": md, "payment_status": "unpaid", "status": "open",
                  "customer_email": form.get("customer_email"), "customer_details": {"email": form.get("customer_email"), "name": None},
-                 "payment_intent": None, "success_url": form.get("success_url"), "cancel_url": form.get("cancel_url"),
+                 "payment_intent": None, "expires_at": form.get("expires_at"), "success_url": form.get("success_url"), "cancel_url": form.get("cancel_url"),
                  "url": f"http://127.0.0.1:{PORT}/pay/{sid}"}
             with LOCK:
                 SESS[sid] = s

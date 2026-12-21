@@ -232,7 +232,10 @@ def shot(name, path, cookie_tok=None, admin=False, pdf=False):
                 pg.wait_for_timeout(200)
                 pg.screenshot(path=str(SHOTS / f"{name}-{w}-mid.png"))
                 pg.evaluate("window.scrollTo(0, 0)")
-            pg.screenshot(path=str(SHOTS / f"{name}-{w}.png"), full_page=not name.startswith("read"))
+            try:   # 長いページの写真は、ヘッドレスの Chrome が撮れずに落ちることがある。はみ出しの点検は済んでいるので、試験は続ける
+                pg.screenshot(path=str(SHOTS / f"{name}-{w}.png"), full_page=not name.startswith("read"))
+            except Exception as e:
+                print(f"    （写真 {name}-{w}.png は撮れなかった: {str(e).splitlines()[0][:80]}）", flush=True)
             if pdf and w == 1280:
                 pg.emulate_media(media="print")
                 pdf1 = SHOTS / f"{name}-print.pdf"
@@ -1059,6 +1062,211 @@ try:
     check("評価: GET は 405", st == 405, f"HTTP {st}")
     shot("help", "/mind/help")
     shot("book-reviews", f"/mind/{SLUG}")
+
+    # ---------------------------------------------------------------- ギフト券（2026-12-22）
+    import calendar
+    with db() as c:
+        c.execute("UPDATE books SET status='public', price_limit=0, price_yen=1000 WHERE slug=?", (SLUG2,))
+    def gc_exp(d):
+        y, m = d.year, d.month + 6
+        y, m = y + (m - 1) // 12, (m - 1) % 12 + 1
+        return (datetime.date(y, m, min(d.day, calendar.monthrange(y, m)[1])) - datetime.timedelta(days=1)).isoformat() + " 23:59:59"
+    def gc_row(code): return db().execute("SELECT * FROM giftcards WHERE code=?", (code,)).fetchone()
+    def gc_left(code):
+        return q1("SELECT g.amount - COALESCE((SELECT SUM(amount) FROM giftcard_uses u WHERE u.card_id=g.id AND u.state IN ('held','used')),0) FROM giftcards g WHERE g.code=?", code)
+    def gc_make(amount, expires=None):
+        code = "".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(16))
+        with db() as c:
+            c.execute("INSERT INTO giftcards (code,session_id,amount,from_name,from_email,created_at,expires_at) VALUES (?,?,?,?,?,datetime('now','localtime'),?)",
+                      (code, "cs_test_made_" + secrets.token_hex(8), amount, "試験", "gc@example.invalid", expires or gc_exp(datetime.date.today())))
+        return code
+    def gc_buy(code, qty, email, slug=SLUG2):
+        return req("POST", f"/mind/buy/{slug}", body={"name": "券 使子", "company": "", "email": email, "qty": str(qty), "giftcard": code})
+    r = run(["php", "-r", f'define("MIND_BOOT",1); define("MIND_DATA","{DATA}"); require "{TR}/mind/inc/lib.php"; echo mind_gc_expiry("2026-12-22 10:00:00"), "|", mind_gc_expiry("2026-08-31 09:00:00"), "|", mind_gc_expiry("2027-08-30 09:00:00");'])
+    check("ギフト券: 有効期限は発行の日から6か月以内（12/22→6/21・8/31→2/27・うるう年 8/30→2/28）", r.stdout.strip() == "2027-06-21 23:59:59|2027-02-27 23:59:59|2028-02-28 23:59:59", r.stdout + r.stderr[:200])
+    st, hd, h = get("/mind/giftcard")
+    check("ギフト券の案内: 200・名前・6か月・払い戻し不可・申し込みと残高の欄", st == 200 and "X-Direct Kurage Mind ギフト券" in h and "発行の日から6か月" in h and "払い戻しはできません" in h
+          and 'name="amount" value="3300"' in h and 'name="check"' in h, f"HTTP {st}")
+    check("ギフト券の案内: 検索に出してよい（noindex なし・canonical・FAQ）", "noindex" not in h and f'rel="canonical" href="{ORIGIN}/mind/giftcard"' in h and "FAQPage" in h)
+    n_log = len(stripe_log())
+    st, _, b = req("POST", "/mind/giftcard", body={"amount": "other", "amount_other": "500", "from_name": "贈 太郎", "from_email": "okuru@example.invalid"})
+    check("ギフト券: 下限より小さい金額は受けない（Stripe を呼ばない）", st == 200 and "1,100円から110,000円まで" in b.decode() and len(stripe_log()) == n_log)
+    st, _, b = req("POST", "/mind/giftcard", body={"amount": "9999", "from_name": "贈 太郎", "from_email": "okuru@example.invalid"})
+    check("ギフト券: 選べない金額は受けない", st == 200 and "金額を選んでください" in b.decode() and len(stripe_log()) == n_log)
+    n_mail = len(mails())
+    st, hd, _ = req("POST", "/mind/giftcard", body={"amount": "3300", "from_name": "贈 太郎", "from_email": "okuru@example.invalid",
+                                                    "to_name": "受 花子", "to_email": "ukeru@example.invalid", "message": "いつもありがとう。\n好きな本をどうぞ。"})
+    loc = (hget(hd, "Location") or [""])[0]
+    gsid = loc.rsplit("/", 1)[-1]
+    fm = stripe_log()[-1].get("form", {})
+    check("ギフト券: 購入ボタンで Stripe Checkout へ（3,300円・1件・戻り先）", st == 303 and gsid.startswith("cs_test_") and fm.get("line_items[0][price_data][unit_amount]") == "3300"
+          and fm.get("line_items[0][quantity]") == "1" and fm.get("metadata[mind_gc]") == "buy" and "ギフト券" in fm.get("line_items[0][price_data][product_data][name]", "")
+          and fm.get("success_url") == f"{ORIGIN}/mind/giftcard/done?session_id={{CHECKOUT_SESSION_ID}}", f"HTTP {st}")
+    st, _, h = get(f"/mind/giftcard/done?session_id={gsid}")
+    check("ギフト券: unpaid のときは発行されない", st == 402 and q1("SELECT COUNT(*) FROM giftcards") == 0, f"HTTP {st}")
+    st, _, h = get(f"/mind/buy/{SLUG2}/done?session_id={gsid}")
+    stripe_paid(gsid)
+    st2, _, h2 = get(f"/mind/buy/{SLUG2}/done?session_id={gsid}")
+    check("ギフト券のお支払いでは、本の購入は作られない", st == 402 and st2 == 402 and q1("SELECT COUNT(*) FROM purchases WHERE session_id=?", gsid) == 0)
+    with concurrent.futures.ThreadPoolExecutor(8) as ex:
+        res = list(ex.map(lambda _: req("GET", f"/mind/giftcard/done?session_id={gsid}"), range(8)))
+    g1 = db().execute("SELECT * FROM giftcards WHERE session_id=?", (gsid,)).fetchone()
+    check("ギフト券: paid なら発行・8つ同時に開いても1枚", all(x[0] == 200 for x in res) and q1("SELECT COUNT(*) FROM giftcards") == 1 and g1 is not None, str([x[0] for x in res]))
+    code1 = g1["code"] if g1 else ""
+    fmt1 = "-".join(code1[i:i + 4] for i in range(0, 16, 4))
+    h = res[0][2].decode()
+    check("ギフト券: コードは16字（見間違えやすい字なし）・画面に出る・noindex", re.fullmatch(r"[A-HJ-NP-Z2-9]{16}", code1) is not None and fmt1 in h and "noindex" in h)
+    check("ギフト券: 金額・期限（今日から6か月以内）・相手とメッセージの記録", g1["amount"] == 3300 and g1["expires_at"] == gc_exp(datetime.date.today())
+          and g1["to_email"] == "ukeru@example.invalid" and "好きな本をどうぞ" in g1["message"], g1["expires_at"])
+    ms = mails()[n_mail:]
+    def mbody(m): return m.get_content() if not m.is_multipart() else ""
+    to_m = [m for m in ms if m["To"] == "ukeru@example.invalid"]
+    from_m = [m for m in ms if m["To"] == "okuru@example.invalid"]
+    check("ギフト券のメール: 相手と買った人に1通ずつ", len(ms) == 2 and len(to_m) == 1 and len(from_m) == 1, f"{len(ms)} 通")
+    if to_m and from_m:
+        tb, fb = mbody(to_m[0]), mbody(from_m[0])
+        (TD / "giftcard_mail_to.txt").write_text(str(email.header.make_header(email.header.decode_header(to_m[0]["Subject"]))) + "\n\n" + tb, encoding="utf-8")
+        (TD / "giftcard_mail_from.txt").write_text(str(email.header.make_header(email.header.decode_header(from_m[0]["Subject"]))) + "\n\n" + fb, encoding="utf-8")
+        print("---- ギフト券のメール（相手あて）----\n" + (TD / "giftcard_mail_to.txt").read_text(encoding="utf-8") + "----")
+        print("---- ギフト券のメール（買った人あて）----\n" + (TD / "giftcard_mail_from.txt").read_text(encoding="utf-8") + "----")
+        check("ギフト券のメール（相手）: 贈り主・メッセージ・コード・期限・残高のページ", "贈 太郎 様から" in tb and "好きな本をどうぞ" in tb and fmt1 in tb and "有効期限" in tb and f"{ORIGIN}/mind/giftcard/{code1}" in tb)
+        check("ギフト券のメール（買った人）: コード・相手にも送ったこと・払い戻し不可", fmt1 in fb and "ukeru@example.invalid" in fb and "払い戻し・換金はできません" in fb)
+        check("ギフト券のメール: 件名に名前", "X-Direct Kurage Mind" in (TD / "giftcard_mail_to.txt").read_text(encoding="utf-8").split("\n")[0] and "ギフト券" in (TD / "giftcard_mail_from.txt").read_text(encoding="utf-8").split("\n")[0])
+    check("ギフト券: メールを送れた印", q1("SELECT mail_ok FROM giftcards WHERE code=?", code1) == 1)
+    st, hd, h = get(f"/mind/giftcard/{code1}")
+    check("残高のページ: 200・残高 3,300円・期限・noindex・no-store・コードを覚える", st == 200 and "残高 3,300円" in h and "有効期限" in h and "noindex" in h
+          and any("no-store" in v for v in hget(hd, "Cache-Control")) and any(v.startswith("mind_gc=" + code1) and "HttpOnly" in v for v in hget(hd, "Set-Cookie"))
+          and hget(hd, "Referrer-Policy") == ["no-referrer"], f"HTTP {st}")
+    st, _, h = get(f"/mind/giftcard/{fmt1.lower()}")
+    check("残高のページ: 小文字・ハイフン入りでも開く", st == 200 and "残高 3,300円" in h)
+    wrong = code1[:-1] + ("A" if code1[-1] != "A" else "B")
+    check("残高のページ: 知らないコードは 404", get(f"/mind/giftcard/{wrong}")[0] == 404 and get("/mind/giftcard/AAAA")[0] == 404)
+    st, hd, _ = req("POST", "/mind/giftcard", body={"check": " " + fmt1.lower() + " "})
+    check("残高を確かめる欄: コードを入れると残高のページへ", st == 303 and (hget(hd, "Location") or [""])[0] == f"{ORIGIN}/mind/giftcard/{code1}")
+    st, _, b = req("POST", "/mind/giftcard", body={"check": wrong})
+    check("残高を確かめる欄: 知らないコードは案内だけ", st == 200 and "確かめられませんでした" in b.decode())
+    st, _, h = get(f"/mind/buy/{SLUG2}", f"mind_gc={code1}")
+    check("購入の画面: ギフト券のコードの欄・覚えたコードが入っている", st == 200 and 'name="giftcard"' in h and f'value="{fmt1}"' in h)
+    check("購入の画面: 覚えていなければ欄は空", 'name="giftcard"' in get(f"/mind/buy/{SLUG2}")[2] and f'value="{fmt1}"' not in get(f"/mind/buy/{SLUG2}")[2])
+
+    # 残高だけで買う（1,000円の本）
+    n_log = len(stripe_log()); n_pur = q1("SELECT COUNT(*) FROM purchases"); n_mail = len(mails())
+    st, hd, _ = gc_buy(fmt1.lower(), 1, "ukeru@example.invalid")
+    loc = (hget(hd, "Location") or [""])[0]
+    sidg = loc.split("session_id=")[-1]
+    pg = db().execute("SELECT * FROM purchases WHERE session_id=?", (sidg,)).fetchone()
+    check("ギフト券だけで購入: カードの画面を開かず、そのまま購入（本の価格で記録）", st == 303 and loc.startswith(f"{ORIGIN}/mind/buy/{SLUG2}/done?session_id=cs_gift_") and len(stripe_log()) == n_log
+          and pg is not None and pg["amount"] == 1000 and pg["qty"] == 1 and pg["payment_intent"] == f"giftcard:{g1['id']}" and q1("SELECT COUNT(*) FROM purchases") == n_pur + 1, f"HTTP {st} {loc[:80]}")
+    check("ギフト券だけで購入: 残高が減る（3,300→2,300）", gc_left(code1) == 2300)
+    st, _, h = get(loc[len(ORIGIN):])
+    check("ギフト券だけで購入: 完了の画面に読むリンクと応援証明書", st == 200 and f"/mind/read/{SLUG2}?k=" in h and "応援証明書" in h, f"HTTP {st}")
+    check("ギフト券だけで購入: 購入メールが1通", len(mails()) == n_mail + 1 and mails()[-1]["To"] == "ukeru@example.invalid")
+    st, _, h = get(f"/mind/giftcard/{code1}")
+    check("残高のページ: 使った記録が出る", "残高 2,300円" in h and "試験の別の本" in h and "1,000円" in h)
+
+    # カードと合わせて買う（3口 3,000円・残高 2,300円 → 差額 700円）
+    st, hd, _ = gc_buy(code1, 3, "awase@example.invalid")
+    loc = (hget(hd, "Location") or [""])[0]
+    sidm = loc.rsplit("/", 1)[-1]
+    fm = stripe_log()[-1].get("form", {})
+    use = db().execute("SELECT * FROM giftcard_uses WHERE session_id=?", (sidm,)).fetchone()
+    check("ギフト券＋カード: 差額だけを Checkout へ（700円・1件・押さえの番号・31分で切れる）", st == 303 and sidm.startswith("cs_test_") and fm.get("line_items[0][price_data][unit_amount]") == "700"
+          and fm.get("line_items[0][quantity]") == "1" and use is not None and fm.get("metadata[mind_gc_use]") == str(use["id"]) and fm.get("metadata[mind_gc_amount]") == "2300"
+          and fm.get("metadata[mind_qty]") == "3" and 1700 < int(fm.get("expires_at", "0")) - time.time() < 1900
+          and "ギフト券 2,300円ご利用後の差額" in fm.get("line_items[0][price_data][product_data][name]", ""), f"HTTP {st}")
+    check("ギフト券＋カード: 支払いを待つあいだ残高を押さえる（残り0・held）", use["state"] == "held" and use["amount"] == 2300 and gc_left(code1) == 0)
+    st, _, b = gc_buy(code1, 1, "yokodori@example.invalid")
+    check("押さえているあいだは、同じコードで別の購入はできない", st == 200 and "残高はありません" in b.decode())
+    check("残高のページ: 手続き中と出る", "お支払いの手続き中" in get(f"/mind/giftcard/{code1}")[2])
+    stripe_paid(sidm)
+    st, _, h = get(f"/mind/buy/{SLUG2}/done?session_id={sidm}")
+    pm = db().execute("SELECT * FROM purchases WHERE session_id=?", (sidm,)).fetchone()
+    check("ギフト券＋カード: 払うと購入になり、本の価格（3,000円・3口）で記録・押さえは used", st == 200 and pm is not None and pm["amount"] == 3000 and pm["qty"] == 3
+          and q1("SELECT state FROM giftcard_uses WHERE id=?", use["id"]) == "used" and gc_left(code1) == 0, f"HTTP {st}")
+    get(f"/mind/buy/{SLUG2}/done?session_id={sidm}")
+    check("ギフト券＋カード: 完了の画面を開き直しても二重に引かない", q1("SELECT COUNT(*) FROM giftcard_uses WHERE card_id=? AND state='used'", g1["id"]) == 2 and q1("SELECT COUNT(*) FROM purchases WHERE session_id=?", sidm) == 1)
+    st, _, b = gc_buy(code1, 1, "kara@example.invalid")
+    check("残高0のコードは使えない", st == 200 and "残高はありません" in b.decode())
+
+    # やめたとき・払ってからやめようとしたとき
+    code2 = gc_make(6600)
+    st, hd, _ = gc_buy(code2, 7, "yameru@example.invalid")
+    sidc = (hget(hd, "Location") or [""])[0].rsplit("/", 1)[-1]
+    fm = stripe_log()[-1].get("form", {})
+    cancel = fm.get("cancel_url", "")
+    check("ギフト券＋カード: やめる先は押さえを戻す URL（差額 400円）", st == 303 and re.fullmatch(re.escape(ORIGIN) + r"/mind/giftcard/cancel/[a-f0-9]{40}", cancel) is not None
+          and fm.get("line_items[0][price_data][unit_amount]") == "400" and gc_left(code2) == 0, cancel)
+    st, hd, _ = req("GET", cancel[len(ORIGIN):])
+    check("カードの画面でやめると、Checkout を閉じて残高を戻す", st == 303 and (hget(hd, "Location") or [""])[0] == f"{ORIGIN}/mind/{SLUG2}?canceled=1" and gc_left(code2) == 6600
+          and q1("SELECT state FROM giftcard_uses WHERE session_id=?", sidc) == "released" and any(x["path"].endswith(sidc + "/expire") for x in stripe_log()))
+    stripe_paid(sidc)
+    st, hd, _ = gc_buy(code2, 7, "yameru@example.invalid")
+    sidd = (hget(hd, "Location") or [""])[0].rsplit("/", 1)[-1]
+    cancel2 = stripe_log()[-1].get("form", {}).get("cancel_url", "")
+    stripe_paid(sidd)
+    req("GET", cancel2[len(ORIGIN):])
+    check("払い終えたあとに「やめる」を開いても、残高は戻らない", q1("SELECT state FROM giftcard_uses WHERE session_id=?", sidd) == "held" and gc_left(code2) == 0)
+    st, _, h = get(f"/mind/buy/{SLUG2}/done?session_id={sidd}")
+    check("そのあと完了の画面で購入になる（7,000円）", st == 200 and q1("SELECT amount FROM purchases WHERE session_id=?", sidd) == 7000 and gc_left(code2) == 0)
+
+    # 戻ってこなかった支払い・切れた Checkout を、次に使う・見るときに片づける
+    code3 = gc_make(5000)
+    st, hd, _ = gc_buy(code3, 7, "modoranai@example.invalid")
+    side = (hget(hd, "Location") or [""])[0].rsplit("/", 1)[-1]
+    stripe_paid(side)
+    get(f"/mind/giftcard/{code3}")
+    check("押さえて31分たつまでは Stripe に聞かない（held のまま）", q1("SELECT state FROM giftcard_uses WHERE session_id=?", side) == "held")
+    with db() as c:
+        c.execute("UPDATE giftcard_uses SET created_at=datetime('now','localtime','-40 minutes') WHERE session_id=?", (side,))
+    n_mail = len(mails())
+    st, _, h = get(f"/mind/giftcard/{code3}")
+    check("払ったのに完了の画面へ戻らなかった購入は、あとで購入になる（読む権利・メール）", q1("SELECT state FROM giftcard_uses WHERE session_id=?", side) == "used"
+          and q1("SELECT amount FROM purchases WHERE session_id=?", side) == 7000 and len(mails()) == n_mail + 1 and mails()[-1]["To"] == "modoranai@example.invalid" and "残高 0円" in h)
+    code4 = gc_make(5000)
+    st, hd, _ = gc_buy(code4, 7, "kireta@example.invalid")
+    sidf = (hget(hd, "Location") or [""])[0].rsplit("/", 1)[-1]
+    with db() as c:
+        c.execute("UPDATE giftcard_uses SET created_at=datetime('now','localtime','-40 minutes') WHERE session_id=?", (sidf,))
+    get(f"/mind/giftcard/{code4}")
+    check("時間がたっても Checkout が開いているあいだは押さえたまま", q1("SELECT state FROM giftcard_uses WHERE session_id=?", sidf) == "held" and gc_left(code4) == 0)
+    req("POST", f"/_ctl/expire/{sidf}", body="", port=SP)
+    st, hd, _ = gc_buy(code4, 5, "kireta@example.invalid")
+    check("切れた Checkout の押さえは戻り、そのコードでまた買える（5,000円ちょうど）", q1("SELECT state FROM giftcard_uses WHERE session_id=?", sidf) == "released"
+          and st == 303 and "session_id=cs_gift_" in (hget(hd, "Location") or [""])[0] and gc_left(code4) == 0)
+
+    # カードで払える最低額（50円）・期限切れ・止めたコード
+    code5 = gc_make(980)
+    st, hd, _ = gc_buy(code5, 1, "saitei@example.invalid")
+    fm = stripe_log()[-1].get("form", {})
+    check("差額が50円より小さくなるときは、カードの分を50円にする（980円の残高で1,000円 → 950円＋50円）", st == 303 and fm.get("line_items[0][price_data][unit_amount]") == "50" and fm.get("metadata[mind_gc_amount]") == "950" and gc_left(code5) == 30)
+    code6 = gc_make(3300, (datetime.date.today() - datetime.timedelta(days=1)).isoformat() + " 23:59:59")
+    n_pur = q1("SELECT COUNT(*) FROM purchases")
+    st, _, b = gc_buy(code6, 1, "kigen@example.invalid")
+    check("期限切れのコードは使えない", st == 200 and "有効期限" in b.decode() and "過ぎています" in b.decode() and q1("SELECT COUNT(*) FROM purchases") == n_pur)
+    st, hd, h = get(f"/mind/giftcard/{code6}")
+    check("残高のページ: 期限切れと出る・覚えさせない", st == 200 and "過ぎたため、使えません" in h and not hget(hd, "Set-Cookie"))
+    st, _, b = gc_buy("ZZZZ-ZZZZ-ZZZZ-ZZZZ", 1, "nai@example.invalid")
+    check("知らないコードは使えない（購入も決済も作らない）", st == 200 and "確かめられませんでした" in b.decode() and q1("SELECT COUNT(*) FROM purchases") == n_pur)
+    code7 = gc_make(3300)
+    id7 = gc_row(code7)["id"]
+    st, _, b = req("GET", "/mind/admin", headers={"Cookie": acook}); h = b.decode()
+    csrf_gc = re.search(r'name="csrf" value="([a-f0-9]+)"', h).group(1)
+    check("管理画面: ギフト券の一覧（コード・発行の合計・未使用の残高の合計・6か月の注意）", fmt1 in h and "ギフト券" in h and "発行した金額の合計" in h and "いま使える未使用の残高の合計" in h and "6か月を超えないこと" in h)
+    live = sum(gc_left(r["code"]) for r in db().execute("SELECT code FROM giftcards WHERE revoked=0 AND expires_at >= datetime('now','localtime')").fetchall())
+    check("管理画面: 未使用の残高の合計が合う", f"いま使える未使用の残高の合計 <b>{live:,}円</b>" in h, f"{live:,}円")
+    st, _, b = req("POST", "/mind/admin", body={"csrf": csrf_gc, "do": "gc_revoke", "id": str(id7)}, headers={"Cookie": acook})
+    check("管理画面: ギフト券を止められる", st == 200 and gc_row(code7)["revoked"] == 1 and "止めました" in b.decode())
+    st, _, b = gc_buy(code7, 1, "tometa@example.invalid")
+    check("止めたコードは使えない", st == 200 and "このギフト券は使えません" in b.decode() and q1("SELECT COUNT(*) FROM purchases") == n_pur)
+    st, _, b = req("POST", "/mind/admin", body={"csrf": "x", "do": "gc_restore", "id": str(id7)}, headers={"Cookie": acook})
+    check("管理画面: CSRF の合言葉が違うと変えない", gc_row(code7)["revoked"] == 1)
+    st, _, h = get("/mind/help")
+    check("ご利用案内: ギフト券の節と入口", "X-Direct Kurage Mind ギフト券で贈る" in h and 'href="/mind/giftcard"' in h)
+    check("トップとフッター: ギフト券への入口", get("/mind/")[2].count('href="/mind/giftcard"') >= 2)
+    shot("giftcard", "/mind/giftcard")
+    shot("giftcard-balance", f"/mind/giftcard/{code1}")
+    shot("giftcard-done", f"/mind/giftcard/done?session_id={gsid}")
+    shot("buy-giftcard", f"/mind/buy/{SLUG2}", cookie_tok=("mind_gc", code1))
 
     # ---------------------------------------------------------------- 管理画面の一覧と IP の印
     with db() as c:
