@@ -1131,8 +1131,7 @@ function mind_share_html(array $b, ?array $v, bool $copy = true): string
     $sum = $b['description'] !== '' ? str_replace("\x01", ' ', (string)preg_replace('/。.*$/su', '。', $flat)) : '';
     $shareT = '【' . MIND_NAME . '】『' . $b['title'] . '』' . ($v ? '（' . $v['label'] . '）' : '') . ($sum !== '' ? "\n" . $sum : '');
     return '<div class="mshare"><a target="_blank" rel="noopener" href="https://x.com/intent/post?text=' . rawurlencode($shareT) . '&amp;url=' . rawurlencode($canon) . '">X で共有</a>'
-        . ($copy ? '<button type="button" class="mdcopy" data-t="' . h(mind_share_long_text($b, $v)) . '">詳しい紹介文とリンクをコピー</button>'
-            . '<button type="button" class="mdcopy" data-t="' . h($shareT . "\n" . $canon) . '">短い紹介文とリンクをコピー</button>' : '') . '</div>'
+        . ($copy ? '<button type="button" class="mdcopy" data-t="' . h(mind_share_long_text($b, $v)) . '">紹介文とリンクをコピー</button>' : '') . '</div>'
         . (!$copy ? '' : '<script>(function(){document.querySelectorAll(\'.mdcopy\').forEach(function(b){if(b.dataset.on)return;b.dataset.on=1;b.addEventListener(\'click\',function(){navigator.clipboard.writeText(b.getAttribute(\'data-t\')).then(function(){b.textContent=\'コピーしました\';});});});})();</script>');
 }
 function mind_related_html(string $slug, string $ref): string
