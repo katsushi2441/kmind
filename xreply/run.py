@@ -217,12 +217,17 @@ def mind_block(ai_use, slug, handle, now):
     return "\n".join(L)
 
 
-def judge_and_draft(posts, cat):
+def judge_and_draft(posts, cat, chosen=False):
+    """chosen=True: 利用者が「この投稿に返信したい」と選んだ投稿（--url）。none にせず、いちばん合う本を必ず選ぶ"""
+    pick = ("各投稿は、利用者が返信したいと選んだものです。slug を none にせず、一覧からいちばん合う本を必ず1冊選び、返信文を2案書いてください。"
+            "投稿者本人を取り上げた本・投稿者の国会質疑をまとめた本があれば、話題が少しずれてもそれを選び、投稿の話題から本へつなぐ1文を入れてください。"
+            "投稿に「利用者が指定した本」があれば、必ずその本にしてください。\n") if chosen else (
+        "各投稿について、投稿の話題に**直接**関わる本が一覧にあるときだけ、その本を選び、返信文を2案書いてください。"
+        "話題がずれる・こじつけになる・雑談や私生活・お祝い・政党や人を攻撃し合う投稿は、本を選ばず slug を \"none\" にしてください。迷ったら none。\n")
     prompt = (
         "あなたは株式会社エクスブリッジの小嶋篤として、X の投稿に返信する文を考えます。\n"
         "下の「本の一覧」は、当社が X-Direct Kurage Mind で出している電子書籍です（AI が読める本・下書きの版から応援して購入できる）。\n"
-        "各投稿について、投稿の話題に**直接**関わる本が一覧にあるときだけ、その本を選び、返信文を2案書いてください。"
-        "話題がずれる・こじつけになる・雑談や私生活・お祝い・政党や人を攻撃し合う投稿は、本を選ばず slug を \"none\" にしてください。迷ったら none。\n"
+        + pick +
         "時事・制度の本（カブアンド・年収の壁・内密出産・陸自の事件・障害者グループホーム・国会など）は、その話題のニュースや解説の投稿にも合います。"
         "そのときは賛否や評価を言わず、相手・政党・企業を批判せず、目論見書・会議録・制度など原文で確かめられることを添えてください。\n"
         "返信文の決まり:\n"
@@ -233,11 +238,13 @@ def judge_and_draft(posts, cat):
         "- 1文ごとに改行する。字数の上限は無い（長い投稿で出す）。ただし言い換えの繰り返しで水増ししない\n"
         "- Mind の説明（経営者が考えを本にする・下書きから応援・MCP で AI が読める）とビジョンの本の案内は、こちらで最後に必ず付けるので、案には書かない\n"
         "- 決まり文句で受けない（「〜なのですね」「受け止めました」「よく分かります」「注目しています」「参考になります」は書かない）。人が口で言う言い方で\n"
-        "- がっかりしている・怒っている投稿に、本の案内で返さない（そのときは none）\n"
+        + ("- がっかりしている・怒っている投稿には、相手を気づかう一言から入り、売り込む言い方をしない\n" if chosen else
+           "- がっかりしている・怒っている投稿に、本の案内で返さない（そのときは none）\n") +
         "- 数字・事実は、投稿と本の一覧に書いてあることだけ使う\n"
         "出力は JSON だけ: {\"items\":[{\"id\":\"投稿id\",\"slug\":\"本のslug か none\",\"why\":\"選んだ理由1文\",\"drafts\":[\"案1\",\"案2\"],\"ai_use\":\"この本を買って AI に読ませると何ができるかを1文。本の一覧に導入・手順・入れる・構築とあれば『本の手順を読みながら、◯◯を AI と一緒に組み上げていけます』の形、無ければ『内容を聞いたり、出どころを一緒に確かめたりできます』の形。主語は『買った本を Claude などの AI に読ませると、』で始める\"}]}\n\n"
         "## 本の一覧\n" + "\n".join(f"- {b['slug']}: 『{b['title']}』{b['about']}" for b in cat) +
-        "\n\n## 投稿\n" + "\n".join(json.dumps({"id": p["id"], "name": p["name"], "text": p["text"], **({"言葉で見つけた本": p["hint"]} if p.get("hint") else {})}, ensure_ascii=False) for p in posts))
+        "\n\n## 投稿\n" + "\n".join(json.dumps({"id": p["id"], "name": p["name"], "text": p["text"], **({"言葉で見つけた本": p["hint"]} if p.get("hint") else {}),
+                                                **({"利用者が指定した本": p["want"]} if p.get("want") else {})}, ensure_ascii=False) for p in posts))
     return claude_json(prompt).get("items") or []
 
 
@@ -290,14 +297,73 @@ def mail(subject, body):
     return "sent"
 
 
+def one(url, want=""):
+    """1件のポストに、Mind の本で返信案を作って出す（2026-12-22 利用者「AI に頼むで X返信案を作ると手順書に従わない」）。
+    見張りと同じ型（本文・本の URL・Mind の説明とビジョンの本のリンク）で作る。見張りの記録（judged・shown）・配置・メールには触らない。
+    want: 利用者が本を指定したとき（slug か題名・人名の一部）"""
+    m = re.search(r"(?:x|twitter)\.com/([A-Za-z0-9_]+)/status/(\d+)", url)
+    if not m:
+        sys.exit("X のポストの URL ではありません: " + url)
+    t = json.load(urllib.request.urlopen(urllib.request.Request(f"https://api.fxtwitter.com/{m.group(1)}/status/{m.group(2)}", headers={"User-Agent": UA}), timeout=30))["tweet"]
+    au, q = t["author"], t.get("quote") or {}
+    text = t.get("text") or ""
+    if q.get("text"):
+        text += f"\n\n［引用しているポスト（@{(q.get('author') or {}).get('screen_name', '')}）］\n" + q["text"]
+    handle = au["screen_name"]
+    cat = books()
+    kw = ensure_keywords(load_keywords(), cat)
+    hay = (text + " " + au.get("name", "") + " " + handle).lower()
+    hint = [s for s, ws in kw["books"].items() if any(all(x.lower() in hay for x in w.split()) for w in ws)]
+    wanted = ""
+    if want:
+        hit = [b for b in cat if want == b["slug"] or want in b["title"] or want in b["about"]]
+        if not hit:
+            sys.exit(f"指定の本が見つかりません: {want}（https://www.exdirect.net/mind/llms.txt の slug か題名の一部）")
+        wanted = hit[0]["slug"]
+    p = {"id": t["id"], "name": au.get("name", ""), "handle": handle, "text": text, "hint": ", ".join(hint), "want": wanted}
+    now = datetime.datetime.now(JST)
+    items = judge_and_draft([p], cat, chosen=True)
+    slugs = {b["slug"]: b for b in cat}
+    it = next((i for i in items if str(i.get("id")) == str(t["id"])), items[0] if items else {})
+    b = slugs.get(wanted) or slugs.get(it.get("slug"))
+    if not b:
+        sys.exit("本を選べませんでした（AI の答え: " + json.dumps(it, ensure_ascii=False)[:300] + "）")
+    burl = f"https://www.exdirect.net/mind/{b['slug']}#ref=x-{handle}-{now.strftime('%m%d')}"
+    ok = []
+    for d in (it.get("drafts") or [])[:2]:
+        d = d.strip()
+        if d and not re.search(NG, d):
+            ok.append(d + "\n" + burl + "\n\n" + mind_block(it.get("ai_use"), b["slug"], handle, now))
+    if not ok:
+        sys.exit("文案が検査を通りませんでした: " + json.dumps(it.get("drafts"), ensure_ascii=False)[:400])
+    # 本とビジョンの本のページが開けるか（#ref の前で確かめる）
+    st = {}
+    for s in {b["slug"], VISION}:
+        try:
+            st[s] = urllib.request.urlopen(urllib.request.Request(f"https://www.exdirect.net/mind/{s}", headers={"User-Agent": UA}), timeout=30).status
+        except Exception as e:  # noqa: BLE001
+            st[s] = getattr(e, "code", str(e))
+    print(f"ポスト: {au.get('name')}（@{handle}・フォロワー{au.get('followers', 0):,}） {t.get('url')}")
+    print("内容: " + text.replace("\n", " ")[:300])
+    print(f"本: 『{b['title']}』 {it.get('why', '')}")
+    print("ページ: " + "・".join(f"{s} {c}" for s, c in st.items()))
+    for j, d in enumerate(ok, 1):
+        print(f"\n［案{j}］（{xlen(d)}字・X の数え方）\n```\n{d}\n```")
+        print("[返信画面を文入りで開く](https://x.com/intent/post?" + urllib.parse.urlencode({"in_reply_to": t["id"], "text": d}) + ")")
+
+
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--url", help="この1件のポストに返信案を作って出すだけ（見張りはしない）")
+    ap.add_argument("--book", default="", help="--url のとき本を指定する（slug か題名の一部）")
     ap.add_argument("--within", type=int, default=30)
     ap.add_argument("--no-deploy", action="store_true")
     ap.add_argument("--no-mail", action="store_true")
     ap.add_argument("--dry", action="store_true", help="判定と文案だけ作り、shown に入れず・置かず・送らない")
     ap.add_argument("--watch", default=os.path.join(DATA, "watch.json"), help="見張る人の一覧（試しに別の一覧を渡すとき）")
     a = ap.parse_args()
+    if a.url:
+        return one(a.url, a.book)
     os.makedirs(OUT, exist_ok=True)
     watch = json.load(open(a.watch))
     # 手で足す人（相互フォローでなくても見張る・mutuals.py counts で watch.json を作り直しても消えない）。2026-12-22 サカナクション 山口一郎さん
