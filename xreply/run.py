@@ -63,7 +63,7 @@ def books():
         m = re.match(r"- \[(.+?)\]\(https://www\.exdirect\.net/mind/([a-z0-9-]+)\)(.*)$", ln)
         if m and m.group(2) != "help":
             rest = re.sub(r"（税込[^）]*）", "", m.group(3)).strip("：: ")
-            out.append({"slug": m.group(2), "title": m.group(1), "about": rest[:200]})
+            out.append({"slug": m.group(2), "title": m.group(1), "about": rest[:500]})
     return out
 
 
@@ -198,6 +198,25 @@ def collect_keywords(kw, within, have):
     return posts
 
 
+VISION = "mind-vision"
+AI_USE_DEFAULT = "買った本を Claude などの AI に読ませると、内容を聞いたり、出どころを一緒に確かめたりできます。"
+
+
+def mind_block(ai_use, slug, handle, now):
+    """どの返信にも必ず付ける Mind の説明とビジョンの本のリンク（2026-12-22 利用者「必ず、今回のmindの説明、リンクをつけたい」）。
+    文は 2026-12-22 の山下健一さんあての返信案で利用者と決めたもの。消さずに足す"""
+    ai_use = (ai_use or "").strip()
+    if not ai_use.startswith("買った本を") or re.search(NG, ai_use) or len(ai_use) > 120:
+        ai_use = AI_USE_DEFAULT
+    L = ["この本は、私が経営者として書き、X-Direct Kurage Mind で出しています。",
+         "Mind は、知識ならAIに聞けば済む時代に、経営者が自分の考えや判断、思いを本にして、下書きの段階からファンに応援してもらう場所です。",
+         "Mind の本は MCP に対応していて、AI が読めます。" + ai_use]
+    if slug != VISION:
+        L += ["どこを目指しているかは『X-Direct Kurage Mindのビジョン』に書きました。",
+              f"https://www.exdirect.net/mind/{VISION}#ref=x-{handle}-{now.strftime('%m%d')}-vision"]
+    return "\n".join(L)
+
+
 def judge_and_draft(posts, cat):
     prompt = (
         "あなたは株式会社エクスブリッジの小嶋篤として、X の投稿に返信する文を考えます。\n"
@@ -207,14 +226,16 @@ def judge_and_draft(posts, cat):
         "時事・制度の本（カブアンド・年収の壁・内密出産・陸自の事件・障害者グループホーム・国会など）は、その話題のニュースや解説の投稿にも合います。"
         "そのときは賛否や評価を言わず、相手・政党・企業を批判せず、目論見書・会議録・制度など原文で確かめられることを添えてください。\n"
         "返信文の決まり:\n"
-        "- まず相手の投稿の中身を受け止める（具体的に）。次に、その話題について当社が本に書いたこと・作ったことを1〜2文で添える\n"
+        "- まず相手の投稿の中身を受け止める（具体的に）。次に、その本がどんな疑問を持つ人に向けた本か、本に何が書いてあるかを、本の一覧の説明にあることだけで2〜4文で書く（2026-12-22 利用者「このくらいのボリュームで」。短く削らない）\n"
         "- 名乗らない（「エクスブリッジの小嶋です」等は書かない）。宣伝口調にしない。「無料」「お得」「ぜひ」「買って」は書かない\n"
+        "- 本は全部、私（小嶋）が経営者として書いた本。自分の本として「〜をまとめた本です」「〜を書きました」と書き、「〜と書かれています」「〜の本があります」のように他人の本のように書かない\n"
         "- 本の名前は『』で1回だけ出してよい。URL は書かない（こちらで最後に付ける）\n"
-        "- 1文ごとに改行する。本文は全角で110字以内\n"
+        "- 1文ごとに改行する。字数の上限は無い（長い投稿で出す）。ただし言い換えの繰り返しで水増ししない\n"
+        "- Mind の説明（経営者が考えを本にする・下書きから応援・MCP で AI が読める）とビジョンの本の案内は、こちらで最後に必ず付けるので、案には書かない\n"
         "- 決まり文句で受けない（「〜なのですね」「受け止めました」「よく分かります」「注目しています」「参考になります」は書かない）。人が口で言う言い方で\n"
         "- がっかりしている・怒っている投稿に、本の案内で返さない（そのときは none）\n"
         "- 数字・事実は、投稿と本の一覧に書いてあることだけ使う\n"
-        "出力は JSON だけ: {\"items\":[{\"id\":\"投稿id\",\"slug\":\"本のslug か none\",\"why\":\"選んだ理由1文\",\"drafts\":[\"案1\",\"案2\"]}]}\n\n"
+        "出力は JSON だけ: {\"items\":[{\"id\":\"投稿id\",\"slug\":\"本のslug か none\",\"why\":\"選んだ理由1文\",\"drafts\":[\"案1\",\"案2\"],\"ai_use\":\"この本を買って AI に読ませると何ができるかを1文。本の一覧に導入・手順・入れる・構築とあれば『本の手順を読みながら、◯◯を AI と一緒に組み上げていけます』の形、無ければ『内容を聞いたり、出どころを一緒に確かめたりできます』の形。主語は『買った本を Claude などの AI に読ませると、』で始める\"}]}\n\n"
         "## 本の一覧\n" + "\n".join(f"- {b['slug']}: 『{b['title']}』{b['about']}" for b in cat) +
         "\n\n## 投稿\n" + "\n".join(json.dumps({"id": p["id"], "name": p["name"], "text": p["text"], **({"言葉で見つけた本": p["hint"]} if p.get("hint") else {})}, ensure_ascii=False) for p in posts))
     return claude_json(prompt).get("items") or []
@@ -313,9 +334,9 @@ def main():
             ok = []
             for d in (it.get("drafts") or [])[:2]:
                 d = d.strip()
-                if re.search(NG, d) or xlen(d) + 1 + 23 > 280:
+                if re.search(NG, d):
                     print("検査で外す", p["handle"], xlen(d), d[:40], flush=True); continue
-                ok.append(d + "\n" + url)
+                ok.append(d + "\n" + url + "\n\n" + mind_block(it.get("ai_use"), b["slug"], p["handle"], now))
             if not ok:
                 continue
             ago = int((time.time() - p["created"]) / 60)
