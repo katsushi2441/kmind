@@ -1,0 +1,2 @@
+# 配布の zip（git archive）に入れないもの。xreply/ は当社の販促の道具で、製品の一部ではない（2026-12-22）
+xreply export-ignore
