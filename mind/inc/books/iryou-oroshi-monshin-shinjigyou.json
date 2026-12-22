@@ -1,0 +1,127 @@
+{
+ "group": "top",
+ "feature": {
+  "mcp_name": "iryou-oroshi-monshin-shinjigyou-book",
+  "title": "Claude Code に読ませて、AI と一緒に、医療機器ディーラーの新規事業「クリニックの AI 問診導入サービス」の事業計画を立て、土台のシステムを導入できる本",
+  "value": [
+   "シリーズ「AI時代に挑戦すべき新規事業」の13冊目です。この本を読ませた AI が、医療機器・医薬品の卸（ディーラー）が、取引先の診療所・歯科診療所・整体院や鍼灸院に、Web 問診と院内の AI がカルテの下書きを作る AI 問診の導入と毎月の運用支援を、機器の取引と切り離した有料のサービスとして始めるための事業計画（売る相手・商品の作り方・収支の見本・体制・法律の確認先）の下書きを、あなたの会社の取引先と数字に合わせて一緒に作ります。",
+   "土台は当社の Kurage AI 問診カルテ（必要なら院内で画像を見る OHIF Viewer＋Orthanc 日本語導入キット）。置き場所の選び方と院内の AI の用意、問診票を医院ごとに直す所、ORCA との照合（読むだけ）、受付から電子カルテに貼るまでの流れ、月の運用支援、保守までを導入手順書として書き、エクスブリッジに頼める範囲と頼み方も載せています。"
+  ],
+  "lead": "この本は、AI が読める電子書籍です（MCP 対応）。応援（購入）すると、あなた専用の URL をお渡しします。Claude Code に足せば、AI がこの本を読んで解説しながら、AI 問診導入サービスの事業計画の下書きと、土台のシステムを取引先の医院に合わせて入れる作業を、あなたの会社と一緒に進めます。",
+  "steps": [
+   [
+    "応援（購入）する",
+    "購入のあとの画面とメールで、あなた専用の URL をお知らせします。"
+   ],
+   [
+    "Claude Code に1行で足す",
+    "claude mcp add --transport http {slug} <あなた専用の URL>"
+   ],
+   [
+    "AI に頼む",
+    "「この本の第2部のやり方で、うちの取引先の医院から最初の相手と導入・月の運用支援の商品を選んで、仮の数字の収支の見本と事業計画の下書きを作って。前提は全部書いて、薬機法と公正競争規約は確かめる点として並べて」"
+   ]
+  ],
+  "note": "ChatGPT や Claude のアプリにも足せます。本の中を探して読み、要約や解説をしてくれます。"
+ },
+ "faq": [
+  [
+   "どんな会社向けの本ですか？",
+   "医療機器・医薬品の卸（地域の中小の卸を含む）の経営者と、新規事業の担当者に向けて書いています。社内にエンジニアのいない会社を読み手に考えています。システム開発が初めての方にも読めるように書きました。"
+  ],
+  [
+   "なぜ医療機器ディーラーなのですか？",
+   "取引先の診療所・歯科・施術所とのつながりと、院内に機器を据え付け、使い方を説明し、面倒を見てきた経験をすでに持っているからです。診療所の数、電子カルテの普及と国の2030年の目標、AI 問診の利用率など公的な数字も、出典を添えて紹介しています。"
+  ],
+  [
+   "AI が診断をするのですか？",
+   "いいえ。AI が書くのは、患者さんが問診に書いたことのまとめ（S）と確認の質問だけで、病名・推測・治療の提案は書かせません。A と P は医師が書きます。プログラム医療機器に当たるかどうかは言い切らず、ガイドラインの考え方と確かめる先（PMDA の相談窓口など）を書いています。"
+  ],
+  [
+   "機器の販売のおまけで無料にしてよいですか？",
+   "この本では、機器や医薬品の取引と切り離した有料のサービスとして組み立てています。公正競争規約と告示の便益労務・費用の肩代わりの考え方を原文で引き、売る形を決める前に公正取引協議会などに確かめる点として並べています。"
+  ],
+  [
+   "システムを自社で作る必要がありますか？",
+   "土台になるシステムの導入一式（ソースコード・説明書）が Kurage App Store で入手できます。医院ごとのカスタマイズ・運用支援・保守を当社に頼む進め方と、自社で AI と一緒に進める進め方の両方を書いています。"
+  ],
+  [
+   "もうかりますか？",
+   "この本はもうかることを約束しません。収支は前提をすべて書いた見本として示し、自社の単価と費用に置き換えて確かめる形にしています。取引先の1軒から小さく試す進め方も書いています。"
+  ],
+  [
+   "この本を AI に読ませるには？",
+   "購入のあとにお知らせする、あなた専用の URL を使います。Claude Code なら claude mcp add --transport http iryou-oroshi-monshin-shinjigyou-book <あなた専用の URL> の1行で足せます。"
+  ]
+ ],
+ "related": [
+  [
+   "Kurage AI 問診カルテ（kappstore・導入一式）",
+   "https://kappstore.exbridge.jp/app.php?id=8a3d46a915b809f3"
+  ],
+  [
+   "OHIF Viewer＋Orthanc 日本語導入キット（kappstore・参考閲覧用）",
+   "https://kappstore.exbridge.jp/app.php?id=0bb3640c5a9b243d"
+  ],
+  [
+   "『プログラム医療機器（SaMD）か、と問われたら』",
+   "https://www.exdirect.net/mind/samd-gaitousei"
+  ],
+  [
+   "『医師が作るDICOMビューアと電子カルテ』",
+   "https://www.exdirect.net/mind/dicom-denshi-karte"
+  ],
+  [
+   "『OHIF Viewer＋Orthanc 入門』",
+   "https://www.exdirect.net/mind/ohif-orthanc"
+  ],
+  [
+   "シリーズ1冊目『印刷会社が始めるNFT真贋証明』",
+   "https://www.exdirect.net/mind/insatsu-nft-shingan"
+  ],
+  [
+   "シリーズ2冊目『化学分析会社が始める化学物質管理の支援サービス』",
+   "https://www.exdirect.net/mind/kagaku-bunseki-shinjigyou"
+  ],
+  [
+   "シリーズ3冊目『包装・段ボール会社が始める在庫・ロケーション管理サービス』",
+   "https://www.exdirect.net/mind/housou-zaiko-shinjigyou"
+  ],
+  [
+   "シリーズ4冊目『ビルメンテナンス会社が始める法定点検の管理サービス』",
+   "https://www.exdirect.net/mind/birumente-houtei-tenken"
+  ],
+  [
+   "シリーズ5冊目『建設会社が始める安全書類の作成代行サービス』",
+   "https://www.exdirect.net/mind/kensetsu-anzen-shorui-shinjigyou"
+  ],
+  [
+   "シリーズ6冊目『産廃処理業者が始めるマニフェスト管理の支援サービス』",
+   "https://www.exdirect.net/mind/sanpai-manifest-shinjigyou"
+  ],
+  [
+   "シリーズ7冊目『卸売会社が始める受発注とネット通販の代行サービス』",
+   "https://www.exdirect.net/mind/oroshi-juhatchu-shinjigyou"
+  ],
+  [
+   "シリーズ8冊目『不動産会社が始める土地の災害・規制の調査レポート』",
+   "https://www.exdirect.net/mind/fudousan-chousa-shinjigyou"
+  ],
+  [
+   "シリーズ9冊目『士業事務所が始める顧問先の期限管理と制度案内サービス』",
+   "https://www.exdirect.net/mind/shigyou-komon-shinjigyou"
+  ],
+  [
+   "シリーズ10冊目『葬儀社が始めるご遺族の手続きサポート』",
+   "https://www.exdirect.net/mind/sougi-tetsuduki-shinjigyou"
+  ],
+  [
+   "シリーズ11冊目『介護事業者が始める地域の施設探しと相談の窓口』",
+   "https://www.exdirect.net/mind/kaigo-soudan-shinjigyou"
+  ],
+  [
+   "シリーズ12冊目『地域メディアが始める地域ナビのサイト事業』",
+   "https://www.exdirect.net/mind/chiiki-media-navi-shinjigyou"
+  ]
+ ]
+}
