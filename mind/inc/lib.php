@@ -1357,6 +1357,11 @@ function mind_page_book(string $slug, bool $asHome = false): void
     // 題名は「書名｜副題」を主にする。版（下書き 0.1版）は検索されないので題名に入れず、長いときはサイト名も付けない（2026-12-15 SEO・79〜83字あった）
     $ttl = $b['title'] . ($sub !== '' ? '｜' . $sub : '');
     if (mb_strlen($ttl . '｜' . MIND_NAME) <= 48) { $ttl .= '｜' . MIND_NAME; }
+    // 検索結果に出る題名・説明文だけを、検索の言葉に合わせて書き替える（books/<slug>.json の "seo": {"title", "desc"}）。
+    // 本の題名は変えない。表示はあるのに押されない本の手当て（2026-12-22「sculta、カブアンドのクリック率を上げる対策して」）
+    $seo = mind_bookmeta($slug)['seo'] ?? [];
+    if (!empty($seo['title'])) { $ttl = (string)$seo['title']; }
+    if (!empty($seo['desc'])) { $desc = (string)$seo['desc']; }
     $ld['@id'] = $canon . '#book';
     $ld['publisher'] = ['@id' => MIND_PUBLISHER_URL . '#org'];
     unset($ld['@context']);
