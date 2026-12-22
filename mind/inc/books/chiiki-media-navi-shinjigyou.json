@@ -1,0 +1,151 @@
+{
+ "group": "top",
+ "feature": {
+  "mcp_name": "chiiki-media-navi-shinjigyou-book",
+  "title": "Claude Code に読ませて、AI と一緒に、地域メディアの新規事業「地域ナビのサイト事業」の事業計画を立て、土台のシステムを導入できる本",
+  "value": [
+   "シリーズ「AI時代に挑戦すべき新規事業」の12冊目です。この本を読ませた AI が、地方新聞・タウン誌・フリーペーパー・地域のケーブルテレビやウェブメディアが、国や自治体の公開データから地域の人が住所で探せるナビのサイト（地域情報サイト）を作り、地域の事業者の掲載・広告で収益を得る新しい事業の事業計画（売る相手・商品の作り方・収支の見本・体制・法律と確認先）の下書きを、あなたの会社の地域と数字に合わせて一緒に作ります。",
+   "土台は当社の Kurage の9つのナビ（歯科医院・介護事業所・放課後等デイサービス・学童保育・障害者グループホーム・就労継続支援・訪問看護・施設検索・不登校の居場所）。自社のドメインに合わせた導入とカスタマイズ、紙面・番組・広告営業とのつなぎ方、データの更新を含む毎日の運用、保守までを導入手順書として書き、エクスブリッジに頼める範囲と頼み方も載せています。"
+  ],
+  "lead": "この本は、AI が読める電子書籍です（MCP 対応）。応援（購入）すると、あなた専用の URL をお渡しします。Claude Code に足せば、AI がこの本を読んで解説しながら、地域ナビのサイト事業の事業計画の下書きと、Kurage のナビを自社のサイトに入れる作業を、あなたの会社と一緒に進めます。",
+  "steps": [
+   [
+    "応援（購入）する",
+    "購入のあとの画面とメールで、あなた専用の URL をお知らせします。"
+   ],
+   [
+    "Claude Code に1行で足す",
+    "claude mcp add --transport http {slug} <あなた専用の URL>"
+   ],
+   [
+    "AI に頼む",
+    "「この本の第2部のやり方で、うちの地域と広告主から最初に始める分野を選んで、仮の数字の収支の見本と事業計画の下書きを作って。前提は全部書いて」"
+   ]
+  ],
+  "note": "ChatGPT や Claude のアプリにも足せます。本の中を探して読み、要約や解説をしてくれます。"
+ },
+ "faq": [
+  [
+   "どんな会社向けの本ですか？",
+   "地方新聞・タウン誌・フリーペーパー・地域のケーブルテレビやコミュニティFM・地域のウェブメディアの経営者と、新しい事業を任された担当に向けて書いています。エンジニアのいない会社を読み手に考えています。編集や広告営業には詳しく、システム開発は初めてという方にも読めるように書きました。"
+  ],
+  [
+   "なぜ地域メディアなのですか？",
+   "広告主である地域の事業者と、読者・視聴者である地域の家族、取材力と地域の知識、紙面や番組という告知の場、自治体や団体との関係を、すでに持っているからです。新聞の発行部数、日本の広告費、ケーブルテレビのコミュニティチャンネルなど、公的な数字も出典を添えて紹介しています。"
+  ],
+  [
+   "お金を払った事業者を上に出すサイトですか？",
+   "違います。公開データの部分は全件を同じ形で載せ、並び順は距離や名前だけにします。広告は「広告」「PR」と分かる形で、データや記事と分けて出す設計です。景品表示法とステルスマーケティングの告示、歯科医院を載せるときの医療広告ガイドラインなど、始める前に確かめる点を第9章にまとめています。"
+  ],
+  [
+   "公開データは自由に使えますか？",
+   "国のデータの多くは出典を書けば商用でも使える利用規約ですが、自治体のサイトは担当課の許諾が要るとしているところもあります。データごとに利用条件のページを確かめる手順と、出典表示の書き方を書いています。"
+  ],
+  [
+   "システムを自分で作る必要がありますか？",
+   "土台になる Kurage の9つのナビの導入一式（ソースコード・データ・説明書）があり、Kurage App Store で入手できます。カスタマイズ・運用支援・保守を当社に頼む進め方と、自分で AI と一緒に進める進め方の両方を書いています。"
+  ],
+  [
+   "もうかりますか？",
+   "この本はもうかることや検索での順位を約束しません。収支は前提をすべて書いた見本として示し、自社の単価と費用に置き換えて確かめる形にしています。"
+  ],
+  [
+   "この本を AI に読ませるには？",
+   "購入のあとにお知らせする、あなた専用の URL を使います。Claude Code なら claude mcp add --transport http chiiki-media-navi-shinjigyou-book <あなた専用の URL> の1行で足せます。"
+  ]
+ ],
+ "related": [
+  [
+   "Kurage 歯科医院ナビ（kappstore・導入一式）",
+   "https://kappstore.exbridge.jp/app.php?id=57a78a88c6c3afa1"
+  ],
+  [
+   "Kurage 介護事業所ナビ（kappstore・導入一式）",
+   "https://kappstore.exbridge.jp/app.php?id=57aebd041b7bab37"
+  ],
+  [
+   "Kurage 放課後等デイサービスナビ（kappstore・導入一式）",
+   "https://kappstore.exbridge.jp/app.php?id=38ed38e789c77ec2"
+  ],
+  [
+   "Kurage 学童保育ナビ（kappstore・導入一式）",
+   "https://kappstore.exbridge.jp/app.php?id=f2853d368ddf8e57"
+  ],
+  [
+   "Kurage 障害者グループホームナビ（kappstore・導入一式）",
+   "https://kappstore.exbridge.jp/app.php?id=bf709cfc7b0bf51a"
+  ],
+  [
+   "Kurage 就労継続支援ナビ（kappstore・導入一式）",
+   "https://kappstore.exbridge.jp/app.php?id=790cee5b922df2e4"
+  ],
+  [
+   "Kurage 訪問看護ナビ（kappstore・導入一式）",
+   "https://kappstore.exbridge.jp/app.php?id=2bdf59a8795a50e8"
+  ],
+  [
+   "Kurage 施設検索（kappstore・導入一式）",
+   "https://kappstore.exbridge.jp/app.php?id=8e76e53cf264cc1c"
+  ],
+  [
+   "Kurage 不登校の居場所ナビ（kappstore・導入一式）",
+   "https://kappstore.exbridge.jp/app.php?id=a2f1706ca3edff6b"
+  ],
+  [
+   "『介護施設の選び方』",
+   "https://www.exdirect.net/mind/kaigo-shisetsu"
+  ],
+  [
+   "『放課後等デイサービスの選び方』",
+   "https://www.exdirect.net/mind/houkago-day"
+  ],
+  [
+   "『障害者グループホームの選び方』",
+   "https://www.exdirect.net/mind/grouphome"
+  ],
+  [
+   "シリーズ1冊目『印刷会社が始めるNFT真贋証明』",
+   "https://www.exdirect.net/mind/insatsu-nft-shingan"
+  ],
+  [
+   "シリーズ2冊目『化学分析会社が始める化学物質管理の支援サービス』",
+   "https://www.exdirect.net/mind/kagaku-bunseki-shinjigyou"
+  ],
+  [
+   "シリーズ3冊目『包装・段ボール会社が始める在庫・ロケーション管理サービス』",
+   "https://www.exdirect.net/mind/housou-zaiko-shinjigyou"
+  ],
+  [
+   "シリーズ4冊目『ビルメンテナンス会社が始める法定点検の管理サービス』",
+   "https://www.exdirect.net/mind/birumente-houtei-tenken"
+  ],
+  [
+   "シリーズ5冊目『建設会社が始める安全書類の作成代行サービス』",
+   "https://www.exdirect.net/mind/kensetsu-anzen-shorui-shinjigyou"
+  ],
+  [
+   "シリーズ6冊目『産廃処理業者が始めるマニフェスト管理の支援サービス』",
+   "https://www.exdirect.net/mind/sanpai-manifest-shinjigyou"
+  ],
+  [
+   "シリーズ7冊目『卸売会社が始める受発注とネット通販の代行サービス』",
+   "https://www.exdirect.net/mind/oroshi-juhatchu-shinjigyou"
+  ],
+  [
+   "シリーズ8冊目『不動産会社が始める土地の災害・規制の調査レポート』",
+   "https://www.exdirect.net/mind/fudousan-chousa-shinjigyou"
+  ],
+  [
+   "シリーズ9冊目『士業事務所が始める顧問先の期限管理と制度案内サービス』",
+   "https://www.exdirect.net/mind/shigyou-komon-shinjigyou"
+  ],
+  [
+   "シリーズ10冊目『葬儀社が始めるご遺族の手続きサポート』",
+   "https://www.exdirect.net/mind/sougi-tetsuduki-shinjigyou"
+  ],
+  [
+   "シリーズ11冊目『介護事業者が始める地域の施設探しと相談の窓口』",
+   "https://www.exdirect.net/mind/kaigo-soudan-shinjigyou"
+  ]
+ ]
+}
