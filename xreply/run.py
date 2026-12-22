@@ -29,7 +29,9 @@ TOPIC = (r"AI|ＡＩ|人工知能|生成|LLM|GPT|Claude|Gemini|エージェン�
          r"電子書籍|本を書|出版|執筆|経費|会計|請求書|在庫|CRM|顧客管理|問い合わせ|ヘルプデスク|ノーコード|ローコード|プログラミング|エンジニア|"
          # 2026-12-17 新しい本（保守2冊・QRコード・分析台帳・OSS入門書）の話題も拾う
          r"保守|ベンダー|ロックイン|丸投げ|基幹|QR|ＱＲ|点検|現場|分析|ナレッジ|社内文書|就業規則|規程|パスワード|リモート|ホワイトボード|"
-         r"メルマガ|メール配信|申請|承認|ワークフロー|DICOM|医療画像|デザイン|共同編集|Word|Excel|オンプレ|自社サーバー|経営者")
+         r"メルマガ|メール配信|申請|承認|ワークフロー|DICOM|医療画像|デザイン|共同編集|Word|Excel|オンプレ|自社サーバー|経営者|"
+         # 2026-12-22 サカナクション 山口一郎さんの見張り（本 sakanaction-ai・kpop-ai）
+         r"音楽|作曲|楽曲|ミュージシャン|アーティスト|配信|サカナクション")
 NG = r"無料|タダ|今すぐ|お得|限定|ぜひ購入|買って|http|www\.|フォロー|なのですね|受け止め|よく分かります|注目して"
 
 
@@ -277,6 +279,11 @@ def main():
     a = ap.parse_args()
     os.makedirs(OUT, exist_ok=True)
     watch = json.load(open(a.watch))
+    # 手で足す人（相互フォローでなくても見張る・mutuals.py counts で watch.json を作り直しても消えない）。2026-12-22 サカナクション 山口一郎さん
+    man_f = os.path.join(DATA, "watch_manual.json")
+    if os.path.exists(man_f) and a.watch == os.path.join(DATA, "watch.json"):
+        have = {w["handle"].lower() for w in watch}
+        watch += [w for w in json.load(open(man_f)) if w["handle"].lower() not in have]
     now = datetime.datetime.now(JST); day, stamp = now.date().isoformat(), now.strftime("%H%M")
     posts = collect(watch, a.within)
     print(f"見張り {len(watch)}人・{a.within}分以内の投稿 {len(posts)}件", flush=True)
