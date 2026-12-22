@@ -1,0 +1,115 @@
+{
+ "group": "top",
+ "feature": {
+  "mcp_name": "oroshi-juhatchu-shinjigyou-book",
+  "title": "Claude Code に読ませて、AI と一緒に、卸売会社の新規事業「受発注とネット通販の代行サービス」の事業計画を立て、土台のシステムを導入できる本",
+  "value": [
+   "シリーズ「AI時代に挑戦すべき新規事業」の7冊目です。この本を読ませた AI が、卸売会社・商社が、FAX や電話で注文してくる取引先に Web 注文の窓口（受発注システム）を出し、取引先や仕入先メーカーのネットショップの運営を代行し（EC 運営代行）、仕入先の価格表で売価を点検する新しい事業を始めるための事業計画（売る相手・商品の作り方・収支の見本・体制・法律と契約の確認先）の下書きを、あなたの会社の取引先と数字に合わせて一緒に作ります。",
+   "土台は当社の Kurage Web Order（取引先が品番で Web から注文する BtoB の受発注システム）・Kurage OCR Work（注文書や手書きの FAX を AI-OCR で読む）・Kurage Price Book（メーカーの価格表で売価を点検）・Kurage Vibe-Cart（AI で運営するネットショップ）・Kurage Order Desk（見積から出荷まで誰待ちかを追う）。導入・顧客ごとのカスタマイズ・毎日と毎月の運用・保守までを導入手順書として書き、エクスブリッジに頼める範囲と頼み方も載せています。"
+  ],
+  "lead": "この本は、AI が読める電子書籍です（MCP 対応）。応援（購入）すると、あなた専用の URL をお渡しします。Claude Code に足せば、AI がこの本を読んで解説しながら、受発注とネット通販の代行サービスの事業計画の下書きと、土台のシステムを自社と顧客に合わせて入れる作業を、あなたの会社と一緒に進めます。",
+  "steps": [
+   [
+    "応援（購入）する",
+    "購入のあとの画面とメールで、あなた専用の URL をお知らせします。"
+   ],
+   [
+    "Claude Code に1行で足す",
+    "claude mcp add --transport http {slug} <あなた専用の URL>"
+   ],
+   [
+    "AI に頼む",
+    "「この本の第2部のやり方で、うちの取引先と仕入先メーカーの一覧から最初に提案する相手を選んで、仮の数字の収支の見本と事業計画の下書きを作って。前提は全部書いて」"
+   ]
+  ],
+  "note": "ChatGPT や Claude のアプリにも足せます。本の中を探して読み、要約や解説をしてくれます。"
+ },
+ "faq": [
+  [
+   "どんな会社向けの本ですか？",
+   "卸売会社・商社（建材・工具・機械部品・日用品・食品・電材など業種は問いません）の経営者と、新規事業の担当者に向けて書いています。中小・零細の会社、社内にエンジニアのいない会社を読み手に考えています。システム開発が初めての方にも読めるように書きました。"
+  ],
+  [
+   "なぜ卸売会社なのですか？",
+   "FAX と電話で注文してくる取引先と、自社で売る力の弱い仕入先メーカーをすでに取引の相手に持ち、品番・価格表・掛け率・在庫・出荷の知識と、毎日の受注と出荷の事務の経験があるからです。卸売業の規模や BtoB の電子商取引の EC化率、中小企業の受発注のデジタル化の状況も、出典を添えて紹介しています。"
+  ],
+  [
+   "前の本『AI駆動BtoB受注の始め方』『AI駆動ネット通販の始め方』とは何が違いますか？",
+   "前の2冊は、Web Order や Vibe-Cart を自社に入れて自社の受注や店を回す人向けの技術の本です。この本は、それを取引先やメーカーに提供する新しい事業として組み立てる経営者向けの本で、事業計画と導入の段取りを中心に書いています。設定の細かいところは前の2冊へ案内しています。"
+  ],
+  [
+   "システムを自社で作る必要がありますか？",
+   "土台になる5つのシステムの導入一式（ソースコード・設定の見本・説明書）があり、Kurage App Store で入手できます。顧客ごとのカスタマイズ・運用支援・保守を当社に頼む進め方と、自社で AI と一緒に進める進め方の両方を書いています。"
+  ],
+  [
+   "基幹システムや会計とは自動でつながりますか？",
+   "つながりません。Web Order は受注を CSV で書き出し、基幹システムに取り込む形です。支払い・請求・在庫の引き当ては基幹システムで行う前提です。自動でつなぐ場合は、取り込み先に合わせて作るカスタマイズになります。"
+  ],
+  [
+   "もうかりますか？",
+   "この本はもうかることを約束しません。収支は前提をすべて書いた見本として示し、自社の単価と費用に置き換えて確かめる形にしています。取引先1社・メーカー1社から小さく始める進め方も書いています。"
+  ],
+  [
+   "この本を AI に読ませるには？",
+   "購入のあとにお知らせする、あなた専用の URL を使います。Claude Code なら claude mcp add --transport http oroshi-juhatchu-shinjigyou-book <あなた専用の URL> の1行で足せます。"
+  ]
+ ],
+ "related": [
+  [
+   "Kurage Web Order（kappstore・取引先向けの Web 受発注システム）",
+   "https://kappstore.exbridge.jp/app.php?id=88acc4be142bd444"
+  ],
+  [
+   "Kurage OCR Work（kappstore・注文書と手書き FAX の AI-OCR）",
+   "https://kappstore.exbridge.jp/app.php?id=ef52a62e1c6bbe7a"
+  ],
+  [
+   "Kurage Price Book（kappstore・価格表で売価を点検）",
+   "https://kappstore.exbridge.jp/app.php?id=c0afc3190603bc2e"
+  ],
+  [
+   "Kurage Vibe-Cart（kappstore・AI で運営するネットショップ）",
+   "https://kappstore.exbridge.jp/app.php?id=754c7ddb5f1c8f26"
+  ],
+  [
+   "Kurage Order Desk（kappstore・見積から出荷まで誰待ちかを追う）",
+   "https://kappstore.exbridge.jp/app.php?id=ab68ca1cf490658b"
+  ],
+  [
+   "Kurage Web Order のデモ",
+   "https://proto.exbridge.jp/kweborder/"
+  ],
+  [
+   "『AI駆動BtoB受注の始め方』（Web Order で自社の受注を回す技術の本）",
+   "https://www.exdirect.net/mind/b2b-order"
+  ],
+  [
+   "『AI駆動ネット通販の始め方』（Vibe-Cart で店を運営する技術の本）",
+   "https://www.exdirect.net/mind/ai-ec"
+  ],
+  [
+   "シリーズ1冊目『印刷会社が始めるNFT真贋証明』",
+   "https://www.exdirect.net/mind/insatsu-nft-shingan"
+  ],
+  [
+   "シリーズ2冊目『化学分析会社が始める化学物質管理の支援サービス』",
+   "https://www.exdirect.net/mind/kagaku-bunseki-shinjigyou"
+  ],
+  [
+   "シリーズ3冊目『包装・段ボール会社が始める在庫・ロケーション管理サービス』",
+   "https://www.exdirect.net/mind/housou-zaiko-shinjigyou"
+  ],
+  [
+   "シリーズ4冊目『ビルメンテナンス会社が始める法定点検の管理サービス』",
+   "https://www.exdirect.net/mind/birumente-houtei-tenken"
+  ],
+  [
+   "シリーズ5冊目『建設会社が始める安全書類の作成代行サービス』",
+   "https://www.exdirect.net/mind/kensetsu-anzen-shorui-shinjigyou"
+  ],
+  [
+   "シリーズ6冊目『産廃処理業者が始めるマニフェスト管理の支援サービス』",
+   "https://www.exdirect.net/mind/sanpai-manifest-shinjigyou"
+  ]
+ ]
+}
