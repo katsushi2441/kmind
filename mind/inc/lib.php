@@ -468,6 +468,8 @@ if (!defined('MIND_RELATED')) define('MIND_RELATED', [
     'sculta' => [
         ['AI に部品の3Dを作らせる Sculta 日本語導入キット（記事）', 'https://exbridge.jp/vibeblog/2026-12-11-sculta-ai-cad-nihongo-dounyu-kit.html'],
         ['Sculta 日本語導入キット（Kurage App Store）', 'https://kappstore.exbridge.jp/app.php?id=4833890acd97c349'],
+        ['Sculta 入門｜AI CAD で部品の3Dと STEP を作る使い方（記事）', 'https://exbridge.jp/vibeblog/2026-12-15-sculta-nyumon-ebook.html'],
+        ['sculta とは｜AIエージェント用3Dモデリングエンジン（Kurage AIエージェント開発トラッカー）', 'https://exbridge.jp/agent/r/wrong-nebula--sculta.html'],
     ],
 ]);
 /**
