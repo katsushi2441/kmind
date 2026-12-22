@@ -45,5 +45,15 @@
    "この本を AI に読ませるには？",
    "購入のあとにお知らせする、あなた専用の URL を使います。Claude Code なら claude mcp add --transport http kpop-ai-book <あなた専用の URL> の1行で足せます。ChatGPT や Claude のアプリにも足せます。"
   ]
+ ],
+ "related": [
+  [
+   "次の本　電子書籍『サカナクションとAI音楽』",
+   "https://www.exdirect.net/mind/sakanaction-ai"
+  ],
+  [
+   "Kurage Mind-Store（電子書籍を下書きから読者と育てるシステム）",
+   "https://kappstore.exbridge.jp/app.php?id=100bc9bedef07a29"
+  ]
  ]
 }
