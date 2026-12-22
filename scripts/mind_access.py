@@ -36,8 +36,12 @@ def fetch(month):
     os.makedirs(os.path.join(ROOT, 'outputs'), exist_ok=True)
     dst = os.path.join(ROOT, 'outputs', f'exdirect-access-{month}.log')
     e = env()
-    subprocess.run(['curl', '-sS', '-u', f"{e['FTP_USER']}:{e['FTP_PASS']}",
-                    f"ftp://{e['FTP_HOST']}/web/exbridge_jp/exdirect/access-{month}.log", '-o', dst], check=True)
+    # 認証は標準入力の curl 設定で渡す（引数に入れると、失敗したときのエラーに鍵が出る）
+    cfg = f'user = "{e["FTP_USER"]}:{e["FTP_PASS"]}"\n'
+    r = subprocess.run(['curl', '-sS', '-K', '-', f"ftp://{e['FTP_HOST']}/web/exbridge_jp/exdirect/access-{month}.log", '-o', dst],
+                       input=cfg, text=True)
+    if r.returncode:
+        sys.exit(f'アクセスログ access-{month}.log を取れませんでした（curl {r.returncode}）')
     return dst
 
 
@@ -66,6 +70,8 @@ def src(ref, url):
 
 def main():
     day = sys.argv[1] if len(sys.argv) > 1 else datetime.date.today().isoformat()
+    if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', day):
+        sys.exit('使い方: mind_access.py [YYYY-MM-DD]（省略すると今日）')
     path = fetch(day[:7])
     people, pv = set(), 0
     first = {}   # 人ごとの、その日最初の /mind/ の着地（日時, URL, 参照元）
