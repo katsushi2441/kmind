@@ -34,6 +34,9 @@ const MIND_PRESS_CSS = '.pr{max-width:880px;margin:0 auto;padding:0 18px 30px;co
     . '.pr-vb{margin:0;font-size:16.5px;line-height:2;background:#f5f1e8;padding:14px 18px}'
     . '.pr-wy{display:flex;gap:20px;align-items:flex-start}.pr-wy img{width:180px;height:auto;flex:0 0 auto;border-radius:50%;background:#eaf4f3}.pr-wy p{margin:0 0 12px;font-size:16.5px;line-height:2}'
     . '@media (max-width:640px){.pr-wy{flex-direction:column;align-items:center}.pr-wy img{width:140px}}'
+    . '.pr-real{display:flex;gap:22px;align-items:flex-start}.pr-real .pr-body{flex:1}.pr-rb{flex:0 0 190px;display:block;text-decoration:none;color:#14213d;background:#f5f1e8;border-top:4px solid #c8102e;padding:12px}'
+    . '.pr-rb img{display:block;width:100%;height:auto;box-shadow:0 6px 16px rgba(20,33,61,.25);margin:0 0 8px}.pr-rb b{display:block;font-size:15px;line-height:1.5}.pr-rb span{display:block;margin-top:6px;font-weight:800;font-size:14px}'
+    . '@media (max-width:640px){.pr-real{flex-direction:column}.pr-rb{flex:none;width:200px}}'
     . '.pr-body p{font-size:16.5px;line-height:2;margin:0 0 12px}'
     . '.pr-quote{margin:34px 0 0;padding:26px 24px;background:#14213d;color:#f5f1e8;font-size:25px;font-weight:900;line-height:1.7;text-align:center}'
     . '.pr-quote cite{display:block;margin-top:10px;font-size:14px;font-style:normal;letter-spacing:.2em;color:#e9b4bc}'
@@ -123,6 +126,18 @@ function mind_page_press(): void
 
     if (!empty($p['effort']['body'])) {   // 2026-12-24 利用者の言葉「AIを独占させない取り組みとして…」
         echo '<section class="pr-sec"><p class="pr-kick">' . h((string)$p['effort']['kick']) . '</p><h2>' . h((string)$p['effort']['title']) . '</h2><div class="pr-effort"><p>' . h((string)$p['effort']['body']) . '</p></div></section>';
+    }
+    if (!empty($p['real']['paras'])) {   // 2026-12-24 利用者「AIシステム基盤の作り方は、本当に価値ある書籍…本物の価値を社会に届けたい」
+        $rl = $p['real']; $rb = mind_book((string)($rl['book'] ?? ''));
+        echo '<section class="pr-sec"><p class="pr-kick">' . h((string)$rl['kick']) . '</p><h2>' . h((string)$rl['title']) . '</h2><div class="pr-real"><div class="pr-body">';
+        foreach ($rl['paras'] as $x) { echo '<p>' . h($x) . '</p>'; }
+        echo '</div>';
+        if ($rb) {
+            $cv = mind_public_file($rb['slug'], 'cover.jpg') ? mind_url('pub/' . $rb['slug'] . '/cover.jpg') : '';
+            echo '<a class="pr-rb" href="' . h(mind_url($rb['slug'])) . '#ref=kurage-press">' . ($cv !== '' ? '<img src="' . h($cv) . '" width="960" height="1536" loading="lazy" alt="『' . h($rb['title']) . '』の表紙">' : '')
+                . '<b>' . h($rb['title']) . '</b><span>この本を見る →</span></a>';
+        }
+        echo '</div></section>';
     }
     if (!empty($p['genres']['items'])) {   // 2026-12-24 ユーザー「経営者・OSS・AI-IT・企業の事業とサービスを紹介する書籍を出版していくと書いて」
         echo '<section class="pr-sec"><p class="pr-kick">BOOKS WE PUBLISH</p><h2>' . h((string)$p['genres']['title']) . '</h2><p class="pr-gi">' . h((string)($p['genres']['intro'] ?? '')) . '</p><div class="pr-gen">';
