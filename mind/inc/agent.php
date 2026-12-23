@@ -150,7 +150,7 @@ function mind_agent_call(string $name, array $args): string
             $o = '書名: ' . $b['title'] . "\n"
                 . ((string)($b['subtitle'] ?? '') !== '' ? '副題: ' . $b['subtitle'] . "\n" : '')
                 . ((string)($b['author'] ?? '') !== '' ? '著者: ' . $b['author'] . "\n" : '')
-                . '出版: ' . MIND_PUBLISHER . "\n"
+                . '出版: ' . mind_publisher_label() . "\n"
                 . '価格: ' . mind_agent_price_line($b) . "\n"
                 . 'いまの版: ' . $v['label'] . ((int)$v['is_draft'] === 1 ? '（下書き。完全版 1.0版 まで書き進める。買った人は追加の料金なしで新しい版も読める）' : '') . "\n"
                 . '紹介ページ: ' . mind_abs($slug) . "\n\n"

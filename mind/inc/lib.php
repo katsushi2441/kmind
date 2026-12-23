@@ -46,11 +46,14 @@ if (!defined('MIND_IP_WARN')) { define('MIND_IP_WARN', 5); }     // いくつ以
 // ---- 運営する会社・見た目（Kurage Mind-Store として別の会社が使うときは config.php で上書きする） ----
 if (!defined('MIND_DB')) { define('MIND_DB', MIND_DATA . '/mind.sqlite'); }
 if (!defined('MIND_PUBLISHER')) { define('MIND_PUBLISHER', '株式会社エクスブリッジ'); }          // 出版社（紹介ページ・奥付・証明書）
+if (!defined('MIND_IMPRINT')) { define('MIND_IMPRINT', ''); }   // 本の出版社として出す名前（レーベル）。文字にすると「◯◯（MIND_PUBLISHER）」と出す。例 'Kurage 出版'（2026-12-24 ユーザー「mind で出版してる本は全部 Kurage 出版から」）
 if (!defined('MIND_PUBLISHER_URL')) { define('MIND_PUBLISHER_URL', 'https://exbridge.jp/'); }
 if (!defined('MIND_OPERATOR')) { define('MIND_OPERATOR', 'X-Direct・株式会社エクスブリッジ'); }   // メールの署名と特商法の行に出す運営者
 if (!defined('MIND_LOGO_ALT')) { define('MIND_LOGO_ALT', '株式会社エクスブリッジ'); }
 if (!defined('MIND_FOOTER_HTML')) { define('MIND_FOOTER_HTML', null); }   // 文字にすると、エクスブリッジのフッターの代わりにこれを出す（信頼できる HTML）
 if (!defined('MIND_AUTHOR_HTML')) { define('MIND_AUTHOR_HTML', null); }   // 文字にすると「著者について」の代わりにこれを出す。'' なら出さない
+/** 本の出版社の表示（紹介ページ・読むページ・EPUB・MCP で共通） */
+function mind_publisher_label(): string { return MIND_IMPRINT !== '' ? MIND_IMPRINT . '（' . MIND_PUBLISHER . '）' : MIND_PUBLISHER; }
 if (!defined('MIND_SMTP')) { define('MIND_SMTP', null); }                 // ['host' => 'ssl://smtp.example.jp:465', 'user' => …, 'pass' => …]。null なら kvcart の KV_SMTP・無ければ mail()
 if (!defined('MIND_DEMO')) { define('MIND_DEMO', false); }                // 見本（デモ）: Stripe を呼ばず見本の決済画面・メールを送らない
 if (!defined('MIND_DEMO_NOTE')) { define('MIND_DEMO_NOTE', ''); }
@@ -1223,7 +1226,7 @@ function mind_read_hub_html(array $b, array $v, array $r): string
         . ($cover !== '' ? '<a class="c" href="' . h(mind_url($slug)) . '"><img src="' . h($cover) . '" width="960" height="1536" loading="lazy" alt="『' . h($b['title']) . '』の表紙"></a>' : '')
         . '<div class="t"><p class="tt">' . h($b['title']) . '</p>'
         . ((string)($b['subtitle'] ?? '') !== '' ? '<p class="st">' . h($b['subtitle']) . '</p>' : '')
-        . '<p class="by">' . ((string)($b['author'] ?? '') !== '' ? h($b['author']) . '（著）・' : '') . h(MIND_PUBLISHER) . '　<span class="ver">' . h($v['label']) . '</span></p>'
+        . '<p class="by">' . ((string)($b['author'] ?? '') !== '' ? h($b['author']) . '（著）・' : '') . h(mind_publisher_label()) . '　<span class="ver">' . h($v['label']) . '</span></p>'
         . mind_share_html($b, $v, false)   // 読むページには script を置かない
         . '<p style="margin:0"><a href="' . h(mind_url($slug)) . '">本の紹介ページ（目次・登録情報）</a></p></div></div>';
     if ($b['status'] === 'public') {
@@ -1346,7 +1349,7 @@ function mind_page_book(string $slug, bool $asHome = false): void
     $ogp = mind_public_image_url($slug, 'ogp.png', true) ?: $cover;
     $ld = ['@context' => 'https://schema.org', '@type' => 'Book', 'name' => $b['title'], 'url' => $canon,
            'inLanguage' => 'ja', 'bookFormat' => 'https://schema.org/EBook', 'description' => preg_replace('/\s+/u', ' ', $desc),
-           'publisher' => ['@type' => 'Organization', 'name' => MIND_PUBLISHER, 'url' => MIND_PUBLISHER_URL],
+           'publisher' => ['@type' => 'Organization', 'name' => mind_publisher_label(), 'url' => MIND_PUBLISHER_URL],
            'offers' => ['@type' => 'Offer', 'price' => (int)$b['price_yen'], 'priceCurrency' => 'JPY', 'availability' => mind_left_at_price($b) === 0 ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock', 'url' => mind_abs('buy/' . $slug)]];
     if ($sub !== '') { $ld['alternativeHeadline'] = $sub; }
     if ($author !== '') { $ld['author'] = ['@type' => 'Person', 'name' => $author]; }
@@ -1386,7 +1389,7 @@ function mind_page_book(string $slug, bool $asHome = false): void
     // 中: 書名・副題・著者・版
     echo '<div class="bk-main"><h1>' . h($b['title']) . '</h1>'
         . ($sub !== '' ? '<p class="bk-sub">' . h($sub) . '</p>' : '')
-        . '<p class="bk-by">' . ($author !== '' ? '<b>' . h($author) . '</b>（著）・' : '') . h(MIND_PUBLISHER) . '</p>'
+        . '<p class="bk-by">' . ($author !== '' ? '<b>' . h($author) . '</b>（著）・' : '') . h(mind_publisher_label()) . '</p>'
         . '<p class="bk-fmt">電子書籍（サイト上で読む）' . ($v ? '　<span class="ver">' . h($v['label']) . '</span>　<a href="' . h(mind_url($slug . '/history')) . '" style="font-size:13.5px">改訂の履歴</a>' : '') . '</p>'
         . mind_feature_badge($slug);
     if ($draft) { echo '<p class="src" style="margin:0 0 8px">いまは下書きの版です。書き進めて、同じ場所で完全版（1.0版）にしていきます。</p>'; }
@@ -1429,7 +1432,7 @@ function mind_page_book(string $slug, bool $asHome = false): void
     $info = [['書名', $b['title']]];
     if ($sub !== '') { $info[] = ['副題', $sub]; }
     if ($author !== '') { $info[] = ['著者', $author]; }
-    $info[] = ['出版社', MIND_PUBLISHER . '（' . MIND_NAME . '）'];
+    $info[] = ['出版社', mind_publisher_label() . '（' . MIND_NAME . '）'];
     $info[] = ['形式', '電子書籍。スマホ・パソコンのブラウザで、サイト上で読みます。画面と印刷に、お名前の透かしが入ります。'];
     if ($v) { $info[] = ['いまの版', $v['label'] . '（' . mind_date_ja((string)$v['published_at']) . '）']; }
     if (($fn = mind_fig_count($v)) > 0) { $info[] = ['図', $fn . '点']; }

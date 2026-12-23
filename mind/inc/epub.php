@@ -196,7 +196,7 @@ function mind_epub_build(array $b, array $v, array $r): string
     $rows = [['書名', $b['title']]];
     if ($sub !== '') { $rows[] = ['副題', $sub]; }
     if ($author !== '') { $rows[] = ['著者', $author]; }
-    $rows[] = ['発行', MIND_PUBLISHER . '（' . MIND_NAME . '）'];
+    $rows[] = ['発行', mind_publisher_label() . '（' . MIND_NAME . '）'];
     $rows[] = ['版', $v['label'] . '（' . mind_date_ja((string)$v['published_at']) . '）'];
     $rows[] = ['このファイル', mind_date_ja(mind_now()) . 'に、' . $who . '（' . mind_reader_kind_ja($r) . '・' . $no . '）のために作りました。'];
     $rows[] = ['本の紹介ページ', mind_abs((string)$b['slug'])];
@@ -255,7 +255,7 @@ function mind_epub_build(array $b, array $v, array $r): string
         . '<dc:title>' . mind_x($b['title']) . '</dc:title>'
         . ($author !== '' ? '<dc:creator>' . mind_x($author) . '</dc:creator>' : '')
         . '<dc:language>ja</dc:language>'
-        . '<dc:publisher>' . mind_x(MIND_PUBLISHER . '（' . MIND_NAME . '）') . '</dc:publisher>'
+        . '<dc:publisher>' . mind_x(mind_publisher_label() . '（' . MIND_NAME . '）') . '</dc:publisher>'
         . '<dc:rights>' . mind_x($mark . '。共有・転載はしないでください。') . '</dc:rights>'
         . ($sub !== '' ? '<dc:description>' . mind_x($sub) . '</dc:description>' : '')
         . '<meta property="dcterms:modified">' . $now . '</meta>'

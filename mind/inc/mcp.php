@@ -215,7 +215,7 @@ function mind_mcp_call(string $name, array $args, array $r, array $b, array $v):
             return "書名: " . $b['title'] . "\n"
                 . ((string)($b['subtitle'] ?? '') !== '' ? "副題: " . $b['subtitle'] . "\n" : '')
                 . ((string)($b['author'] ?? '') !== '' ? "著者: " . $b['author'] . "\n" : '')
-                . "出版: " . MIND_PUBLISHER . "（" . MIND_NAME . "）\n"
+                . "出版: " . mind_publisher_label() . "（" . MIND_NAME . "）\n"
                 . "いまの版: " . $v['label'] . ((int)$v['is_draft'] === 1 ? '（下書き。書き進めて完全版 1.0版 にしていく）' : '') . "\n"
                 . "これまでの版: " . implode('、', $vs) . "\n"
                 . "読んでいる人: " . mind_reader_who($r) . ($r['kind'] === 'purchase' ? "（応援者 " . mind_supporter_no((int)$r['id']) . "）" : "（招待）") . "\n"

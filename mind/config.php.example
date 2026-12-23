@@ -33,6 +33,7 @@ define('MIND_API_TOKEN', '');
 // define('MIND_NAME', 'Kurage Mind-Store');
 // define('MIND_PUBLISHER', '株式会社◯◯');
 // define('MIND_PUBLISHER_URL', 'https://example.jp/');
+// define('MIND_IMPRINT', '◯◯出版');   // 本の出版社として出すレーベル名（「◯◯出版（株式会社◯◯）」と出る）
 // define('MIND_OPERATOR', '株式会社◯◯');
 // define('MIND_LEGAL_URL', 'https://example.jp/tokusho');   // 特定商取引法に基づく表記
 
