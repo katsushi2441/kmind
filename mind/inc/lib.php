@@ -699,7 +699,7 @@ function mind_footer_html(string $ref = 'mind-foot'): string
         . $L('AI-IT顧問', 'https://exbridge.jp/ai-it-komon.html') . $L('AI-SNS顧問', 'https://exbridge.jp/ai-sns-komon.html')
         . $L('AI業務システムを2日で作る', 'https://kappstore.exbridge.jp/ai-2days') . $L('Kurage App Store（業務システム）', 'https://kappstore.exbridge.jp/')
         . $L('AIでできること', 'https://exbridge.jp/ai-system/') . $L('システム開発 名古屋', 'https://exbridge.jp/system-kaihatsu-nagoya.html') . '</ul></div>'
-        . '<div><h3>読む</h3><ul>' . $bookLinks . (MIND_GC_ON ? '<li><a href="' . h(mind_url('giftcard')) . '">' . h(MIND_NAME) . ' ギフト券</a></li>' : '') . '<li><a href="' . h(mind_url('help')) . '">' . h(MIND_NAME) . ' のご利用案内</a></li>'
+        . '<div><h3>読む</h3><ul>' . $bookLinks . (MIND_GC_ON ? '<li><a href="' . h(mind_url('giftcard')) . '">' . h(MIND_NAME) . ' ギフト券</a></li>' : '') . '<li><a href="' . h(mind_url('help')) . '">' . h(MIND_NAME) . ' のご利用案内</a></li>' . (($pr = mind_press()) ? '<li><a href="' . h(mind_url($pr['slug'])) . '">' . h(MIND_IMPRINT) . ' について</a></li>' : '')
         . $L('電子書籍の紹介と目次', 'https://exbridge.jp/vibeblog/2026-12-11-ai-system-kiban-ebook.html')
         . $L('バイブコーディング的仕事ブログ', 'https://exbridge.jp/vibeblog/') . $L('AI OSS技術解説', 'https://exbridge.jp/vibeblog/oss.html')
         . $L('業務OSSカタログ', 'https://kurage.exbridge.jp/oss/') . '</ul></div>'
@@ -1067,6 +1067,7 @@ function mind_page_llms(): void
        . "## 主なページ\n\n"
        . '- [電子書籍の一覧](' . mind_abs('') . ")\n"
        . '- [ご利用案内](' . mind_abs('help') . "): 応援（購入）のしくみ・AI と一緒に読む方法・よくある質問\n"
+       . (($pr = mind_press()) ? '- [' . MIND_IMPRINT . '](' . mind_abs($pr['slug']) . "): すべての本の出版社。AI を独占させない・AI は公共のもの・AI の力は分かち合うもの\n" : '')
        . (MIND_GC_ON ? '- [' . MIND_NAME . ' ギフト券](' . mind_abs('giftcard') . '): 金額を選んで購入し、コードを贈る。本の購入の画面でコードを入れて使う。有効期限は発行の日から' . (int)MIND_GC_MONTHS . "か月\n" : '')
        . '- [特定商取引法に基づく表示](' . MIND_LEGAL_URL . ")\n\n"
        . '## 電子書籍（' . count($books) . "冊）\n\n";
@@ -2528,4 +2529,5 @@ require_once __DIR__ . '/help.php';     // ご利用案内（/mind/help）
 require_once __DIR__ . '/demo.php';
 require_once __DIR__ . '/referral.php'; // 紹介（売れたら本を1冊・/mind/gift/<鍵>）     // 見本（デモ）の決済の見本（MIND_DEMO のときだけ使う）
 require_once __DIR__ . '/giftcard.php'; // ギフト券（/mind/giftcard）
+require_once __DIR__ . '/press.php';    // 出版社（レーベル）の紹介（/mind/<press.json の slug>・MIND_IMPRINT が空なら出さない）
 require_once __DIR__ . '/epub.php';     // 購入した人の電子書籍のファイル（/mind/epub/<slug>）

@@ -10,6 +10,7 @@
  *   /mind/buy/<slug>/done          Checkout から戻る（支払い済みを確かめて読む権利を作る）
  *   /mind/gift/<鍵>                紹介で売れたときのお礼の本を選ぶ（inc/referral.php）
  *   /mind/giftcard                 ギフト券（買う・残高を見る・inc/giftcard.php）
+ *   /mind/kurage-press             出版社（Kurage 出版）の紹介（inc/press.php・slug は press.json）
  *   /mind/epub/<slug>              購入した人に電子書籍のファイル（EPUB）を渡す
  *   /mind/help                     ご利用案内（検索に出す）
  *   /mind/llms.txt                 AI 検索向けの要約（本の一覧・AI が読めるとは・ページの案内）
@@ -81,6 +82,8 @@ try {
         mind_page_cert($m[1]);
     } elseif (preg_match('#^/gift/([a-f0-9]{40})/?$#', $path, $m)) {
         mind_page_gift($m[1]);
+    } elseif (($pr = mind_press()) && ($path === '/' . $pr['slug'] || $path === '/' . $pr['slug'] . '/')) {
+        mind_page_press();   // 出版社の紹介（inc/press.php・2026-12-24）
     } elseif ($path === '/giftcard' || $path === '/giftcard/') {
         mind_page_giftcard();
     } elseif ($path === '/giftcard/done') {
