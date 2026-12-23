@@ -5,6 +5,34 @@
  */
 if (!defined('MIND_BOOT')) { http_response_code(404); exit; }
 
+const MIND_PRESS_CSS = '.pr{max-width:880px;margin:0 auto;padding:0 18px 30px;color:#1b2333}'
+    . '.pr h1,.pr h2,.pr h3,.pr-deck,.pr-quote,.pr-no{font-family:"Noto Serif JP","Hiragino Mincho ProN","Yu Mincho",serif}'
+    . '.pr-bar{display:flex;justify-content:space-between;align-items:center;background:#14213d;color:#f5f1e8;font-size:12.5px;font-weight:700;letter-spacing:.14em;padding:8px 14px;margin:14px 0 6px;border-bottom:4px solid #c8102e}'
+    . '.pr-bar-l{font-family:Georgia,"Times New Roman",serif;font-size:15px;letter-spacing:.22em}'
+    . '.pr-crumb{margin:0 0 6px}'
+    . '.pr-head{border-bottom:1px solid #14213d;padding:18px 0 16px;margin:0 0 16px}'
+    . '.pr-eyebrow{margin:0 0 6px;color:#c8102e;font-weight:800;font-size:13px;letter-spacing:.12em}'
+    . '.pr h1{margin:0 0 10px;font-size:50px;font-weight:900;line-height:1.15;letter-spacing:.02em;color:#14213d}'
+    . '.pr-yomi{display:block;font-size:15px;font-weight:600;letter-spacing:.3em;color:#5a6577;margin-top:6px}'
+    . '.pr-deck{margin:0 0 12px;font-size:22px;font-weight:600;line-height:1.7;color:#14213d}'
+    . '.pr-fig{margin:0 0 18px}.pr-fig img{display:block;width:100%;height:auto;border-radius:2px}'
+    . '.pr-fig figcaption{font-size:13px;color:#5a6577;margin-top:6px;padding-left:10px;border-left:3px solid #c8102e}'
+    . '.pr-lead p{font-size:17px;line-height:2;margin:0 0 12px}.pr-lead p:first-child:first-letter{font-family:"Noto Serif JP",serif;font-size:44px;float:left;line-height:1;margin:6px 8px 0 0;color:#14213d;font-weight:900}'
+    . '.pr-sec{margin:34px 0 0;padding-top:18px;border-top:3px double #14213d}'
+    . '.pr-kick{margin:0 0 2px;font-family:Georgia,serif;font-size:13px;letter-spacing:.24em;color:#c8102e;font-weight:700}'
+    . '.pr h2{margin:0 0 14px;font-size:30px;font-weight:900;line-height:1.4;color:#14213d}'
+    . '.pr-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:18px}'
+    . '.pr-pr{border-top:2px solid #14213d;padding-top:10px}.pr-no{display:block;font-size:34px;font-weight:900;color:#c8102e;line-height:1}'
+    . '.pr-pr h3{margin:6px 0 6px;font-size:20px;color:#14213d}.pr-pr p{margin:0;font-size:15.5px;line-height:1.9}'
+    . '.pr-gi{font-size:16.5px;line-height:2;margin:0 0 14px}.pr-gen{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:0;border-top:2px solid #14213d}'
+    . '.pr-g{padding:14px 16px 16px 0;border-bottom:1px solid #c9ccd3}.pr-g h3{margin:4px 0 6px;font-size:20px;color:#14213d}.pr-g p{margin:0;font-size:15.5px;line-height:1.9}.pr-g .pr-no{font-size:26px}'
+    . '.pr-body p{font-size:16.5px;line-height:2;margin:0 0 12px}'
+    . '.pr-quote{margin:34px 0 0;padding:26px 24px;background:#14213d;color:#f5f1e8;font-size:25px;font-weight:900;line-height:1.7;text-align:center}'
+    . '.pr-quote cite{display:block;margin-top:10px;font-size:14px;font-style:normal;letter-spacing:.2em;color:#e9b4bc}'
+    . '.pr-join{background:#f5f1e8;border-top:4px solid #c8102e;padding:14px 16px}.pr-join h3{margin:0 0 6px;font-size:18px;color:#14213d}.pr-join p{margin:0 0 10px;font-size:15px;line-height:1.85}.pr-join a{font-weight:800;color:#14213d}'
+    . '.pr-colophon{margin:30px 0 0;padding-top:12px;border-top:1px solid #14213d;font-size:13.5px;letter-spacing:.08em;color:#5a6577}'
+    . '@media (max-width:640px){.pr h1{font-size:36px}.pr-deck{font-size:18px}.pr h2{font-size:23px}.pr-quote{font-size:19px;padding:20px 16px}.pr-lead p:first-child:first-letter{font-size:36px}}';
+
 /** press.json を読む。MIND_IMPRINT が空・ファイルが無いときは null */
 function mind_press(): ?array
 {
@@ -36,39 +64,58 @@ function mind_page_press(): void
         mind_org_ld(), mind_site_ld(), $imprintLd, $faqLd, mind_crumb_ld([[MIND_NAME, mind_abs('')], [MIND_IMPRINT, $canon]])]]];
     if ($img !== '') { $opt['image'] = $img; }
     mind_head($p['title'], $opt);
-    echo '<style>' . MIND_HELP_CSS . '.pr-hero{display:flex;gap:20px;align-items:flex-start}.pr-hero img{width:120px;height:120px;border-radius:50%;flex:0 0 auto;border:3px solid #fff;box-shadow:0 4px 14px rgba(11,60,120,.18)}'
-        . '.pr-yomi{font-size:15px;color:#4a5b6b;font-weight:700;margin-left:6px}@media (max-width:640px){.pr-hero{flex-direction:column}.pr-hero img{width:88px;height:88px}}</style>';
-    echo '<div class="wrap" style="max-width:1000px">';
-    echo '<p class="src" style="margin:0"><a href="' . h(mind_url('')) . '">' . h(MIND_NAME) . '</a> ＞ ' . h(MIND_IMPRINT) . '</p>';
+    // 2026-12-24 ユーザー「週刊ダイヤモンドとか、経営に関するメディアっぽいデザインにして」: 経営誌の誌面（明朝の見出し・紺と朱・章番号・引用・挿絵）
+    echo '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+        . '<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@600;900&display=swap" rel="stylesheet">'
+        . '<style>' . MIND_HELP_CSS . MIND_PRESS_CSS . '</style>';
+    $im = fn(string $u): string => preg_match('#^https?://#', $u) ? $u : mind_url($u);
+    $has = fn(string $u): bool => $u !== '' && (preg_match('#^https?://#', $u) || is_file(dirname(__DIR__) . '/' . $u));   // 挿絵のファイルが無ければ図を出さない
+    echo '<div class="pr">';
+    echo '<div class="pr-bar"><span class="pr-bar-l">KURAGE PRESS</span><span>' . h((string)$p['kicker']) . '</span></div>';
+    echo '<p class="src pr-crumb"><a href="' . h(mind_url('')) . '">' . h(MIND_NAME) . '</a> ＞ ' . h(MIND_IMPRINT) . '</p>';
     $shareT = '【' . MIND_IMPRINT . '】AI を独占させない。AI は公共のもの。AI の力は分かち合うもの。' . "\n" . MIND_NAME . ' のすべての本の出版社です。';
-    echo '<section class="hp-hero"><span class="hp-k">' . h((string)$p['kicker']) . '</span>'
-        . '<div class="pr-hero"><img src="https://kurage.exbridge.jp/images/bittensorman.webp" width="400" height="400" alt="' . h(MIND_IMPRINT) . 'のマスコット"><div>'
-        . '<h1>' . h((string)$p['h1']) . ((string)($p['reading'] ?? '') !== '' ? '<span class="pr-yomi">（' . h($p['reading']) . '）</span>' : '') . '</h1>'
+    echo '<header class="pr-head"><p class="pr-eyebrow">出版社のご紹介</p>'
+        . '<h1>' . h((string)$p['h1']) . ((string)($p['reading'] ?? '') !== '' ? '<span class="pr-yomi">' . h($p['reading']) . '</span>' : '') . '</h1>'
+        . '<p class="pr-deck">' . h((string)($p['quote'] ?? '')) . '</p>'
         . '<div class="mshare"><a target="_blank" rel="noopener" href="https://x.com/intent/post?text=' . rawurlencode($shareT) . '&amp;url=' . rawurlencode($canon) . '">X で共有</a>'
-        . '<button type="button" class="mdcopy" data-t="' . h($shareT . "\n" . $canon) . '">紹介文とリンクをコピー</button></div>';
-    foreach ($p['lead'] ?? [] as $l) { echo '<p class="lead">' . h($l) . '</p>'; }
-    echo '</div></div></section>';
-
-    echo '<h2>' . h(MIND_IMPRINT) . ' の考え方</h2><div class="hp-3">';
-    foreach ($p['principles'] ?? [] as [$t, $d]) { echo '<div class="hp-card"><h3>' . h($t) . '</h3><p>' . h($d) . '</p></div>'; }
+        . '<button type="button" class="mdcopy" data-t="' . h($shareT . "\n" . $canon) . '">紹介文とリンクをコピー</button></div></header>';
+    if ($has((string)($p['hero']['img'] ?? ''))) {
+        echo '<figure class="pr-fig pr-hero-fig"><img src="' . h($im($p['hero']['img'])) . '" width="1200" height="800" alt="' . h((string)$p['hero']['cap']) . '"><figcaption>' . h((string)$p['hero']['cap']) . '</figcaption></figure>';
+    }
+    echo '<div class="pr-lead">';
+    foreach ($p['lead'] ?? [] as $l) { echo '<p>' . h($l) . '</p>'; }
     echo '</div>';
 
-    foreach ($p['sections'] ?? [] as [$t, $ps]) {
-        echo '<h2>' . h($t) . '</h2><div class="panel">';
-        $n = count($ps);
-        foreach ($ps as $i => $x) { echo '<p style="margin:0 0 ' . ($i + 1 < $n ? '10' : '0') . 'px">' . h($x) . '</p>'; }
-        echo '</div>';
+    echo '<section class="pr-sec"><p class="pr-kick">PHILOSOPHY</p><h2>' . h(MIND_IMPRINT) . ' の考え方</h2><div class="pr-3">';
+    foreach (array_values($p['principles'] ?? []) as $i => [$t, $d]) {
+        echo '<div class="pr-pr"><span class="pr-no">' . sprintf('%02d', $i + 1) . '</span><h3>' . h($t) . '</h3><p>' . h($d) . '</p></div>';
+    }
+    echo '</div></section>';
+
+    if (!empty($p['genres']['items'])) {   // 2026-12-24 ユーザー「経営者・OSS・AI-IT・企業の事業とサービスを紹介する書籍を出版していくと書いて」
+        echo '<section class="pr-sec"><p class="pr-kick">BOOKS WE PUBLISH</p><h2>' . h((string)$p['genres']['title']) . '</h2><p class="pr-gi">' . h((string)($p['genres']['intro'] ?? '')) . '</p><div class="pr-gen">';
+        foreach (array_values($p['genres']['items']) as $i => [$t, $d]) { echo '<div class="pr-g"><span class="pr-no">' . sprintf('%02d', $i + 1) . '</span><h3>' . h($t) . '</h3><p>' . h($d) . '</p></div>'; }
+        echo '</div></section>';
+    }
+    foreach (array_values($p['sections'] ?? []) as $i => $sec) {
+        [$t, $ps] = $sec; $img = (string)($sec[2] ?? ''); $cap = (string)($sec[3] ?? '');
+        echo '<section class="pr-sec pr-art"><p class="pr-kick">CHAPTER ' . ($i + 1) . '</p><h2>' . h($t) . '</h2>';
+        if ($has($img)) { echo '<figure class="pr-fig"><img src="' . h($im($img)) . '" width="1200" height="800" loading="lazy" alt="' . h($cap !== '' ? $cap : $t) . '">' . ($cap !== '' ? '<figcaption>' . h($cap) . '</figcaption>' : '') . '</figure>'; }
+        echo '<div class="pr-body">';
+        foreach ($ps as $x) { echo '<p>' . h($x) . '</p>'; }
+        echo '</div></section>';
+        if ($i === 1 && !empty($p['quote'])) { echo '<blockquote class="pr-quote">' . h((string)$p['quote']) . '<cite>' . h(MIND_IMPRINT) . '</cite></blockquote>'; }
     }
 
-    echo '<h2>' . h(MIND_IMPRINT) . ' に参加する</h2><div class="hp-3">';
+    echo '<section class="pr-sec"><p class="pr-kick">JOIN</p><h2>' . h(MIND_IMPRINT) . ' に参加する</h2><div class="pr-3">';
     foreach ($p['join'] ?? [] as [$t, $d, $lt, $lu]) {
-        echo '<div class="hp-card"><h3>' . h($t) . '</h3><p>' . h($d) . '</p><p style="margin:8px 0 0"><a href="' . h(mind_press_href($lu)) . '"><b>' . h($lt) . ' →</b></a></p></div>';
+        echo '<div class="pr-join"><h3>' . h($t) . '</h3><p>' . h($d) . '</p><a href="' . h(mind_press_href($lu)) . '">' . h($lt) . ' →</a></div>';
     }
-    echo '</div>';
+    echo '</div></section>';
 
     $books = mind_books(true);
     if ($books) {
-        echo '<h2>' . h(MIND_IMPRINT) . ' の本</h2><div class="hp-books">';
+        echo '<section class="pr-sec"><p class="pr-kick">BOOKS</p><h2>' . h(MIND_IMPRINT) . ' の本</h2><div class="hp-books">';
         foreach ($books as $b) {
             $v = mind_latest($b['slug']);
             $cv = mind_public_file($b['slug'], 'cover.jpg') ? mind_url('pub/' . $b['slug'] . '/cover.jpg') : '';
@@ -76,14 +123,14 @@ function mind_page_press(): void
                 . '<span><b>' . h($b['title']) . '</b>' . ((string)($b['subtitle'] ?? '') !== '' ? '<span class="src">' . h($b['subtitle']) . '</span><br>' : '')
                 . ($v ? '<span class="ver" style="margin-top:4px">' . h($v['label']) . '</span>' : '') . '</span></a>';
         }
-        echo '</div>';
+        echo '</div></section>';
     }
 
     if (!empty($p['faq'])) {
-        echo '<h2>よくある質問</h2><div class="hp-faq">';
+        echo '<section class="pr-sec"><p class="pr-kick">Q&amp;A</p><h2>よくある質問</h2><div class="hp-faq">';
         foreach ($p['faq'] as [$q, $a]) { echo '<details><summary>' . h($q) . '</summary><p>' . h($a) . '</p></details>'; }
-        echo '</div>';
+        echo '</div></section>';
     }
-    echo '<p class="src" style="margin:18px 0 0">発行: ' . h(mind_publisher_label()) . '</p></div>';
+    echo '<p class="pr-colophon">発行　' . h(mind_publisher_label()) . '</p></div>';
     mind_foot();
 }
