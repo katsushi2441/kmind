@@ -24,6 +24,10 @@ PROMPTS = {
     "shell": ("a cute glossy 3D open scallop seashell with a single glowing pearl inside, pastel pink and cream shell, "
               "the pearl shines with soft warm light, smooth toy-like render, centered, plain pure white background, "
               "minimal, kawaii 3D render, soft studio lighting"),
+    # 12/24 ユーザー「Kurage 出版の OGP に、貝を持ってる kurage キャラに出版を象徴する本を持たせて」
+    "book": ("a cute glossy 3D closed hardcover book standing slightly tilted, navy blue cover with a small gold emblem, "
+             "cream pages visible on the side, a red ribbon bookmark hanging out, smooth toy-like render, centered, "
+             "plain pure white background, minimal, kawaii 3D render, soft studio lighting"),
 }
 NEG = "text, watermark, multiple hearts, face, character, dark, shadow on background, frame, border, low quality, blurry"
 
