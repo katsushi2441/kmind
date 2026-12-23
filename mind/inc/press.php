@@ -27,6 +27,7 @@ const MIND_PRESS_CSS = '.pr{max-width:880px;margin:0 auto;padding:0 18px 30px;co
     . '.pr-pr h3{margin:6px 0 6px;font-size:20px;color:#14213d}.pr-pr p{margin:0;font-size:15.5px;line-height:1.9}'
     . '.pr-gi{font-size:16.5px;line-height:2;margin:0 0 14px}.pr-gen{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:0;border-top:2px solid #14213d}'
     . '.pr-g{padding:14px 16px 16px 0;border-bottom:1px solid #c9ccd3}.pr-g h3{margin:4px 0 6px;font-size:20px;color:#14213d}.pr-g p{margin:0;font-size:15.5px;line-height:1.9}.pr-g .pr-no{font-size:26px}'
+    . '.pr-effort{background:#14213d;color:#f5f1e8;padding:20px 22px;border-left:8px solid #c8102e}.pr-effort p{margin:0;font-size:17.5px;line-height:2;font-weight:600}'
     . '.pr-body p{font-size:16.5px;line-height:2;margin:0 0 12px}'
     . '.pr-quote{margin:34px 0 0;padding:26px 24px;background:#14213d;color:#f5f1e8;font-size:25px;font-weight:900;line-height:1.7;text-align:center}'
     . '.pr-quote cite{display:block;margin-top:10px;font-size:14px;font-style:normal;letter-spacing:.2em;color:#e9b4bc}'
@@ -101,6 +102,9 @@ function mind_page_press(): void
     }
     echo '</div></section>';
 
+    if (!empty($p['effort']['body'])) {   // 2026-12-24 利用者の言葉「AIを独占させない取り組みとして…」
+        echo '<section class="pr-sec"><p class="pr-kick">' . h((string)$p['effort']['kick']) . '</p><h2>' . h((string)$p['effort']['title']) . '</h2><div class="pr-effort"><p>' . h((string)$p['effort']['body']) . '</p></div></section>';
+    }
     if (!empty($p['genres']['items'])) {   // 2026-12-24 ユーザー「経営者・OSS・AI-IT・企業の事業とサービスを紹介する書籍を出版していくと書いて」
         echo '<section class="pr-sec"><p class="pr-kick">BOOKS WE PUBLISH</p><h2>' . h((string)$p['genres']['title']) . '</h2><p class="pr-gi">' . h((string)($p['genres']['intro'] ?? '')) . '</p><div class="pr-gen">';
         foreach (array_values($p['genres']['items']) as $i => [$t, $d]) { echo '<div class="pr-g"><span class="pr-no">' . sprintf('%02d', $i + 1) . '</span><h3>' . h($t) . '</h3><p>' . h($d) . '</p></div>'; }
