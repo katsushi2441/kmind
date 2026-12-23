@@ -15,6 +15,7 @@ const MIND_PRESS_CSS = '.pr{max-width:880px;margin:0 auto;padding:0 18px 30px;co
     . '.pr h1{margin:0 0 10px;font-size:50px;font-weight:900;line-height:1.15;letter-spacing:.02em;color:#14213d}'
     . '.pr-yomi{display:block;font-size:15px;font-weight:600;letter-spacing:.3em;color:#5a6577;margin-top:6px}'
     . '.pr-deck{margin:0 0 12px;font-size:22px;font-weight:600;line-height:1.7;color:#14213d}'
+    . '.pr-define{margin:0 0 14px;font-size:15.5px;line-height:1.9;background:#fff;border-left:4px solid #0a8f85;padding:10px 14px}'
     . '.pr-fig{margin:0 0 18px}.pr-fig img{display:block;width:100%;height:auto;border-radius:2px}'
     . '.pr-fig figcaption{font-size:13px;color:#5a6577;margin-top:6px;padding-left:10px;border-left:3px solid #c8102e}'
     . '.pr-lead p{font-size:17px;line-height:2;margin:0 0 12px}.pr-lead p:first-child:first-letter{font-family:"Noto Serif JP",serif;font-size:44px;float:left;line-height:1;margin:6px 8px 0 0;color:#14213d;font-weight:900}'
@@ -56,12 +57,19 @@ function mind_page_press(): void
     $p = mind_press();
     if (!$p) { mind_nocache(); mind_deny(404, 'ページが見つかりません', 'このページは見つかりません。'); return; }
     $canon = mind_abs($p['slug']);
-    $img = mind_public_file('_press', 'ogp.png') ? mind_abs('pub/_press/ogp.png') : '';
+    $og = (string)($p['ogp'] ?? '');
+    $img = $og !== '' && is_file(dirname(__DIR__) . '/' . $og) ? mind_abs($og) . '?v=' . filemtime(dirname(__DIR__) . '/' . $og) : '';
     $faqLd = ['@type' => 'FAQPage', 'mainEntity' => array_map(fn($f) => ['@type' => 'Question', 'name' => $f[0], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f[1]]], $p['faq'] ?? [])];
-    $imprintLd = ['@type' => 'Organization', '@id' => $canon . '#imprint', 'name' => MIND_IMPRINT, 'alternateName' => (string)($p['reading'] ?? ''),
-                  'url' => $canon, 'description' => (string)$p['desc'], 'parentOrganization' => ['@id' => MIND_PUBLISHER_URL . '#org']];
+    // SEO・AEO・GEO（2026-12-24）: 出版社（Organization）＋このページ（AboutPage）。分野は knowsAbout、考え方は publishingPrinciples
+    $imprintLd = ['@type' => 'Organization', '@id' => $canon . '#imprint', 'name' => MIND_IMPRINT, 'alternateName' => array_values(array_filter([(string)($p['reading'] ?? ''), 'Kurage Press'])),
+                  'url' => $canon, 'description' => (string)($p['define'] ?? $p['desc']), 'parentOrganization' => ['@id' => MIND_PUBLISHER_URL . '#org'],
+                  'publishingPrinciples' => $canon, 'knowsAbout' => array_map(fn($g) => $g[0], $p['genres']['items'] ?? []),
+                  'slogan' => (string)($p['quote'] ?? '')] + ($img !== '' ? ['image' => $img] : []);
+    $pageLd = ['@type' => 'AboutPage', '@id' => $canon . '#page', 'url' => $canon, 'name' => (string)$p['title'], 'description' => (string)$p['desc'], 'inLanguage' => 'ja',
+               'isPartOf' => ['@id' => mind_abs('') . '#site'], 'about' => ['@id' => $canon . '#imprint'], 'mainEntity' => ['@id' => $canon . '#imprint'],
+               'dateModified' => date('c', (int)filemtime(__DIR__ . '/press.json'))] + ($img !== '' ? ['primaryImageOfPage' => $img] : []);
     $opt = ['desc' => $p['desc'], 'canonical' => $canon, 'jsonld' => ['@context' => 'https://schema.org', '@graph' => [
-        mind_org_ld(), mind_site_ld(), $imprintLd, $faqLd, mind_crumb_ld([[MIND_NAME, mind_abs('')], [MIND_IMPRINT, $canon]])]]];
+        mind_org_ld(), mind_site_ld(), $imprintLd, $pageLd, $faqLd, mind_crumb_ld([[MIND_NAME, mind_abs('')], [MIND_IMPRINT, $canon]])]]];
     if ($img !== '') { $opt['image'] = $img; }
     mind_head($p['title'], $opt);
     // 2026-12-24 ユーザー「週刊ダイヤモンドとか、経営に関するメディアっぽいデザインにして」: 経営誌の誌面（明朝の見出し・紺と朱・章番号・引用・挿絵）
@@ -77,8 +85,9 @@ function mind_page_press(): void
     echo '<header class="pr-head"><p class="pr-eyebrow">出版社のご紹介</p>'
         . '<h1>' . h((string)$p['h1']) . ((string)($p['reading'] ?? '') !== '' ? '<span class="pr-yomi">' . h($p['reading']) . '</span>' : '') . '</h1>'
         . '<p class="pr-deck">' . h((string)($p['quote'] ?? '')) . '</p>'
+        . ((string)($p['define'] ?? '') !== '' ? '<p class="pr-define">' . h((string)$p['define']) . '</p>' : '')
         . '<div class="mshare"><a target="_blank" rel="noopener" href="https://x.com/intent/post?text=' . rawurlencode($shareT) . '&amp;url=' . rawurlencode($canon) . '">X で共有</a>'
-        . '<button type="button" class="mdcopy" data-t="' . h($shareT . "\n" . $canon) . '">紹介文とリンクをコピー</button></div></header>';
+        . '<button type="button" class="mdcopy" data-t="' . h($shareT . "\n" . $canon) . '">紹介文と URL をコピー</button></div></header>';
     if ($has((string)($p['hero']['img'] ?? ''))) {
         echo '<figure class="pr-fig pr-hero-fig"><img src="' . h($im($p['hero']['img'])) . '" width="1200" height="800" alt="' . h((string)$p['hero']['cap']) . '"><figcaption>' . h((string)$p['hero']['cap']) . '</figcaption></figure>';
     }

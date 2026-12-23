@@ -799,7 +799,9 @@ function mind_crumb_ld(array $items): array
 
 function mind_foot(): void
 {
-    echo mind_footer_html() . '</body></html>';
+    // コピーのボタン（.mdcopy）はどのページでも動くようにここで1回つなぐ（2026-12-24 /mind/kurage-press で押しても何も起きなかった・二重につながないよう data-on で止める）
+    $js = '<script>(function(){document.querySelectorAll(".mdcopy").forEach(function(b){if(b.dataset.on)return;b.dataset.on=1;b.addEventListener("click",function(){navigator.clipboard.writeText(b.getAttribute("data-t")).then(function(){b.textContent="コピーしました";});});});})();</script>';
+    echo mind_footer_html() . $js . '</body></html>';
 }
 
 function mind_deny(int $code, string $title, string $msg, string $extra = ''): void
