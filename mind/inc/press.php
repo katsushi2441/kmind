@@ -32,6 +32,8 @@ const MIND_PRESS_CSS = '.pr{max-width:880px;margin:0 auto;padding:0 18px 30px;co
     . '.pr-vl li{counter-increment:v;position:relative;padding:12px 0 12px 54px;border-bottom:1px solid #d9d3c4;font-family:"Noto Serif JP","Hiragino Mincho ProN","Yu Mincho",serif;font-size:19px;font-weight:600;line-height:1.75;color:#14213d}'
     . '.pr-vl li:before{content:counter(v,decimal-leading-zero);position:absolute;left:0;top:10px;font-family:Georgia,serif;font-size:26px;font-weight:700;color:#c8102e}'
     . '.pr-vb{margin:0;font-size:16.5px;line-height:2;background:#f5f1e8;padding:14px 18px}'
+    . '.pr-wy{display:flex;gap:20px;align-items:flex-start}.pr-wy img{width:180px;height:auto;flex:0 0 auto;border-radius:50%;background:#eaf4f3}.pr-wy p{margin:0 0 12px;font-size:16.5px;line-height:2}'
+    . '@media (max-width:640px){.pr-wy{flex-direction:column;align-items:center}.pr-wy img{width:140px}}'
     . '.pr-body p{font-size:16.5px;line-height:2;margin:0 0 12px}'
     . '.pr-quote{margin:34px 0 0;padding:26px 24px;background:#14213d;color:#f5f1e8;font-size:25px;font-weight:900;line-height:1.7;text-align:center}'
     . '.pr-quote cite{display:block;margin-top:10px;font-size:14px;font-style:normal;letter-spacing:.2em;color:#e9b4bc}'
@@ -105,6 +107,13 @@ function mind_page_press(): void
         echo '<section class="pr-sec pr-vis"><p class="pr-kick">' . h((string)$vv['kick']) . '</p><h2>' . h((string)$vv['title']) . '</h2><ol class="pr-vl">';
         foreach ($vv['lines'] as $l) { echo '<li>' . h($l) . '</li>'; }
         echo '</ol>' . ((string)($vv['body'] ?? '') !== '' ? '<p class="pr-vb">' . h((string)$vv['body']) . '</p>' : '') . '</section>';
+    }
+    if (!empty($p['why']['paras'])) {   // 2026-12-24 利用者「Kurage には脳がないって話、名称、キャラクターが Kurage の理由…Kurage 出版のページにも書いて」（『AIで経営する』第12章と同じ話）
+        $wy = $p['why'];
+        echo '<section class="pr-sec pr-why"><p class="pr-kick">' . h((string)$wy['kick']) . '</p><h2>' . h((string)$wy['title']) . '</h2><div class="pr-wy">'
+            . ($has((string)($wy['img'] ?? '')) ? '<img src="' . h($im((string)$wy['img'])) . '" width="320" height="320" loading="lazy" alt="Kurage のキャラクター（クラゲ）">' : '') . '<div>';
+        foreach ($wy['paras'] as $x) { echo '<p>' . h($x) . '</p>'; }
+        echo '</div></div></section>';
     }
     echo '<section class="pr-sec"><p class="pr-kick">PHILOSOPHY</p><h2>' . h(MIND_IMPRINT) . ' の考え方</h2><div class="pr-3">';
     foreach (array_values($p['principles'] ?? []) as $i => [$t, $d]) {
