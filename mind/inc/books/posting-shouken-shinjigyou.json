@@ -77,7 +77,7 @@
   ],
   [
    "Kurage 商圏分析のデモ",
-   "https://kurage.exbridge.jp/kshoken.php"
+   "https://kurage.exbridge.jp/kshoken.php/"
   ],
   [
    "Kurage 出店・商圏AIチャットのデモ",
@@ -94,6 +94,14 @@
   [
    "シリーズ24冊目 広告代理店の新規事業の本",
    "https://www.exdirect.net/mind/koukoku-ai-kensaku-shinjigyou"
+  ],
+  [
+   "この本のもとになった記事：商圏分析から配布の報告までをつなぐシステムの設計（エクスブリッジのブログ）",
+   "https://exbridge.jp/vibeblog/2026-12-25-posting-shouken-shinjigyou-haifu-houkoku-sekkei.html"
+  ],
+  [
+   "X-Direct ブログ：ポスティング会社が始める商圏分析つき配布報告サービス",
+   "https://www.exdirect.net/guide/posting-shouken-shinjigyou"
   ],
   [
    "Kurage ポスティング記録のソースコード（GitHub）",
