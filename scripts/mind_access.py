@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Mind（www.exdirect.net/mind/）に来た人を、その日のアクセスログ（simpletrack）から数える（2026-12-22）。
 
-  /usr/bin/python3 scripts/mind_access.py [YYYY-MM-DD]   # 省くと今日（JST）
+  /usr/bin/python3 scripts/mind_access.py [YYYY-MM-DD ...]   # 省くと今日（JST）
 
 - ログは X-Direct と同じ heteml の web/exbridge_jp/exdirect/access-YYYY-MM.log を FTP で取り、outputs/ に置く。
 - 形式: 日時 | 訪問者ハッシュ | URL | リファラ | UA |
@@ -38,9 +38,15 @@ def fetch(month):
     e = env()
     # 認証は標準入力の curl 設定で渡す（引数に入れると、失敗したときのエラーに鍵が出る）
     cfg = f'user = "{e["FTP_USER"]}:{e["FTP_PASS"]}"\n'
-    r = subprocess.run(['curl', '-sS', '-K', '-', f"ftp://{e['FTP_HOST']}/web/exbridge_jp/exdirect/access-{month}.log", '-o', dst],
-                       input=cfg, text=True)
-    if r.returncode:
+    url = f"ftp://{e['FTP_HOST']}/web/exbridge_jp/exdirect/access-{month}.log"
+    # ログは追記だけなので、手元の続きから取る（丸ごと取ると、取得中に書き足されて curl 18 になる・2026-12-25）。
+    # それでも失敗したら続きをもう2回取り、だめなら最初から取り直す。
+    for resume in (True, True, True, False):
+        cmd = ['curl', '-sS', '-K', '-', url, '-o', dst] + (['-C', '-'] if resume and os.path.exists(dst) else [])
+        r = subprocess.run(cmd, input=cfg, text=True)
+        if r.returncode == 0:
+            break
+    else:
         sys.exit(f'アクセスログ access-{month}.log を取れませんでした（curl {r.returncode}）')
     return dst
 
@@ -69,10 +75,17 @@ def src(ref, url):
 
 
 def main():
-    day = sys.argv[1] if len(sys.argv) > 1 else datetime.date.today().isoformat()
-    if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', day):
-        sys.exit('使い方: mind_access.py [YYYY-MM-DD]（省略すると今日）')
-    path = fetch(day[:7])
+    days = sys.argv[1:] or [datetime.date.today().isoformat()]
+    if not all(re.fullmatch(r'\d{4}-\d{2}-\d{2}', d) for d in days):
+        sys.exit('使い方: mind_access.py [YYYY-MM-DD ...]（省略すると今日）')
+    paths = {m: fetch(m) for m in sorted({d[:7] for d in days})}
+    for i, day in enumerate(days):
+        if i:
+            print('\n' + '=' * 40)
+        report(day, paths[day[:7]])
+
+
+def report(day, path):
     people, pv = set(), 0
     first = {}   # 人ごとの、その日最初の /mind/ の着地（日時, URL, 参照元）
     pages = collections.Counter()
