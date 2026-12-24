@@ -1313,7 +1313,8 @@ function mind_read_hub_html(array $b, array $v, array $r): string
                 . mind_review_form_html($b, $v, $r);
         } else {
             $o .= '<div class="panel mhub-cta"><p style="margin:0 0 6px;font-weight:800">読んでみて、よかったら応援してください</p>'
-                . '<p style="margin:0 0 10px">' . h(mind_forever_text($v)) . '何口でも、何回でも応援できます。</p>'
+                . mind_support_why_html($v)
+                . '<p style="margin:10px 0 10px">' . h(mind_forever_text($v)) . '何口でも、何回でも応援できます。</p>'
                 . (mind_left_at_price($b) === 0 ? mind_limit_html($b) : mind_limit_html($b) . '<a class="btn buy" style="margin-top:10px" href="' . h(mind_url('buy/' . $slug)) . '">この本を応援して購入する（1口 ' . number_format((int)$b['price_yen']) . '円・税込）</a>') . '</div>'
                 . mind_feature_html($slug, 'h3')
                 . mind_benefits_html($b, $v, 'h3')
@@ -1364,6 +1365,15 @@ function mind_forever_text(?array $v): string
         return '購入すると、いまの' . $v['label'] . 'から、完全版（1.0版）が出たあとも、そのあとの改訂版も、追加の料金なしで、同じリンクからずっと読めます。';
     }
     return '購入すると、いまの' . ($v['label'] ?? '版') . 'も、このあとの改訂版も、追加の料金なしで、同じリンクからずっと読めます。';
+}
+/** なぜ応援するのか（2026-12-25 ユーザー「なんで応援しなきゃいけないのかわからない。この書籍をもっと良い書籍に改訂してもらいたいと応援したい気持ち。もっとわかるように」）。
+ * 全部の本の紹介ページの買う欄と、読むページの応援の欄で同じものを出す。順番の約束（応援の多い本から先に、など）は書かない */
+function mind_support_why_html(?array $v): string
+{
+    $draft = $v && (int)$v['is_draft'] === 1;
+    return '<p class="mwhy" style="margin:10px 0 0;font-size:14.5px"><b>' . ($draft ? 'この本は、まだ書いている途中の下書きの版です。' : 'この本は、出したあとも改訂を続けます。') . '</b><br>'
+        . '応援して購入していただくことが、この本を' . ($draft ? '完全版へ、' : '') . 'さらに良い本へと改訂していく力になります。'
+        . 'いただいた応援を力に、資料を確かめ直し、章を書き足し、読んだ方の声を取り入れて、版を上げていきます。</p>';
 }
 /** 誰でも見てよい本の画像（表紙・OGP）。data/books/<slug>/public/ に置いたもの、無ければ表紙は版の images/cover.jpg */
 function mind_public_file(string $slug, string $name): ?string
@@ -1471,9 +1481,10 @@ function mind_page_book(string $slug, bool $asHome = false): void
     // 右: 買う
     echo '<div class="bk-buy"><p class="price" style="margin:0">' . number_format((int)$b['price_yen']) . '円<small>（税込）</small></p>'
         . mind_limit_html($b)
+        . mind_support_why_html($v)
         . '<p style="margin:6px 0 12px;font-size:14.5px">' . h(mind_forever_text($v)) . '</p>'
         . mind_buy_button($b, $draft ? '応援して購入する' : '購入する')
-        . '<p class="src" style="margin:8px 0 0">何口でも、何回でも応援できます。応援のたびに「応援証明書」をお出しします。</p>';
+        . '<p class="src" style="margin:8px 0 0">何口でも、何回でも応援できます。この本をもっと良くしてほしいと思ったら、もう一口どうぞ。応援のたびに「応援証明書」をお出しします。</p>';
     // 2026-12-17 ユーザー指示「招待を申し込むボタン、ちょっと非表示にして」: ボタンだけ隠す（invite_open は触らない＝送った招待のリンクは読める）。戻すときはここから外す
     $inviteOk = $draft && mind_invite_open($b) && !in_array($slug, ['ai-kiban'], true);
     if ($inviteOk) {
