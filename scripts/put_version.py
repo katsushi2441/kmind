@@ -21,8 +21,11 @@ data/books/<slug>/<version>/（index.html・images/）に置いて、版を登�
   - 画像は本文が使っている images/<名前> だけを写す（読むページが /mind/read/<slug>/img/<名前>?k=… に書き換えて出す）。
   - 本文に残ってはいけないもの（script・iframe・form・on〜= の属性・javascript:・下書きの公開ページの名前）があれば止める。
 data/ は Git に入れない（本の中身は有料）。
+
+本番（--ftp）の決まり: 新しい本は必ず 0.5版から。買われるまでは、中身を直しても 0.5版のまま置き直す
+（0.5版以外は止まる。OSS 日本語キットの本と --final は別）。版を上げるのは、買った人がいる本だけ。
 """
-import argparse, ftplib, hashlib, html, io, os, re, shutil, sys
+import argparse, ftplib, hashlib, html, io, json, os, re, shutil, sys
 from pathlib import Path
 from _common import LOCAL_DATA, SITE, local_call, api_call
 
@@ -131,6 +134,17 @@ for name in imgs:
     files["images/" + name] = (src / "images" / name).read_bytes()
 book_payload = {"action": "book", "slug": a.book, "title": a.title, "price_yen": a.price} if a.title else None
 ver_payload = {"action": "version", "book": a.book, "version": a.version, "label": a.label, "is_draft": not a.final, "published_at": a.published_at}
+
+START_VERSION = "0.5"   # 本番の新しい本は必ずここから。買われるまで版を上げない（2026-12-24 ユーザー指示）
+if a.ftp and a.go and not a.final:
+    meta = Path(__file__).resolve().parent.parent / "mind/inc/books" / f"{a.book}.json"
+    oss = meta.is_file() and json.loads(meta.read_text(encoding="utf-8")).get("group") == "low"   # OSS 日本語キットの本は 0.9版
+    if not oss and (a.version != START_VERSION or a.label != f"下書き {START_VERSION}版"):
+        res = api_call(a.api, {"action": "sold", "book": a.book})
+        if not res.get("ok"):
+            sys.exit(f"止める: 売れた件数を確かめられない（{res.get('error')}）")
+        if res["sold"] == 0:
+            sys.exit(f"止める: {a.book} はまだ買われていない。買われるまでは --version {START_VERSION} --label \"下書き {START_VERSION}版\" のまま、中身だけを置き直す")
 
 if a.ftp:
     dest = f"{FTP_DATA}/books/{a.book}/{a.version}"

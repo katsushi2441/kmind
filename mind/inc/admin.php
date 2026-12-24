@@ -103,6 +103,11 @@ function mind_api_dispatch(array $in): array
             $on = !isset($in['on']) || !empty($in['on']);
             mind_db()->prepare('UPDATE readers SET epub_ok=? WHERE id=?')->execute([$on ? 1 : 0, (int)$r['id']]);
             return ['ok' => true, 'no' => mind_reader_no($r), 'kind' => $r['kind'], 'epub_ok' => $on, 'epub_url' => $on || $r['kind'] === 'purchase' ? mind_abs('epub/' . $r['book_slug']) . '?k=' . $r['token'] : null];
+        case 'sold':     // 売れた件数（put_version.py が、買われていない本の版を上げないために見る）
+            $b = mind_book((string)($in['book'] ?? ''));
+            $st = mind_db()->prepare('SELECT COUNT(*) FROM purchases WHERE book_slug=?');
+            $st->execute([(string)($in['book'] ?? '')]);
+            return ['ok' => true, 'exists' => $b !== null, 'sold' => (int)$st->fetchColumn()];
         case 'version':
             $v = mind_version_add((string)($in['book'] ?? ''), (string)($in['version'] ?? ''), (string)($in['label'] ?? ''),
                 !empty($in['is_draft']), (string)($in['published_at'] ?? ''));
@@ -133,7 +138,7 @@ function mind_api_dispatch(array $in): array
             return mind_version_notify((string)($in['book'] ?? ''), (string)($in['version'] ?? ''), (string)($in['notes'] ?? ''),
                 (string)($in['who'] ?? 'purchase'), !empty($in['send']), $mark, (int)($in['limit'] ?? 20));
     }
-    return ['ok' => false, 'error' => 'action は invite・book・version・mcp・epub・notes・notify のどれか'];
+    return ['ok' => false, 'error' => 'action は invite・book・sold・version・mcp・epub・notes・notify のどれか'];
 }
 
 /* ------------------------------------------------------------------
