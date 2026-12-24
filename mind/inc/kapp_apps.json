@@ -31,6 +31,10 @@
   "name": "最低賃金の人件費計算と業務改善助成金の目安を自社サイトに——時給の一覧から計算・PHP1ファイル（Kurage 最低賃金・賃上げ助成金チェック）",
   "support": true
  },
+ "0e723e981c922df6": {
+  "name": "Kurage LINE CRM",
+  "support": true
+ },
  "0ef9191df8969b56": {
   "name": "来店アンケートをQRコードで——4か国語・低い評価はすぐメール・集計とAIまとめ・口コミへの返信の下書き・PHP1ファイル（Kurage お客様アンケート）",
   "support": true
@@ -102,6 +106,10 @@
  "302ada8100bb954f": {
   "name": "動物病院の電子カルテ OpenVPM 日本語版 導入キット",
   "support": false
+ },
+ "362c94ab4e1384f2": {
+  "name": "予約管理システムをオンプレミスで（Kurage 予約・受付 kreserve）",
+  "support": true
  },
  "38cdb7bf9e3504b9": {
   "name": "紙の書類を検索できるPDFに — OCRmyPDF 日本語導入キット（請求書・契約書・FAX・縦書きの実測つき）",
