@@ -15,6 +15,14 @@
   "name": "Kurage 土砂災害ハザードマップ（住所から警戒区域を判定・オンプレミス）",
   "support": true
  },
+ "040964c27c153ec2": {
+  "name": "トビラフォン Cloud・PLAUD の文字起こしを毎朝AI分析。失注の理由・折り返し漏れ・現場の金額トラブルをLINEへ（Kurage 通話AI分析 kcallai）",
+  "support": true
+ },
+ "0931d2dfecffc022": {
+  "name": "テレアポ営業のCRM・SFAをオンプレミスで——架電リスト・続けて架電・再コール・アポで顧客・商談かんばん（Kurage テレアポCRM・SFA）",
+  "support": true
+ },
  "0ad3f1528024edcd": {
   "name": "Kurage 補助金ナビ（会社の条件から、いま出せる補助金と補助率・上限額・締切を引く・オンプレミス）",
   "support": true
