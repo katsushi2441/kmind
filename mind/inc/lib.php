@@ -646,6 +646,8 @@ const MIND_FOOT_CSS = '.mnav{background:#0f2a3a}.mnav .in{max-width:1080px;margi
     . '.mkit .k{margin:0 0 4px;font-size:12px;font-weight:800;letter-spacing:.08em;color:#0a8f85}.mkit h2{margin:0 0 8px;font-size:19px;line-height:1.45;border:0;padding:0}'
     . '.mkit p{margin:0 0 10px;line-height:1.85}.mkit .kn{font-weight:800;color:#12202f}'
     . '.mkit .b{display:inline-block;padding:10px 16px;border-radius:10px;border:2px solid #0a8f85;font-weight:800;text-decoration:none;max-width:100%}.mkit .b.p{background:#0a8f85;color:#fff}'
+    . '.mkit .kl{list-style:none;margin:0 0 4px;padding:0}.mkit .kl li{margin:0 0 12px}.mkit .kl .kn{margin:0 0 6px}.mkit .ks{display:inline-block;margin-left:4px;padding:1px 8px;border-radius:999px;background:#e9f6ee;border:1px solid #2f8f5b;color:#1f6b42;font-size:12.5px;font-weight:800;white-space:nowrap}'
+    . '.mkit .ksup{margin:6px 0 0;padding:12px 14px;background:#e9f6ee;border:2px solid #2f8f5b;border-radius:10px}.mkit .ksup p{margin:0 0 6px}.mkit .ksup p:last-child{margin:0}'
     . '.mcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 24px;margin:0 0 18px}'
     . '.mcols h3{font-size:14px;margin:0 0 4px;color:#0f7a6c}.mcols ul{list-style:none;margin:0;padding:0}.mcols li{margin:3px 0}.mcols a{color:#12202f}'
     . '.mco{border-top:1px solid #e3eaef;padding-top:14px;color:#3c4a55;font-size:13px}.mco b{color:#12202f}'
@@ -1180,37 +1182,90 @@ function mind_related_html(string $slug, string $ref): string
     foreach (mind_related_of($slug) as [$t, $u]) { $o .= '<li><a href="' . h(mind_ref($u, $ref)) . '">' . h($t) . '</a></li>'; }
     return $o . '</ul></div>';
 }
-/** その本のもとになったキット（関連記事のうち Kurage App Store の商品ページ）。無ければ null */
-function mind_kit_of(string $slug): ?array
+/** Kurage Mind-Store の商品（この本を出しているストアのシステム） */
+if (!defined('MIND_SELF_APP')) define('MIND_SELF_APP', '100bc9bedef07a29');
+/**
+ * Kurage App Store の商品の名前と、5時間以内の導入支援の対象か（inc/kapp_apps.json）。
+ * scripts/build_kapp_apps.py が商品ページの表示（「この商品は対象です。」）から書き出す。こちらで値段から計算しない
+ */
+function mind_kapp_apps(): array
 {
-    foreach (mind_related_of($slug) as [$t, $u]) {
-        if (preg_match('#^https://kappstore\.exbridge\.jp/app\.php\?id=[0-9a-f]{16}$#', (string)$u)) {
-            return [preg_replace('/（Kurage App Store）$/u', '', (string)$t), (string)$u];
-        }
-    }
-    return null;
+    static $c = null;
+    if ($c === null) { $f = __DIR__ . '/kapp_apps.json'; $c = is_file($f) ? (json_decode((string)file_get_contents($f), true) ?: []) : []; }
+    return $c;
 }
 /**
- * 本の紹介ページから、もとになったキットの商品ページへ案内する枠。2026-12-15 ユーザー
+ * その本の関連にある Kurage App Store の商品ページを全部（2026-12-25 ユーザー「mind の書籍ページから対象の kappstore の商品ページにリンクしてる？」
+ * → 1つ目だけでなく全部並べる）。[['name' => 名前, 'url' => URL, 'id' => 商品の id, 'support' => 導入支援の対象か], …]。同じ商品は1回だけ
+ */
+function mind_kits_of(string $slug): array
+{
+    $o = []; $apps = mind_kapp_apps();
+    foreach (mind_related_of($slug) as [$t, $u]) {
+        if (preg_match('#^https://kappstore\.exbridge\.jp/app\.php\?id=([0-9a-f]{16})$#', (string)$u, $m) && !isset($o[$m[1]])) {
+            $o[$m[1]] = ['name' => preg_replace('/（Kurage App Store）$/u', '', (string)$t), 'url' => (string)$u, 'id' => $m[1], 'support' => !empty($apps[$m[1]]['support'])];
+        }
+    }
+    return array_values($o);
+}
+/** その本のもとになったキット（関連のうち Kurage App Store の商品ページの1つ目）。無ければ null */
+function mind_kit_of(string $slug): ?array
+{
+    $k = mind_kits_of($slug);
+    return $k ? [$k[0]['name'], $k[0]['url']] : null;
+}
+/**
+ * 枠の言葉。商品の種類で決める（本ごとの例外は持たない）。
+ *  self = 関連の商品が Kurage Mind-Store だけ（人物・時事の本など。本の中身はそのシステムの入れ方ではない）
+ *  kit  = 1つ目の商品が日本語導入キット
+ *  sys  = 自社のシステム
+ */
+function mind_kit_kind(array $kits): string
+{
+    $other = array_filter($kits, fn($k) => $k['id'] !== MIND_SELF_APP);
+    if (!$other) { return 'self'; }
+    return mind_kit_is_kit($kits[0]['name']) ? 'kit' : 'sys';
+}
+/**
+ * 本の紹介ページから、Kurage App Store の商品ページへ案内する枠。2026-12-15 ユーザー
  * 「各OSSの電子書籍の商品ページからも、各OSSのキットのkappstoreのページへ誘導するようにしよう」。値段は書かない（kappstore で変わる）
+ * 2026-12-25 ユーザー「kappstore で購入すれば10万円以上の商品には5時間以内の導入支援をすることになっているので、それをアピールしたい」
+ * → 対象の商品に印を付け、対象が1つでもあれば導入支援の案内を出す
  */
 function mind_kit_html(string $slug): string
 {
-    $k = mind_kit_of($slug);
-    if (!$k) { return ''; }
-    if (mind_kit_is_kit($k[0])) {
-        return '<section class="mkit" id="kit"><div class="tx"><p class="k">日本語導入キット（Kurage App Store）</p>'
-            . '<h2>この本のもとになった、日本語導入キット</h2>'
-            . '<p>この本は、導入の手順と使い方の解説です。キットは、当社が実機で確かめた版に合わせた設定ファイル・スクリプト・ひな形などの一式で、Kurage App Store で販売しています。本で流れをつかみ、キットを使って御社のサーバーに入れていけます。</p>'
-            . '<p class="kn">' . h($k[0]) . '</p>'
-            . '<a class="b p" href="' . h(mind_ref($k[1], 'mind-kit-' . $slug)) . '">キットのページを見る（Kurage App Store）</a></div></section>';
+    $kits = mind_kits_of($slug);
+    if (!$kits) { return ''; }
+    $kind = mind_kit_kind($kits);
+    $many = count($kits) > 1;
+    if ($kind === 'kit') {
+        $k = '日本語導入キット（Kurage App Store）'; $h = 'この本のもとになった、日本語導入キット';
+        $p = 'この本は、導入の手順と使い方の解説です。キットは、当社が実機で確かめた版に合わせた設定ファイル・スクリプト・ひな形などの一式で、Kurage App Store で販売しています。本で流れをつかみ、キットを使って御社のサーバーに入れていけます。';
+        $btn = 'キットのページを見る';
+    } elseif ($kind === 'self') {
+        $k = 'この本を出しているシステム（Kurage App Store）'; $h = 'この本を出しているストアのシステム';
+        $p = 'この本は、下書きの版から読者と一緒に書き進めています。この出し方ができるストアのシステムを、Kurage App Store で販売しています。御社のサーバーに置いて、自社の本や資料を同じ形で出せます。';
+        $btn = 'システムのページを見る';
+    } else {
+        // 自社のシステムの本。キットではないので「日本語導入キット」と書かない（2026-12-15）
+        $k = 'この本で紹介しているシステム（Kurage App Store）'; $h = 'この本で紹介しているシステム';
+        $p = 'この本で紹介しているシステムは、プログラムと導入の手順一式を Kurage App Store で販売しています。御社のサーバーに置いて使えます。';
+        $btn = 'システムのページを見る';
     }
-    // 自社のシステムの本（ai-ec・kaimail・web-unyo・jpycpay）。キットではないので「日本語導入キット」と書かない（2026-12-15）
-    return '<section class="mkit" id="kit"><div class="tx"><p class="k">この本で使うシステム（Kurage App Store）</p>'
-        . '<h2>この本で入れるシステム</h2>'
-        . '<p>この本は、考え方と、入れる手順・確かめ方・毎日の回し方の解説です。システムのプログラムと導入の手順一式は、Kurage App Store で販売しています。本で流れをつかみ、システムを御社のサーバーに入れていけます。</p>'
-        . '<p class="kn">' . h($k[0]) . '</p>'
-        . '<a class="b p" href="' . h(mind_ref($k[1], 'mind-kit-' . $slug)) . '">システムのページを見る（Kurage App Store）</a></div></section>';
+    $o = '<section class="mkit" id="kit"><div class="tx"><p class="k">' . h($k) . '</p><h2>' . h($h) . '</h2><p>' . h($p) . '</p><ul class="kl">';
+    $sup = false;
+    foreach ($kits as $x) {
+        $sup = $sup || $x['support'];
+        $o .= '<li><p class="kn">' . h($x['name']) . ($x['support'] ? ' <span class="ks">🤝 5時間以内の導入支援つき</span>' : '') . '</p>'
+            . '<a class="b' . ($many ? '' : ' p') . '" href="' . h(mind_ref($x['url'], 'mind-kit-' . $slug)) . '">' . h($btn) . '（Kurage App Store）</a></li>';
+    }
+    $o .= '</ul>';
+    if ($sup) {
+        $o .= '<div class="ksup"><p><b>🤝 Kurage App Store で税別10万円以上の商品をご購入の場合、5時間以内の導入支援・カスタマイズサポート（リモート）が付きます。</b></p>'
+            . '<p>御社サーバーへの設置・初期設定・自社の業務に合わせた小さな変更を、当社のエンジニアが画面を共有しながら一緒に進めます。'
+            . ($many ? '上の印の付いた商品が対象です。' : 'この商品は対象です。') . '</p></div>';
+    }
+    return $o . '</div></section>';
 }
 /** 関連の商品が日本語導入キットか（名前に「キット」がある） */
 function mind_kit_is_kit(string $name): bool
@@ -1220,9 +1275,11 @@ function mind_kit_is_kit(string $name): bool
 /** 買う欄の下の小さな案内（キットの枠へ飛ぶ） */
 function mind_kit_link(string $slug): string
 {
-    $k = mind_kit_of($slug);
-    if (!$k) { return ''; }
-    return '<p class="src" style="margin:6px 0 0"><a href="#kit">' . (mind_kit_is_kit($k[0]) ? 'この本のもとになった日本語導入キット' : 'この本で入れるシステム（Kurage App Store）') . '</a></p>';
+    $kits = mind_kits_of($slug);
+    if (!$kits) { return ''; }
+    $t = ['kit' => 'この本のもとになった日本語導入キット', 'self' => 'この本を出しているシステム（Kurage App Store）', 'sys' => 'この本で紹介しているシステム（Kurage App Store）'][mind_kit_kind($kits)];
+    $sup = false; foreach ($kits as $x) { $sup = $sup || $x['support']; }
+    return '<p class="src" style="margin:6px 0 0"><a href="#kit">' . $t . ($sup ? '・5時間以内の導入支援つき' : '') . '</a></p>';
 }
 function mind_author_html(string $ref): string
 {

@@ -1,0 +1,478 @@
+{
+ "00f96a025e51574d": {
+  "name": "Kurage 防災判定セット（洪水・土砂・津波・避難所）",
+  "support": true
+ },
+ "01d71e3bd7f717a8": {
+  "name": "Kurage 重説 災害項目チェック（宅建業者向け・名古屋対応）",
+  "support": true
+ },
+ "025aa9bee5dd411e": {
+  "name": "Alaveteli 日本語導入キット（情報公開請求の請求と回答を公開するプラットフォームを自前で・Docker編）",
+  "support": false
+ },
+ "02b945f9c87c9d86": {
+  "name": "Kurage 土砂災害ハザードマップ（住所から警戒区域を判定・オンプレミス）",
+  "support": true
+ },
+ "0ad3f1528024edcd": {
+  "name": "Kurage 補助金ナビ（会社の条件から、いま出せる補助金と補助率・上限額・締切を引く・オンプレミス）",
+  "support": true
+ },
+ "0b560e1299f406a5": {
+  "name": "Kurage 要介護認定ナビ（認定調査で聞かれる55問を選択肢・定義・選択基準つきで・区分の境目は省令の条文・要介護度は判定しない・全国1,912市区町村・PHP1ファイル＋SQLite）",
+  "support": true
+ },
+ "0bb3640c5a9b243d": {
+  "name": "研究・教育用の DICOM ビューアを自社サーバーに — OHIF Viewer＋Orthanc 日本語導入キット（公開データの CT・MRI のサンプル付き）",
+  "support": false
+ },
+ "0c438fde80e5c346": {
+  "name": "最低賃金の人件費計算と業務改善助成金の目安を自社サイトに——時給の一覧から計算・PHP1ファイル（Kurage 最低賃金・賃上げ助成金チェック）",
+  "support": true
+ },
+ "0ef9191df8969b56": {
+  "name": "来店アンケートをQRコードで——4か国語・低い評価はすぐメール・集計とAIまとめ・口コミへの返信の下書き・PHP1ファイル（Kurage お客様アンケート）",
+  "support": true
+ },
+ "100bc9bedef07a29": {
+  "name": "Kurage Mind-Store",
+  "support": true
+ },
+ "104c05db7779a709": {
+  "name": "ヘルプデスクを自社サーバーで持つ（LibreDesk 日本語導入キット・VPS編）",
+  "support": false
+ },
+ "105556250f6cfa8d": {
+  "name": "Excel の台帳を社内のWebデータベースに — NocoDB 日本語導入キット（顧客・案件・備品の台帳の型つき）",
+  "support": false
+ },
+ "11e7c1d9a83d1ca3": {
+  "name": "Krayin CRM 日本語導入キット（共有レンタルサーバー編）",
+  "support": false
+ },
+ "1364b33c7d1cde58": {
+  "name": "Planka日本語導入・運用キット",
+  "support": false
+ },
+ "162f155897390072": {
+  "name": "Kurage 避難所マップ（住所から避難所まで徒歩何分・災害種別対応・オンプレミス）",
+  "support": true
+ },
+ "1cc9b2d4ba1a853f": {
+  "name": "メール配信システムを自社サーバーで — listmonk 日本語導入キット（特定電子メール法の表示・配信停止の型つき）",
+  "support": false
+ },
+ "1e290ba90da9b3e9": {
+  "name": "TheyWorkForYou 日本語導入キット（国会会議録を日本語で全文検索できる議会透明化サイトを自前で・Docker編）",
+  "support": false
+ },
+ "2186dc017968081c": {
+  "name": "Simplenoteの代わりをセルフホスト（Kurage Memo）",
+  "support": true
+ },
+ "224e141f77bd07a8": {
+  "name": "AIチャットボットをオンプレミスで（Kurage Light ChatBot）",
+  "support": true
+ },
+ "237974724fb41216": {
+  "name": "Kurage 制度ナビ（困りごと→使える制度・申請先・期限・必要書類・相談記録。議員事務所・相談窓口の道具・名古屋市版45制度同梱）",
+  "support": true
+ },
+ "23c57241bd8df841": {
+  "name": "Kurage 災害危険区域マップ",
+  "support": true
+ },
+ "29a282d66103f2b6": {
+  "name": "ホワイトボードを自社サーバーで — Excalidraw 日本語導入キット（共同編集・共有リンクを社内に・日本語100%）",
+  "support": false
+ },
+ "29d68e2c8bef5701": {
+  "name": "ブラウザから社内のPC・サーバーに接続 — Apache Guacamole 日本語導入キット（SSH・RDP・VNC・2段階認証・録画）",
+  "support": false
+ },
+ "2bdf59a8795a50e8": {
+  "name": "Kurage 訪問看護ナビ（訪問看護ステーションを名前・住所から引く。同名を住所で見分け、24時間・精神科の届出有無も・オンプレミス）",
+  "support": true
+ },
+ "2c8193abe130c90c": {
+  "name": "日本語の書類をpaperless-ngxで貯める（日本語導入・運用キット）",
+  "support": false
+ },
+ "302ada8100bb954f": {
+  "name": "動物病院の電子カルテ OpenVPM 日本語版 導入キット",
+  "support": false
+ },
+ "38cdb7bf9e3504b9": {
+  "name": "紙の書類を検索できるPDFに — OCRmyPDF 日本語導入キット（請求書・契約書・FAX・縦書きの実測つき）",
+  "support": false
+ },
+ "38ed38e789c77ec2": {
+  "name": "Kurage 放課後等デイサービスナビ（住所→近くの放課後等デイ・児童発達支援・定員つき・PHP1ファイル）",
+  "support": true
+ },
+ "3925790d5cdbe66e": {
+  "name": "取引先のインボイス登録と登記をまとめて照合する——国税庁の公表データで（Kurage 取引先チェック）",
+  "support": true
+ },
+ "40f14d8f914f4c29": {
+  "name": "輸送CO2排出量の算定と荷主への報告書をオンプレミスで（燃料法・燃費法・改良トンキロ法・積載率・荷待ち時間・運転日報のCSV Kurage 輸送CO2レポート）",
+  "support": true
+ },
+ "41a09acc163dcb7d": {
+  "name": "Kurage 洪水・内水ハザードマップ",
+  "support": true
+ },
+ "42866a2a798d09eb": {
+  "name": "取適法（旧 下請法）の対象判定と自己点検を自社サイトに——発注側・受注側の両方・PHP1ファイル（Kurage 取適法チェック）",
+  "support": true
+ },
+ "43950141618ddb02": {
+  "name": "予定表をスマホ・PCで同期する自前CalDAVサーバー（kcaldav）",
+  "support": true
+ },
+ "46e84150d5cf5968": {
+  "name": "分析データ管理システムをオンプレミスで（GC-MS・HPLC・SEM・EDSのデータを試料ごとに台帳へ Kurage 分析データ台帳）",
+  "support": true
+ },
+ "4833890acd97c349": {
+  "name": "AI に部品の3Dを作らせる — Sculta 日本語導入キット（CAD 用の STEP・日本語の刻印・社内で安全に）",
+  "support": false
+ },
+ "488e3b290d0db8a9": {
+  "name": "選挙ポスター掲示板マップ",
+  "support": true
+ },
+ "495b5aca4ee119db": {
+  "name": "BillionMail 日本語導入キット（VPS編）",
+  "support": false
+ },
+ "4bb2a5775eaad593": {
+  "name": "Kurage 都市計画ナビ（住所から用途地域・建ぺい率・容積率・市街化調整区域を引く・全国1,377市区町村・AIチャットとMCP対応・PHP1ファイル＋SQLite）",
+  "support": true
+ },
+ "4e11d4bac1238272": {
+  "name": "特殊健康診断・作業環境測定の台帳をオンプレミスで（有機溶剤・特化物の健診期限・個人票・第3管理区分 Kurage 特殊健診・作業環境測定台帳）",
+  "support": true
+ },
+ "4f7c71e530006ec5": {
+  "name": "ONLYOFFICE 日本語導入キット",
+  "support": false
+ },
+ "51649180bea0fd57": {
+  "name": "Kurage 地震ハザードマップ（名古屋版）",
+  "support": true
+ },
+ "51f488425be3698a": {
+  "name": "太陽光発電の保守点検・O&M管理システムをオンプレミスで（点検報告書の印刷・発電量の前年同月比・保証とFIT/FIPの期限・小規模事業用電気工作物の届出 Kurage 太陽光見守り台帳）",
+  "support": true
+ },
+ "53493d74a09cfd8c": {
+  "name": "広聴AIをAPIキーなしで動かす——意見データを外に出さない完全ローカル導入キット",
+  "support": false
+ },
+ "5447675118edd258": {
+  "name": "Kurage 国会トラッカー（テーマごとに、国会でだれが質問し政府が何と答えたかを集める・質疑カード・オンプレミス）",
+  "support": true
+ },
+ "57a78a88c6c3afa1": {
+  "name": "Kurage 歯科医院ナビ（住所→近くの歯科医院・診療時間と休診日つき・PHP1ファイル）",
+  "support": true
+ },
+ "57aebd041b7bab37": {
+  "name": "Kurage 介護事業所ナビ（住所→近くの特養・老健・デイ・訪問介護など17種別・定員つき・PHP1ファイル）",
+  "support": true
+ },
+ "5da3d8efae6ddd62": {
+  "name": "Kurage 給付金AIチャット",
+  "support": false
+ },
+ "5fa4d3eefd3be9c8": {
+  "name": "設備点検アプリをオンプレミスで（QRコードを撮って点検表を記録する Kurage 点検）",
+  "support": true
+ },
+ "6022426ba813b4a0": {
+  "name": "社内文書に答えるAIを自社サーバーで — AnythingLLM 日本語導入キット（ローカルLLM・Ollama・部署ごとの検索）",
+  "support": false
+ },
+ "60a6c07508d735ac": {
+  "name": "Kurage AfterCare Navi 身内が亡くなったあとの手続きナビ（死亡後の手続き48件を故人の状況で絞る・期限は法令の条文で裏取り・全国1,912市区町村・PHP1ファイル＋SQLite）",
+  "support": true
+ },
+ "698fb3cb191d531d": {
+  "name": "リモートデスクトップの中継を自社サーバーに — RustDesk 日本語導入キット（鍵の強制・社内配布・取引先への一時接続）",
+  "support": false
+ },
+ "6d0e2c491e4170da": {
+  "name": "FreeScout 日本語導入キット（共有レンタルサーバー編）",
+  "support": false
+ },
+ "6e3c38c7a92a5da8": {
+  "name": "ChatGPTなどのAIに自社が勧められているかを毎週記録。強化すべきキーワードの抽出とページの下書きまで（Kurage AI言及トラッカー kmention）",
+  "support": true
+ },
+ "6f9a79ead8041178": {
+  "name": "Kurage JPYC Pay",
+  "support": false
+ },
+ "719429354f079793": {
+  "name": "AIから安全にDBを操作させる。phpMyAdminより軽いPHP1ファイル（Kurage DB Agent）",
+  "support": true
+ },
+ "72da437104c8ba49": {
+  "name": "建物・設備の法定点検の台帳をオンプレミスで（定期調査・受水槽・消防設備・自家用電気工作物・定期自主検査 Kurage 法定点検台帳）",
+  "support": true
+ },
+ "7495b31ca104b483": {
+  "name": "Docmost日本語導入・運用キット",
+  "support": false
+ },
+ "754c7ddb5f1c8f26": {
+  "name": "Kurage Vibe-Cart（PHPだけで動くEC・AIで運用・MCP同梱）",
+  "support": true
+ },
+ "767ea5a2f7963f2a": {
+  "name": "Vikunja日本語導入・運用キット",
+  "support": false
+ },
+ "76a58695d76ba519": {
+  "name": "アスベスト事前調査の台帳をオンプレミスで（事前調査の記録・掲示・報告システムに入れる値・建設リサイクル法 Kurage 石綿事前調査台帳）",
+  "support": true
+ },
+ "76e4ae7b9b67a1e8": {
+  "name": "n8n 日本語導入キット",
+  "support": false
+ },
+ "790cee5b922df2e4": {
+  "name": "Kurage 就労継続支援ナビ（住所→近くの就労継続支援A型・B型事業所・定員つき・PHP1ファイル）",
+  "support": true
+ },
+ "7af2a50b580f8992": {
+  "name": "Kurage 補助金AIチャット",
+  "support": false
+ },
+ "7b586877e1095a2c": {
+  "name": "Dify 日本語導入キット",
+  "support": false
+ },
+ "7b8fb3726c5cdb02": {
+  "name": "工務店の住宅履歴をオンプレミスで（家のカルテ・定期点検とアフターメンテナンス・瑕疵担保10年・長期優良住宅の点検・お施主様と共有 Kurage 家のカルテ）",
+  "support": true
+ },
+ "7f9481c10a09b560": {
+  "name": "Docspell日本語導入・運用キット",
+  "support": false
+ },
+ "84de35117bbd29c1": {
+  "name": "産廃マニフェスト・委託契約書の台帳をオンプレミスで（返送期限・許可の期限・電子マニフェストのCSV・交付等状況報告書 Kurage 産廃 委託契約・マニフェスト台帳）",
+  "support": true
+ },
+ "85d96326308722b1": {
+  "name": "SEO・AEO・GEO診断とAIクローラー計測をまとめて（Kurage Track & GEO & SEO ktrackgeoseo）",
+  "support": true
+ },
+ "86b85a63bc426575": {
+  "name": "Kurage 津波浸水想定マップ（住所から浸水深を判定・海抜併記・オンプレミス）",
+  "support": true
+ },
+ "88acc4be142bd444": {
+  "name": "受発注システムをオンプレミスで——FAX・電話の注文を取引先のWEB注文に（Kurage Web Order）",
+  "support": true
+ },
+ "8a3d46a915b809f3": {
+  "name": "Kurage AI 問診カルテ（スマホの問診を院内のAIがカルテの下書きに・整体・鍼灸の施術記録にも）",
+  "support": true
+ },
+ "8adb859f30cb8cc5": {
+  "name": "英語PDFを社外に出さず日本語で読む（PDFMathTranslate 日本語導入・運用キット）",
+  "support": false
+ },
+ "8e76e53cf264cc1c": {
+  "name": "Kurage 施設検索（今日、個人で使える体育館・スポーツ施設を横断検索。地域PDF→条件検索で内製化・名古屋市版同梱）",
+  "support": true
+ },
+ "9a5b83640c786d9b": {
+  "name": "Kurage 介護相談AIチャット",
+  "support": false
+ },
+ "9d27eb0ebe2fc7e0": {
+  "name": "EspoCRM 日本語導入キット（共有レンタルサーバー編）",
+  "support": false
+ },
+ "9d2ee25623cc71c5": {
+  "name": "Kurage 出店・商圏AIチャット",
+  "support": true
+ },
+ "9dd7d5be638f9cb8": {
+  "name": "レンタルサーバーのホームページ改ざんを毎時見張る——置かれたPHP・書き換えられた.htaccess・日時を戻した改ざんを見つけてメール・自社の更新とは見分ける（Kurage Security Watch）",
+  "support": true
+ },
+ "a0b848a7a043d1ff": {
+  "name": "デザインの共有を自社サーバーで — Penpot 日本語導入キット（日本語の書体・取引先の招待・社外に出さない設定）",
+  "support": false
+ },
+ "a2ddb1f2961a74d8": {
+  "name": "Kurage 被災者支援ナビ（被災後に使える国の支援制度を状況から引く・約100制度・罹災証明書の案内・AIチャット対応・PHP1ファイル）",
+  "support": true
+ },
+ "a2f1706ca3edff6b": {
+  "name": "不登校の居場所・フリースクールの一覧を自治体や団体のサイトに——4種類の違いが分かる・住所から近い順・PHP1ファイル（Kurage 不登校の居場所ナビ）",
+  "support": true
+ },
+ "a3b60acb11b65f47": {
+  "name": "Decap CMS 日本語導入キット（GitHub Pages＋PHP中継編）",
+  "support": false
+ },
+ "a5109169d3b23989": {
+  "name": "Appsmith 日本語導入・運用キット（初回起動の破損からの復旧つき）",
+  "support": false
+ },
+ "a5ac4b9f1fdb6d19": {
+  "name": "商圏分析を自社サーバーで——住所ひとつで徒歩圏の人口・世帯・事業所（Kurage 商圏分析）",
+  "support": true
+ },
+ "a8d933a8f532fe88": {
+  "name": "Kurage 製品パスポート（製品1個ごとの NFT 証明書で真贋と持ち主を記録・QR で照会・財布がなくてもメールで受け取り）",
+  "support": true
+ },
+ "a96e95e176b48800": {
+  "name": "ホームページの守りをURLだけで診断——https・守りの設定・古いPHPやWordPress・入力欄を重い順に・攻撃に近い検査はしない（Kurage Security Check）",
+  "support": true
+ },
+ "aab2d76b795ae2f3": {
+  "name": "Kurage AI Mail",
+  "support": true
+ },
+ "ab68ca1cf490658b": {
+  "name": "見積り管理システムをオンプレミスで（見積から出荷まで誰待ちか分かる Kurage Order Desk）",
+  "support": true
+ },
+ "ad788d4ece251e08": {
+  "name": "社用車管理・アルコールチェック記録簿をオンプレミスで（車検・点検の期限・安全運転管理者の届出・取引先ごとの月次の報告 Kurage 社用車台帳）",
+  "support": true
+ },
+ "b34e36cfaad27a14": {
+  "name": "FixMyStreet 日本語導入キット（道路の穴・不法投棄の通報プラットフォームを自前で・Docker/VPS編）",
+  "support": false
+ },
+ "b3654ce58ec539b3": {
+  "name": "案件管理を自社サーバーで — Leantime 日本語導入・運用キット（部署→案件・マイルストーン・タイムシート）",
+  "support": false
+ },
+ "b81d730eb535b454": {
+  "name": "CodeAlmanac日本語導入・運用キット",
+  "support": false
+ },
+ "bb4980bad6219e25": {
+  "name": "会社に関係する制度変更のカレンダーを自社サイトに——施行日・国会の議論・やること・PHP1ファイル（Kurage 経営者の制度カレンダー）",
+  "support": true
+ },
+ "bf709cfc7b0bf51a": {
+  "name": "Kurage 障害者グループホームナビ（住所→近くのグループホーム・運営法人つき・PHP1ファイル）",
+  "support": true
+ },
+ "c0afc3190603bc2e": {
+  "name": "価格表・価格設定管理システム（メーカーの価格表で売価を点検する Kurage Price Book）",
+  "support": true
+ },
+ "c1864cba4ab726b0": {
+  "name": "kintone・サイボウズの代わりにオンプレミスのグループウェア（kvgwc）",
+  "support": true
+ },
+ "c2125a1850107084": {
+  "name": "PRTR届出の集計とWDSの作成をオンプレミスで（化管法の対象物質の照合と年間取扱量 Kurage PRTR・WDS 台帳）",
+  "support": true
+ },
+ "c36227d2b62b8517": {
+  "name": "Kurage 民泊できる場所チェック（住所から用途地域と民泊の上乗せ条例を引く・全国102,159面・条例は原文のまま・PHP1ファイル＋SQLite）",
+  "support": true
+ },
+ "c8a24775df796de6": {
+  "name": "建設業許可の更新期限を管理する——顧客の許可をまとめて・期限前に通知（Kurage 建設業許可 期限管理）",
+  "support": true
+ },
+ "c96057eb101e86e2": {
+  "name": "AIが集計して、確かめた数字だけを共有するBI — Kurage BI Base（MCP対応・PHPのレンタルサーバーで動く）",
+  "support": true
+ },
+ "cb0b3c587a75fc8a": {
+  "name": "ホームページの広告表現をURLだけで点検——No.1・最安・〇〇円〜・見積無料・設立前の実績・許可の表示を景品表示法と業種の決まりで（Kurage 広告表現チェック）",
+  "support": true
+ },
+ "cf0922731d0f12f3": {
+  "name": "AI手順書・業務マニュアルを版で管理（1行ずつの記録・AI対応 Kurage AI 手順書）",
+  "support": true
+ },
+ "cf817fdce13ee120": {
+  "name": "Kurage 防災AIチャット＋防災判定セット（警報・観測・避難・洪水・土砂・津波）",
+  "support": true
+ },
+ "d5227ad09ccf969e": {
+  "name": "申請・承認アプリ 自社サーバー構築キット（Budibase 日本語導入・運用）",
+  "support": false
+ },
+ "db3bf74ddbe29835": {
+  "name": "Excel台帳のWebデータベース化 Baserow日本語導入・運用キット",
+  "support": false
+ },
+ "dc1d61fd524e3b7d": {
+  "name": "外国人材の在留期限管理をオンプレミスで（特定技能の届出・定期面談・在留カード・取引先ごとの月次の報告 Kurage 在留管理台帳）",
+  "support": true
+ },
+ "dd868beae043026b": {
+  "name": "Kurage 議員発言ログ（国会会議録から、議員がいつ・どの会議で何を質問したかを引く・MCP同梱・オンプレミス）",
+  "support": true
+ },
+ "df2772d5a2620760": {
+  "name": "社内のパスワード管理を自社サーバーで — Vaultwarden 日本語導入キット（部署ごとの共有・退職時の手順・社内規程）",
+  "support": false
+ },
+ "df2e650ed0c59bae": {
+  "name": "問い合わせ管理を自社サーバーで — Zammad 日本語導入キット（部署・自動返信・SLAの設計表つき）",
+  "support": false
+ },
+ "ed5566c3e6973f3f": {
+  "name": "化学物質管理者の台帳をオンプレミスで（SDS管理・リスクアセスメントの記録 Kurage 化学物質管理台帳）",
+  "support": true
+ },
+ "ef52a62e1c6bbe7a": {
+  "name": "AI-OCRで注文書・手書きFAXを読んで受注登録（Kurage OCR Work）",
+  "support": true
+ },
+ "f2853d368ddf8e57": {
+  "name": "Kurage 学童保育ナビ（住所→その自治体の待機児童数・こども家庭庁の全国調査・PHP1ファイル）",
+  "support": true
+ },
+ "f2b31a618a2b66d9": {
+  "name": "バーコード照合システムをオンプレミスで（スマホで撮って登録番号と YES / NO を出す Kurage バーコード照合）",
+  "support": true
+ },
+ "f543c9cbd613871b": {
+  "name": "電子契約を自社サーバーで — DocuSeal 日本語導入キット（保育園・派遣・小売の契約書の型つき）",
+  "support": false
+ },
+ "f5b6e025d5205bc7": {
+  "name": "危険物の指定数量台帳をオンプレミスで（在庫と指定数量の倍数を保管場所ごとに計算 Kurage 危険物 指定数量台帳）",
+  "support": true
+ },
+ "f74f73a99a3ddebb": {
+  "name": "建設業の安全書類（グリーンファイル）をオンプレミスで（施工体制台帳・作業員名簿・再下請負通知書 Kurage 安全書類台帳）",
+  "support": true
+ },
+ "f7e259529a3df083": {
+  "name": "食品表示の作成システムをオンプレミスで（アレルゲン表示・栄養成分表示の計算・取引先の確認の版・カシューナッツの切り替え・HACCPの衛生管理の記録 Kurage 食品表示台帳）",
+  "support": true
+ },
+ "fdd4759d85933a71": {
+  "name": "保守チケット管理システムをオンプレミスで（時間チケットの販売・消し込み・残り時間の確認 Kurage Help）",
+  "support": true
+ },
+ "fe433e5061769cba": {
+  "name": "グループウェアをオンプレミスで——メッセージ・掲示板・施設予約・ToDo・ワークフロー・共有スケジュール（Kurage Vibe Groupware）",
+  "support": true
+ },
+ "ff4c2af55efb428a": {
+  "name": "なぜなぜ分析・是正処置報告書をオンプレミスで（不適合管理・特性要因図・FMEA・管理図 Kurage 是正処置・なぜなぜ分析台帳）",
+  "support": true
+ }
+}

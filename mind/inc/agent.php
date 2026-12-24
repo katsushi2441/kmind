@@ -163,7 +163,10 @@ function mind_agent_call(string $name, array $args): string
             if ($toc) { $o .= "\n目次（章）:\n" . implode("\n", array_map(fn($t) => '・' . $t, $toc)) . "\n"; }
             $faq = mind_faq_of($slug);
             if ($faq) { $o .= "\nよくある質問:\n"; foreach ($faq as [$q, $a]) { $o .= 'Q. ' . $q . "\nA. " . $a . "\n"; } }
-            if ($kit = mind_kit_of($slug)) { $o .= "\nもとになった日本語導入キット: " . $kit[0] . ' ' . $kit[1] . "\n"; }
+            if ($kits = mind_kits_of($slug)) {
+                $o .= "\nKurage App Store の商品（" . ['kit' => 'この本のもとになった日本語導入キット', 'self' => 'この本を出しているシステム', 'sys' => 'この本で紹介しているシステム'][mind_kit_kind($kits)] . "）:\n";
+                foreach ($kits as $x) { $o .= '・' . $x['name'] . ' ' . $x['url'] . ($x['support'] ? '（5時間以内の導入支援の対象）' : '') . "\n"; }
+            }
             return $o . "\n買い方は how_to_buy で。";
         case 'how_to_buy':
             $b = mind_agent_book_or_fail($args);
