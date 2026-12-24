@@ -46,5 +46,14 @@
    "購入のあとにお知らせする、あなた専用の URL を使います。Claude Code なら claude mcp add --transport http bouon-panel-book <あなた専用の URL> の1行で足せます。ChatGPT や Claude のアプリにも足せます。"
   ]
  ],
- "related": []
+ "related": [
+  [
+   "防音パネルの選び方｜吸音と遮音の違い・透過損失の試験結果の読み方・工場の騒音対策の進め方",
+   "https://exbridge.jp/vibeblog/2026-12-24-bouon-panel-kyuon-shaon-toukasonshitsu.html"
+  ],
+  [
+   "防音パネルの選び方｜工場の騒音対策を始める前に読む本と、愛知の三佳テックのアルミ軽量防音パネル",
+   "https://www.exdirect.net/guide/bouon-panel"
+  ]
+ ]
 }
