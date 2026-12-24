@@ -311,6 +311,10 @@
   "name": "Kurage 出店・商圏AIチャット",
   "support": true
  },
+ "9d437d749cb493a9": {
+  "name": "切り抜き動画をAIで自動作成（Kurage 切り抜き）",
+  "support": true
+ },
  "9dd7d5be638f9cb8": {
   "name": "レンタルサーバーのホームページ改ざんを毎時見張る——置かれたPHP・書き換えられた.htaccess・日時を戻した改ざんを見つけてメール・自社の更新とは見分ける（Kurage Security Watch）",
   "support": true
