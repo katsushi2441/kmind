@@ -50,6 +50,7 @@
 |---|---|
 | `MIND_SITE`・`MIND_BASE` | 公開の場所（例 `https://example.jp` と `/mind`） |
 | `MIND_NAME` | サイトの名前（既定は X-Direct Kurage Mind） |
+| `MIND_KANA` | 名前の読み。検索でカナ・かなでも見つかるように、題名・フッター・構造化データ・llms.txt に入れる（既定の名前のときだけ「クラゲ マインド」） |
 | `MIND_ADMIN_HASH` | 管理画面のパスワードの `password_hash()` |
 | `MIND_API_TOKEN` | 道具（invite.py・put_version.py・notify_version.py）から使う合言葉（24字以上） |
 | `MIND_STRIPE_SECRET` | Stripe の秘密鍵 |

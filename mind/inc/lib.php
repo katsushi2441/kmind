@@ -26,6 +26,11 @@ if (!defined('MIND_DATA')) { define('MIND_DATA', dirname(__DIR__) . '/data'); }
 if (!defined('MIND_BASE')) { define('MIND_BASE', '/mind'); }
 if (!defined('MIND_SITE')) { define('MIND_SITE', 'https://www.exdirect.net'); }
 if (!defined('MIND_NAME')) { define('MIND_NAME', 'X-Direct Kurage Mind'); }
+// 名前の読み（2026-12-25 ユーザー指示「クラゲ マインド・くらげ マインド で検索しても出るように」）。
+// 題名・説明文・トップ・全ページのフッター・構造化データ・llms.txt に使う。別の名前で使うときは空（config.php で define できる）
+if (!defined('MIND_KANA')) { define('MIND_KANA', MIND_NAME === 'X-Direct Kurage Mind' ? 'クラゲ マインド' : ''); }
+if (!defined('MIND_KANA_FULL')) { define('MIND_KANA_FULL', MIND_KANA !== '' ? 'エックスダイレクト ' . MIND_KANA : ''); }
+if (!defined('MIND_ALT_NAMES')) { define('MIND_ALT_NAMES', MIND_KANA !== '' ? ['Kurage Mind', 'クラゲ マインド', 'クラゲマインド', 'くらげ マインド', 'くらげマインド', MIND_KANA_FULL] : []); }
 if (!defined('MIND_ADMIN_HASH')) { define('MIND_ADMIN_HASH', ''); }
 if (!defined('MIND_API_TOKEN')) { define('MIND_API_TOKEN', ''); }
 if (!defined('MIND_MAIL_FROM')) { define('MIND_MAIL_FROM', 'info@exdirect.net'); }
@@ -684,7 +689,7 @@ function mind_footer_html(string $ref = 'mind-foot'): string
             . (MIND_GC_ON ? '<li><a href="' . h(mind_url('giftcard')) . '">' . h(MIND_NAME) . ' ギフト券</a></li>' : '')
             . '<li><a href="' . h(mind_url('help')) . '">' . h(MIND_NAME) . ' のご利用案内</a></li></ul></div></div>'
             . MIND_FOOTER_HTML
-            . '<div class="mlegal">' . h(MIND_NAME) . '（' . h(MIND_OPERATOR) . '）｜<a href="' . h(MIND_LEGAL_URL) . '">特定商取引法に基づく表示</a></div></div></footer>';
+            . '<div class="mlegal">' . h(MIND_NAME . (MIND_KANA !== '' ? '（' . MIND_KANA . '・くらげマインド）' : '')) . '　運営: ' . h(MIND_OPERATOR) . '｜<a href="' . h(MIND_LEGAL_URL) . '">特定商取引法に基づく表示</a></div></div></footer>';
     }
     return '<footer class="mf2"><div class="in">'
         . '<section class="mkiban" aria-label="AIシステム基盤の資料">'
@@ -709,7 +714,7 @@ function mind_footer_html(string $ref = 'mind-foot'): string
         . '</div>'
         . '<div class="mco"><b>株式会社エクスブリッジ</b>（EXBRIDGE, Inc.／法人番号 4180001056508）　愛知県名古屋市瑞穂区内浜町34-9 305　2004年4月設立　資本金1億250万円'
         . '　<a href="' . h(mind_ref('https://exbridge.jp/profile.html', $ref)) . '">会社概要</a>　<a href="' . h(mind_ref('https://exbridge.jp/contact.php', $ref)) . '">お問い合わせ</a>'
-        . '<div class="mlegal">' . h(MIND_NAME) . '（' . h(MIND_OPERATOR) . '）｜<a href="' . h(MIND_LEGAL_URL) . '">特定商取引法に基づく表示</a></div></div>'
+        . '<div class="mlegal">' . h(MIND_NAME . (MIND_KANA !== '' ? '（' . MIND_KANA . '・くらげマインド）' : '')) . '　運営: ' . h(MIND_OPERATOR) . '｜<a href="' . h(MIND_LEGAL_URL) . '">特定商取引法に基づく表示</a></div></div>'
         . '</div></footer>';
 }
 function mind_header_html(string $sub = 'Brainより価値が高いMind｜AIが読める電子書籍の制作を応援し活用する'): string
@@ -785,7 +790,7 @@ function mind_org_ld(): array
 }
 function mind_site_ld(): array
 {
-    return ['@type' => 'WebSite', '@id' => mind_abs('') . '#site', 'name' => MIND_NAME, 'url' => mind_abs(''), 'inLanguage' => 'ja',
+    return ['@type' => 'WebSite', '@id' => mind_abs('') . '#site', 'name' => MIND_NAME] + (MIND_ALT_NAMES ? ['alternateName' => MIND_ALT_NAMES] : []) + ['url' => mind_abs(''), 'inLanguage' => 'ja',
             'description' => 'AI が読める（MCP 対応）電子書籍のストア。書いている途中の下書きの版から購入して、作者の制作を応援できる。',
             'publisher' => ['@id' => MIND_PUBLISHER_URL . '#org']];
 }
@@ -950,9 +955,10 @@ function mind_page_home(): void
     // 2026-12-15 ユーザー「OGP画像、SEO,AEO,GEO対策して」: 題名を短く・サイトの OGP・運営者と本の一覧と FAQ の構造化データ・見える FAQ
     // 2026-12-16 ユーザー指示「両方に入れて」: 考え方（著者とファンで本を生み出す・何口でも何回でも・完成度とともに価格も上がる）を説明文にも
     // 2026-12-17 ユーザー指示「Brainより価値が高いMind を、検索結果に出るタイトルにも、できれば先頭に」
-    $desc = 'Brainより価値が高いMindを電子書籍で制作支援・販売するストアです。調べる・まとめるといった Brain の仕事は AI が安くしていきます。AI が持てない著者の Mind（思い）を、下書きの版から応援価格で何口でも何回でも購入して応援でき、完全版も改訂版も追加の料金なしで読めます。どの本も AI が読めて（MCP 対応）、Claude Code に読ませると本の手順を AI が一緒に進めます。';
+    $desc = 'Brainより価値が高いMindを電子書籍で制作支援・販売するストア' . (MIND_KANA !== '' ? '、Kurage Mind（' . MIND_KANA . '）' : '') . 'です。調べる・まとめるといった Brain の仕事は AI が安くしていきます。AI が持てない著者の Mind（思い）を、下書きの版から応援価格で何口でも何回でも購入して応援でき、完全版も改訂版も追加の料金なしで読めます。どの本も AI が読めて（MCP 対応）、Claude Code に読ませると本の手順を AI が一緒に進めます。';
     $faq = mind_home_faq($n, $books);
-    mind_head('Brainより価値が高いMind｜AIが読める電子書籍（MCP対応）｜' . MIND_NAME, [
+    mind_head('Brainより価値が高いMind｜AIが読める電子書籍（MCP対応）｜' . MIND_NAME . (MIND_KANA !== '' ? '（' . MIND_KANA . '）' : ''), [
+        'og_title' => 'Brainより価値が高いMind｜AIが読める電子書籍（MCP対応）｜' . MIND_NAME,
         'desc' => $desc,
         'canonical' => mind_abs(''),
         'jsonld' => ['@context' => 'https://schema.org', '@graph' => [
@@ -964,7 +970,7 @@ function mind_page_home(): void
         ]],
     ]);
     echo '<style>' . MIND_STORE_CSS . '</style><div class="wrap" style="max-width:1120px">'
-        . '<div class="mst-head"><div><h1><span class="mst-h1k">Brainより価値が高いMind</span>AIが読める電子書籍</h1><p class="mst-lead">どの本も AI が読めます（MCP 対応）。購入して Claude Code に読ませると、本に書いた手順を、AI が説明しながら一緒に進めます。</p>'
+        . '<div class="mst-head"><div><h1><span class="mst-h1k">Brainより価値が高いMind</span>AIが読める電子書籍</h1><p class="mst-lead">' . (MIND_KANA !== '' ? h(MIND_NAME . '（' . MIND_KANA_FULL . '）') . 'は、AI が読める電子書籍のストアです。' : '') . 'どの本も AI が読めます（MCP 対応）。購入して Claude Code に読ませると、本に書いた手順を、AI が説明しながら一緒に進めます。</p>'
         // 共有（2026-12-16 ユーザー指示「mindのトップにも、Xで共有や、タイトルと紹介文をコピーするボタンつけて」）
         . (function () {
             $u = mind_abs('');
@@ -1052,7 +1058,7 @@ function mind_page_llms(): void
     header('Cache-Control: public, max-age=3600');
     $books = mind_books(true);
     $books = mind_sort_books($books);
-    $o = '# ' . MIND_NAME . "\n\n"
+    $o = '# ' . MIND_NAME . (MIND_KANA !== '' ? '（' . MIND_KANA_FULL . '・くらげマインド）' : '') . "\n\n"
        . '> ' . MIND_PUBLISHER . '（名古屋市）が運営する、AI が読める（MCP 対応）電子書籍のストア。著者とファンの思いと力で、価値ある本を生み出す場所。書いている途中の下書きの版から購入して、作者の制作を応援できる。' . "\n\n"
        // 2026-12-16 ユーザー指示「llms.txt にも同じ考え方を入れて」（トップの「考え方」の欄・説明文・FAQ と同じ中身）
        . "## 考え方\n\n"
@@ -1102,6 +1108,7 @@ function mind_home_faq(int $n, array $books = []): array
     }
     return [
         [MIND_NAME . ' とは何ですか？', MIND_NAME . ' は、' . MIND_PUBLISHER . 'が運営する電子書籍のストアで、著者とファンの思いと力で、価値ある本を生み出す場所です。作者が書いている途中の本を下書きの版から公開し、本のコンセプトと下書きを見て応援したいと思った読者が、クラウドファンディングのように応援価格で購入して制作を支えます。応援は何口でも、何回でもでき、購入した方は完全版も改訂版も追加の料金なしで読めます。完成度が上がって本の価値が上がれば、応援価格も完成版の販売価格も上げていきます。いま ' . $n . ' 冊を公開していて、どの本も AI が読めます（MCP 対応）。'],
+        ...(MIND_KANA !== '' ? [['Kurage Mind は何と読みますか？', '「' . MIND_KANA . '」と読みます。「くらげマインド」と書かれることもありますが、同じストアです。正式な名前は ' . MIND_NAME . '（' . MIND_KANA_FULL . '）です。']] : []),
         ['「AIが読める電子書籍」とは、どういうものですか？', '購入した方には、その方専用の AI の入口（MCP の URL）をお渡しします。Claude Code や ChatGPT・Claude にコネクタとして足すと、AI が本の目次や本文を読み、検索して、本に書いた手順を説明しながら一緒に進めます。'],
         ['どんな本がありますか？', $kinds],
         ['下書きの版を買ったら、完全版は別に買うのですか？', 'いいえ。購入した方は、完全版（1.0版）が出たあとも、そのあとの改訂版も、追加の料金なしで同じリンクで読めます。'],

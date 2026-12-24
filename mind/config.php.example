@@ -31,6 +31,8 @@ define('MIND_API_TOKEN', '');
 
 // サイトの名前と、発行・運営する会社（証明書・EPUB・メールの署名・構造化データに出る）
 // define('MIND_NAME', 'Kurage Mind-Store');
+// 名前の読み（題名・フッター・構造化データに使う）。既定の名前のとき以外は空
+// define('MIND_KANA', 'クラゲ マインド');
 // define('MIND_PUBLISHER', '株式会社◯◯');
 // define('MIND_PUBLISHER_URL', 'https://example.jp/');
 // define('MIND_IMPRINT', '◯◯出版');   // 本の出版社として出すレーベル名（「◯◯出版（株式会社◯◯）」と出る）
