@@ -839,13 +839,18 @@ function mind_price_step(string $slug): void
 {
     $b = mind_book($slug);
     if (!$b || !mind_limit_applies($b)) { return; }
+    $step = defined('MIND_PRICE_STEP_YEN') ? (int)MIND_PRICE_STEP_YEN : 300;
     $next = (int)($b['next_price_yen'] ?? 0); $nl = (int)($b['next_price_limit'] ?? 0);
-    if ($next <= 0 || $nl <= 0) { return; }
+    // 次の価格を決めていない本も、売り切れたら MIND_PRICE_STEP_YEN 円上げて残り1本にする
+    // （2026-12-24 ユーザー「購入されたら自動で300円上がって残り1冊にするはずだよね？」。手順書は left=1 だけで next を入れておらず、bouon-panel が「次の価格は準備中」で止まった）
+    if ($next <= 0 || $nl <= 0) {
+        if ($step <= 0) { return; }
+        $next = (int)$b['price_yen'] + $step; $nl = 1;
+    }
     if ((int)$b['price_limit'] - mind_sold_at_price($b) > 0) { return; }
     $nb = $b; $nb['price_yen'] = $next;
     $limit = mind_sold_at_price($nb) + $nl;
     // 次の段も決めておく：同じ本数で、さらに MIND_PRICE_STEP_YEN 円上げる（2026-12-17 ユーザー「300円づつ上げよう」）
-    $step = defined('MIND_PRICE_STEP_YEN') ? (int)MIND_PRICE_STEP_YEN : 300;
     $after = $step > 0 ? $next + $step : 0;
     mind_db()->prepare('UPDATE books SET price_yen=?, price_limit=?, next_price_yen=?, next_price_limit=? WHERE slug=? AND price_yen=?')
         ->execute([$next, $limit, $after, $after > 0 ? $nl : 0, $slug, (int)$b['price_yen']]);
