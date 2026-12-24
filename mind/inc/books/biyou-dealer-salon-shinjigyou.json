@@ -94,6 +94,18 @@
   [
    "情報セキュリティの本",
    "https://www.exdirect.net/mind/joho-roei-security"
+  ],
+  [
+   "この本のもとになった記事：美容室の予約・アンケート・LINE を、つながず別々に置く設計（エクスブリッジのブログ）",
+   "https://exbridge.jp/vibeblog/2026-12-25-biyou-dealer-salon-shinjigyou-yoyaku-anketo-line-sekkei.html"
+  ],
+  [
+   "X-Direct ブログ：美容ディーラーが始めるサロンの予約とお客様の声の支援",
+   "https://www.exdirect.net/guide/biyou-dealer-salon-shinjigyou"
+  ],
+  [
+   "Kurage お客様アンケートのソースコード（GitHub・MIT）",
+   "https://github.com/katsushi2441/kanketo"
   ]
  ]
 }
