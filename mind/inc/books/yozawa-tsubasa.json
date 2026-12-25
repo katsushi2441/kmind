@@ -53,5 +53,11 @@
    "この本を AI に読ませるには？",
    "購入のあとにお知らせする、あなた専用の URL を使います。Claude Code なら claude mcp add --transport http yozawa-tsubasa-book <あなた専用の URL> の1行で足せます。ChatGPT や Claude のアプリにも足せます。"
   ]
- ]
+ ],
+ "subject": {
+  "names": [
+   "与沢翼"
+  ],
+  "consent": false
+ }
 }

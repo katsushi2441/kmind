@@ -174,6 +174,7 @@ function mind_page_press(): void
     }
 
     if (!empty($p['faq'])) {
+        echo '<section class="pr-sec">' . mind_subject_policy_html() . '</section>';
         echo '<section class="pr-sec"><p class="pr-kick">Q&amp;A</p><h2>よくある質問</h2><div class="hp-faq">';
         foreach ($p['faq'] as [$q, $a]) { echo '<details><summary>' . h($q) . '</summary><p>' . h($a) . '</p></details>'; }
         echo '</div></section>';

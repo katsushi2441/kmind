@@ -206,6 +206,12 @@ function mind_book_shown(?array $b): bool
 {
     return $b !== null && $b !== false && in_array((string)$b['status'], ['public', 'preparing'], true);
 }
+/** 準備中の本の文。実在の方の本で了承がまだなら「ご本人に確認中のため」 */
+function mind_preparing_text(array $b): string
+{
+    $s = mind_subject_of((string)$b['slug']);
+    return ($s && empty($s['consent'])) ? 'ご本人に確認中のため準備中で、購入はまだできません。' : 'この本はいま準備中で、購入はまだできません。';
+}
 /** 紹介は出すが、購入は止めている本（了承をいただく前など） */
 function mind_book_preparing(array $b): bool
 {
@@ -590,6 +596,46 @@ function mind_sort_books(array $books): array
     usort($books, fn($a, $b) => ($rank($a) <=> $rank($b)) ?: (strcmp((string)$b['created_at'], (string)$a['created_at']) ?: strcmp((string)$a['slug'], (string)$b['slug'])));
     return array_values($books);
 }
+/**
+ * 実在の方を取り上げた本（本ごとの JSON の "subject": {"names": ["浜田聡"], "consent": true}）。
+ * consent=true はご本人の了承をいただいた本。2026-12-26 ユーザー「相互フォローの方には了承…修正・出版停止の要望には応じる…Kurage 出版の責任で」。
+ * 相互フォローは了承ではないので、了承をはっきりいただいた本だけ consent=true にする。
+ */
+function mind_subject_of(string $slug): ?array
+{
+    $s = mind_bookmeta($slug)['subject'] ?? null;
+    return (is_array($s) && !empty($s['names'])) ? $s : null;
+}
+function mind_subject_names(array $s): string
+{
+    return implode('・', array_map(fn($n) => $n . 'さん', (array)$s['names']));
+}
+function mind_imprint_name(): string { return MIND_IMPRINT !== '' ? MIND_IMPRINT : MIND_PUBLISHER; }
+/** 本のページ（とブログ）に出す、了承の有無の一文。実在の方の本でなければ '' */
+function mind_subject_text(string $slug): string
+{
+    $s = mind_subject_of($slug);
+    if (!$s) { return ''; }
+    $n = mind_subject_names($s);
+    if (!empty($s['consent'])) { return 'この本は、' . $n . 'の了承をいただいて出版しています。'; }
+    return 'この本は、' . $n . 'の公開された発信と報道をもとに、' . mind_imprint_name() . 'の責任で書いたものです。' . $n . 'の公認や監修を受けたものではありません。ご本人から修正や販売・公開の停止のご要望があれば、すぐに応じます。';
+}
+function mind_subject_html(string $slug): string
+{
+    $t = mind_subject_text($slug);
+    if ($t === '') { return ''; }
+    $s = mind_subject_of($slug);
+    return '<p class="msubj" style="margin:12px 0 0;padding:10px 14px;border-left:4px solid ' . (!empty($s['consent']) ? '#0a726b' : '#9aa9b5') . ';background:#f5f8fa;font-size:14px;line-height:1.75;color:#24313d">'
+        . h($t) . (!empty($s['consent']) ? '' : ' <a href="https://exbridge.jp/contact.php">ご連絡はこちら</a>') . '</p>';
+}
+/** Mind のトップと Kurage 出版のページに出す方針 */
+function mind_subject_policy_html(): string
+{
+    return '<section class="msubjp" style="margin:30px 0 0;padding:18px 20px;border:1px solid #dbe5ec;border-radius:14px;background:#fbfdfe">'
+        . '<h2 style="margin:0 0 8px;font-size:19px">実在の方を取り上げた本について</h2>'
+        . '<p style="margin:0 0 8px;line-height:1.8">' . h(mind_imprint_name()) . 'の本には、実在の方の公開された発信や報道をもとに書いた本があります。これらの本は、' . h(mind_imprint_name()) . 'が編集の責任を持って出しているもので、ご本人の公認や監修を受けたものではありません。ご本人の了承をいただけた本は、本のページにそう書いています。</p>'
+        . '<p style="margin:0;line-height:1.8">ご本人から、直してほしいところや、販売・公開を止めてほしいというご要望があれば、すぐに応じます。<a href="https://exbridge.jp/contact.php">ご連絡はこちら</a></p></section>';
+}
 function mind_feature_of(string $slug): ?array { return MIND_FEATURE[$slug] ?? (mind_bookmeta($slug)['feature'] ?? null); }
 function mind_faq_of(string $slug): array { return MIND_FAQ[$slug] ?? (mind_bookmeta($slug)['faq'] ?? []); }
 function mind_related_of(string $slug): array { return MIND_RELATED[$slug] ?? (mind_bookmeta($slug)['related'] ?? []); }
@@ -893,7 +939,7 @@ function mind_left_at_price(array $b): ?int
 }
 function mind_limit_html(array $b): string
 {
-    if (mind_book_preparing($b)) { return '<span class="mlimit end">準備中<small>この本はいま準備中で、購入はまだできません。</small></span>'; }
+    if (mind_book_preparing($b)) { return '<span class="mlimit end">準備中<small>' . h(mind_preparing_text($b)) . '</small></span>'; }
     $left = mind_left_at_price($b);
     if ($left === null) { return ''; }
     $n = (int)$b['price_limit'];
@@ -1022,6 +1068,7 @@ function mind_page_home(): void
             . 'var ok=w.every(function(t){return e.dataset.q.indexOf(t)>=0;});e.style.display=ok?"":"none";if(ok)k++;});c.textContent=k+"冊";z.style.display=k?"none":"block";}'
             . 'q.addEventListener("input",run);s.addEventListener("change",run);})();</script>';
     }
+    echo mind_subject_policy_html();
     echo '<section class="mhfaq"><h2>よくある質問</h2>';
     foreach ($faq as $f) { echo '<details><summary>' . h($f[0]) . '</summary><p>' . h($f[1]) . '</p></details>'; }
     echo '</section>';
@@ -1501,6 +1548,7 @@ function mind_page_book(string $slug, bool $asHome = false): void
     if ($draft) { echo '<p class="src" style="margin:0 0 8px">いまは下書きの版です。書き進めて、同じ場所で完全版（1.0版）にしていきます。</p>'; }
     echo mind_share_html($b, $v);
     if ($b['description'] !== '') { echo '<div class="bk-desc">' . nl2br(h($b['description'])) . '</div>'; }
+    echo mind_subject_html($slug);
     echo '</div>';
     // 右: 買う
     echo '<div class="bk-buy"><p class="price" style="margin:0">' . number_format((int)$b['price_yen']) . '円<small>（税込）</small></p>'
@@ -1824,7 +1872,7 @@ function mind_stripe_call(string $method, string $path, array $params = [], stri
  */
 function mind_order_error(array $b, array $f, int $qty): string
 {
-    if (mind_book_preparing($b)) { return 'この本はいま準備中で、購入はまだできません。'; }
+    if (mind_book_preparing($b)) { return mind_preparing_text($b); }
     if ($b['status'] !== 'public') { return 'この本はいま購入できません。'; }
     if ($f['name'] === '' || mb_strlen($f['name']) > 80) { return 'お名前を入れてください（80字まで）。'; }
     if (mb_strlen($f['company']) > 120) { return '会社名は120字までにしてください。'; }
@@ -1991,7 +2039,7 @@ function mind_page_buy(string $slug): void
     $b = mind_book($slug);
     if (!mind_book_shown($b)) { mind_deny(404, 'ページが見つかりません', 'この本は見つかりません。'); return; }
     if (mind_book_preparing($b)) {
-        mind_deny(200, $b['title'], 'この本はいま準備中で、購入はまだできません。', '<p style="margin:12px 0 0"><a href="' . h(mind_url($slug)) . '">本の紹介を見る</a></p>');
+        mind_deny(200, $b['title'], mind_preparing_text($b), '<p style="margin:12px 0 0"><a href="' . h(mind_url($slug)) . '">本の紹介を見る</a></p>');
         return;
     }
     // 招待で読んでいる人は、その人の情報を入れておく

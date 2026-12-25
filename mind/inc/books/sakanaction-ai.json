@@ -55,5 +55,11 @@
    "Kurage Mind-Store（電子書籍を下書きから読者と育てるシステム）",
    "https://kappstore.exbridge.jp/app.php?id=100bc9bedef07a29"
   ]
- ]
+ ],
+ "subject": {
+  "names": [
+   "山口一郎"
+  ],
+  "consent": false
+ }
 }
