@@ -115,6 +115,10 @@
   "name": "動物病院の電子カルテ OpenVPM 日本語版 導入キット",
   "support": false
  },
+ "332d6a0b69ab4f21": {
+  "name": "Kurage 墓地台帳",
+  "support": true
+ },
  "362c94ab4e1384f2": {
   "name": "予約管理システムをオンプレミスで（Kurage 予約・受付 kreserve）",
   "support": true
