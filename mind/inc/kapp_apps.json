@@ -427,6 +427,10 @@
   "name": "Kurage 防災AIチャット＋防災判定セット（警報・観測・避難・洪水・土砂・津波）",
   "support": true
  },
+ "d123636251eef3d3": {
+  "name": "Kurage フロン点検台帳",
+  "support": true
+ },
  "d5227ad09ccf969e": {
   "name": "申請・承認アプリ 自社サーバー構築キット（Budibase 日本語導入・運用）",
   "support": false
