@@ -77,6 +77,10 @@ function mind_api_dispatch(array $in): array
             $r = mind_reader_create((string)($in['book'] ?? ''), 'owner', (string)($in['name'] ?? ''),
                 (string)($in['company'] ?? ''), '', null, '所有者確認用');
             return ['ok' => true, 'id' => (int)$r['id'], 'no' => mind_reader_no($r), 'url' => mind_reader_url($r)];
+        case 'comp': // 献本（2026-12-25 ユーザー「岡部さんが読めるリンクはっとく？」）。紹介のお礼で贈る本と同じ、売上に数えない読む権利（kind=purchase・purchases に入れない）
+            $r = mind_reader_create((string)($in['book'] ?? ''), 'purchase', (string)($in['name'] ?? ''), (string)($in['company'] ?? ''),
+                (string)($in['email'] ?? ''), null, (string)($in['note'] ?? '献本'));
+            return ['ok' => true, 'id' => (int)$r['id'], 'no' => mind_reader_no($r), 'url' => mind_reader_url($r)];
         case 'book':
             $b = mind_book_save((string)($in['slug'] ?? ''), (string)($in['title'] ?? ''), (int)($in['price_yen'] ?? 0),
                 (string)($in['status'] ?? 'public'), isset($in['description']) ? (string)$in['description'] : null,
