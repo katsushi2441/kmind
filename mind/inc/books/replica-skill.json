@@ -65,6 +65,18 @@
   [
    "AI-IT顧問（愛知県内・月16時間）",
    "https://exbridge.jp/ai-it-komon.html"
+  ],
+  [
+   "ブログ　Claudeの11個のスキルを最後まで動かした結果と、日本語での注意",
+   "https://exbridge.jp/vibeblog/2026-12-25-replica-skill-claude-tsukaikata.html"
+  ],
+  [
+   "ブログ　Claudeで自社のシステムは作れる？",
+   "https://www.exdirect.net/guide/claude-replica-skill-jisha-system-denshi-shoseki"
   ]
- ]
+ ],
+ "seo": {
+  "title": "Replica Skill とは｜Claudeのスキル11個の使い方を日本語で解説する電子書籍",
+  "desc": "Replica Skill は、いま使っているアプリを手本に自社のシステムを作る、Claude 用の11個のスキルです。入れ方と順番、当社の予約システムのデモで最後まで動かした結果、まねてよいものの線引きを日本語で説明し、AI と一緒に進められる本です。"
+ }
 }
