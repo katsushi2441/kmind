@@ -16,7 +16,7 @@
   "support": true
  },
  "040964c27c153ec2": {
-  "name": "トビラフォン Cloud・PLAUD の文字起こしを毎朝AI分析。失注の理由・折り返し漏れ・現場の金額トラブルをLINEへ（Kurage 通話AI分析 kcallai）",
+  "name": "電話の折り返し漏れは毎朝LINEへ、失注の理由は通話の文字を取り込んだあとに。トビラフォン Cloud・PLAUD の文字起こしをAI分析（Kurage 通話AI分析 kcallai）",
   "support": true
  },
  "0931d2dfecffc022": {
@@ -325,6 +325,10 @@
  },
  "9dd7d5be638f9cb8": {
   "name": "レンタルサーバーのホームページ改ざんを毎時見張る——置かれたPHP・書き換えられた.htaccess・日時を戻した改ざんを見つけてメール・自社の更新とは見分ける（Kurage Security Watch）",
+  "support": true
+ },
+ "a01bae4f6564a061": {
+  "name": "Kurage 防虫管理台帳",
   "support": true
  },
  "a0b848a7a043d1ff": {
