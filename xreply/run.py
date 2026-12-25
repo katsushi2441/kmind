@@ -221,7 +221,8 @@ def judge_and_draft(posts, cat, chosen=False):
     """chosen=True: 利用者が「この投稿に返信したい」と選んだ投稿（--url）。none にせず、いちばん合う本を必ず選ぶ"""
     pick = ("各投稿は、利用者が返信したいと選んだものです。slug を none にせず、一覧からいちばん合う本を必ず1冊選び、返信文を2案書いてください。"
             "投稿者本人を取り上げた本・投稿者の国会質疑をまとめた本があれば、話題が少しずれてもそれを選び、投稿の話題から本へつなぐ1文を入れてください。"
-            "投稿に「利用者が指定した本」があれば、必ずその本にしてください。\n") if chosen else (
+            "投稿に「利用者が指定した本」があれば、必ずその本にしてください。"
+            "投稿に「利用者の考え」があれば、それを小嶋自身の考えとして、相手の投稿を受け止める最初の文のすぐ後に自分の言葉で必ず書いてください（2026-12-25 利用者「私もそうだと」）。\n") if chosen else (
         "各投稿について、投稿の話題に**直接**関わる本が一覧にあるときだけ、その本を選び、返信文を2案書いてください。"
         "話題がずれる・こじつけになる・雑談や私生活・お祝い・政党や人を攻撃し合う投稿は、本を選ばず slug を \"none\" にしてください。迷ったら none。\n")
     prompt = (
@@ -244,7 +245,8 @@ def judge_and_draft(posts, cat, chosen=False):
         "出力は JSON だけ: {\"items\":[{\"id\":\"投稿id\",\"slug\":\"本のslug か none\",\"why\":\"選んだ理由1文\",\"drafts\":[\"案1\",\"案2\"],\"ai_use\":\"この本を買って AI に読ませると何ができるかを1文。本の一覧に導入・手順・入れる・構築とあれば『本の手順を読みながら、◯◯を AI と一緒に組み上げていけます』の形、無ければ『内容を聞いたり、出どころを一緒に確かめたりできます』の形。主語は『買った本を Claude などの AI に読ませると、』で始める\"}]}\n\n"
         "## 本の一覧\n" + "\n".join(f"- {b['slug']}: 『{b['title']}』{b['about']}" for b in cat) +
         "\n\n## 投稿\n" + "\n".join(json.dumps({"id": p["id"], "name": p["name"], "text": p["text"], **({"言葉で見つけた本": p["hint"]} if p.get("hint") else {}),
-                                                **({"利用者が指定した本": p["want"]} if p.get("want") else {})}, ensure_ascii=False) for p in posts))
+                                                **({"利用者が指定した本": p["want"]} if p.get("want") else {}),
+                                                **({"利用者の考え": p["say"]} if p.get("say") else {})}, ensure_ascii=False) for p in posts))
     return claude_json(prompt).get("items") or []
 
 
@@ -297,10 +299,11 @@ def mail(subject, body):
     return "sent"
 
 
-def one(url, want=""):
+def one(url, want="", say=""):
     """1件のポストに、Mind の本で返信案を作って出す（2026-12-22 利用者「AI に頼むで X返信案を作ると手順書に従わない」）。
     見張りと同じ型（本文・本の URL・Mind の説明とビジョンの本のリンク）で作る。見張りの記録（judged・shown）・配置・メールには触らない。
-    want: 利用者が本を指定したとき（slug か題名・人名の一部）"""
+    want: 利用者が本を指定したとき（slug か題名・人名の一部）
+    say: 利用者の考え・言いたいこと（例「私も同じベーシックインカムか減税派」）。案の中で小嶋の考えとして書かせる"""
     m = re.search(r"(?:x|twitter)\.com/([A-Za-z0-9_]+)/status/(\d+)", url)
     if not m:
         sys.exit("X のポストの URL ではありません: " + url)
@@ -320,7 +323,7 @@ def one(url, want=""):
         if not hit:
             sys.exit(f"指定の本が見つかりません: {want}（https://www.exdirect.net/mind/llms.txt の slug か題名の一部）")
         wanted = hit[0]["slug"]
-    p = {"id": t["id"], "name": au.get("name", ""), "handle": handle, "text": text, "hint": ", ".join(hint), "want": wanted}
+    p = {"id": t["id"], "name": au.get("name", ""), "handle": handle, "text": text, "hint": ", ".join(hint), "want": wanted, "say": say}
     now = datetime.datetime.now(JST)
     items = judge_and_draft([p], cat, chosen=True)
     slugs = {b["slug"]: b for b in cat}
@@ -356,6 +359,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", help="この1件のポストに返信案を作って出すだけ（見張りはしない）")
     ap.add_argument("--book", default="", help="--url のとき本を指定する（slug か題名の一部）")
+    ap.add_argument("--say", default="", help="--url のとき、返信に入れる利用者の考え・言いたいこと")
     ap.add_argument("--within", type=int, default=30)
     ap.add_argument("--no-deploy", action="store_true")
     ap.add_argument("--no-mail", action="store_true")
@@ -363,7 +367,7 @@ def main():
     ap.add_argument("--watch", default=os.path.join(DATA, "watch.json"), help="見張る人の一覧（試しに別の一覧を渡すとき）")
     a = ap.parse_args()
     if a.url:
-        return one(a.url, a.book)
+        return one(a.url, a.book, a.say)
     os.makedirs(OUT, exist_ok=True)
     watch = json.load(open(a.watch))
     # 手で足す人（相互フォローでなくても見張る・mutuals.py counts で watch.json を作り直しても消えない）。2026-12-22 サカナクション 山口一郎さん
