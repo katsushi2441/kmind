@@ -620,6 +620,15 @@ function mind_subject_text(string $slug): string
     if (!empty($s['consent'])) { return 'この本は、' . $n . 'の了承をいただいて出版しています。'; }
     return 'この本は、' . $n . 'の公開された発信と報道をもとに、' . mind_imprint_name() . 'の責任で書いたものです。' . $n . 'の公認や監修を受けたものではありません。ご本人から修正や販売・公開の停止のご要望があれば、すぐに応じます。';
 }
+/** ブログの本へのリンクのすぐ上に出す短い一文（vibeblog・X-Direct ブログ）。実在の方の本でなければ '' */
+function mind_subject_short_text(string $slug): string
+{
+    $s = mind_subject_of($slug);
+    if (!$s) { return ''; }
+    $n = mind_subject_names($s);
+    return !empty($s['consent']) ? '※ この本は、' . $n . 'の了承をいただいて出版しています。'
+        : '※ この本は、' . $n . 'の公開された発信をもとに、' . mind_imprint_name() . 'の責任で書いたもので、ご本人の公認や監修を受けたものではありません。';
+}
 function mind_subject_html(string $slug): string
 {
     $t = mind_subject_text($slug);
