@@ -249,6 +249,13 @@ function mind_book_save(string $slug, string $title, int $price, string $status 
     if ($inviteOpen !== null) { mind_db()->prepare('UPDATE books SET invite_open=? WHERE slug=?')->execute([$inviteOpen ? 1 : 0, $slug]); }
     return mind_book($slug);
 }
+/** 書名のすぐ下の、招待で無料で読める案内（2026-12-25 ユーザー「タイトルのすぐ下に目立つように…今だけ！…予告なく終了するということも」） */
+function mind_invite_banner(string $slug): string
+{
+    return '<div class="bk-inv"><p class="bk-inv-t"><span>今だけ！</span>招待を申し込んで、無料で読む</p>'
+        . '<a class="btn buy" href="' . h(mind_url('invite/' . $slug)) . '">招待を申し込む（無料）</a>'
+        . '<p class="bk-inv-n">お名前とメールアドレスを入れると、読むリンクがメールで届きます。招待の受け付けは、予告なく終了します。</p></div>';
+}
 /** 招待（下書きを無料で読む）を受け付ける本か。閉じた本は、購入した人だけが読める */
 function mind_invite_open(?array $b): bool
 {
@@ -658,6 +665,7 @@ const MIND_FOOT_CSS = '.mnav{background:#0f2a3a}.mnav .in{max-width:1080px;margi
     . '.bk-cover img{width:100%;height:auto;display:block;border-radius:6px;box-shadow:0 8px 28px rgba(11,60,120,.18)}'
     . '.bk-main h1{margin:0 0 6px;font-size:28px}.bk-sub{margin:0 0 8px;font-size:16.5px;color:#2d4152;font-weight:700;line-height:1.6}'
     . '.bk-by{margin:0 0 4px;font-size:14.5px}.bk-fmt{margin:0 0 6px;font-size:14px;color:#3c4a55}.bk-desc{margin:10px 0 0;font-size:15px;line-height:1.9}'
+    . '.bk-inv{background:#fff6e5;border:2px solid #e07a00;border-radius:12px;padding:14px 16px;margin:12px 0 14px}.bk-inv-t{margin:0 0 10px;font-size:20px;font-weight:800;line-height:1.5;color:#7a3f00}.bk-inv-t span{display:inline-block;background:#c62828;color:#fff;border-radius:6px;padding:1px 10px;margin-right:8px}.bk-inv .btn{width:100%;box-sizing:border-box;font-size:18px}.bk-inv-n{margin:10px 0 0;font-size:14px;line-height:1.7}'
     . '.bk-buy{background:#fff;border:1px solid #d5dee6;border-radius:12px;padding:16px;position:sticky;top:12px}.bk-buy .btn{width:100%}'
     . '.bk-info{width:100%;border-collapse:collapse}.bk-info th,.bk-info td{text-align:left;vertical-align:top;padding:9px 4px;border-top:1px solid #edf1f4;font-size:14.5px}.bk-info tr:first-child th,.bk-info tr:first-child td{border-top:0}.bk-info th{width:8.5em;color:#5b6b78;font-weight:700;white-space:nowrap}'
     . '@media (max-width:980px){.bk{grid-template-columns:220px minmax(0,1fr)}.bk-buy{grid-column:1/-1;position:static}}'
@@ -1462,6 +1470,8 @@ function mind_page_book(string $slug, bool $asHome = false): void
         'jsonld' => ['@context' => 'https://schema.org', '@graph' => $graph],
     ]);
     $draft = $v && (int)$v['is_draft'] === 1;
+    // 2026-12-17 ユーザー指示「招待を申し込むボタン、ちょっと非表示にして」: ai-kiban だけ隠す（invite_open は触らない＝送った招待のリンクは読める）。戻すときはここから外す
+    $inviteOk = $draft && mind_invite_open($b) && !in_array($slug, ['ai-kiban'], true);
     echo '<div class="wrap" style="max-width:1080px">';
     if (isset($_GET['canceled'])) { echo '<div class="note">購入は取りやめました。お支払いはされていません。</div>'; }
     echo '<p class="src" style="margin:0"><a href="' . h(mind_url('')) . '">' . h(MIND_NAME) . '</a> ＞ 電子書籍</p>';
@@ -1471,6 +1481,7 @@ function mind_page_book(string $slug, bool $asHome = false): void
     // 中: 書名・副題・著者・版
     echo '<div class="bk-main"><h1>' . h($b['title']) . '</h1>'
         . ($sub !== '' ? '<p class="bk-sub">' . h($sub) . '</p>' : '')
+        . ($inviteOk ? mind_invite_banner($slug) : '')
         . '<p class="bk-by">' . ($author !== '' ? '<b>' . h($author) . '</b>（著）・' : '') . h(mind_publisher_label()) . '</p>'
         . '<p class="bk-fmt">電子書籍（サイト上で読む）' . ($v ? '　<span class="ver">' . h($v['label']) . '</span>　<a href="' . h(mind_url($slug . '/history')) . '" style="font-size:13.5px">改訂の履歴</a>' : '') . '</p>'
         . mind_feature_badge($slug);
@@ -1485,8 +1496,6 @@ function mind_page_book(string $slug, bool $asHome = false): void
         . '<p style="margin:6px 0 12px;font-size:14.5px">' . h(mind_forever_text($v)) . '</p>'
         . mind_buy_button($b, $draft ? '応援して購入する' : '購入する')
         . '<p class="src" style="margin:8px 0 0">何口でも、何回でも応援できます。この本をもっと良くしてほしいと思ったら、もう一口どうぞ。応援のたびに「応援証明書」をお出しします。</p>';
-    // 2026-12-17 ユーザー指示「招待を申し込むボタン、ちょっと非表示にして」: ボタンだけ隠す（invite_open は触らない＝送った招待のリンクは読める）。戻すときはここから外す
-    $inviteOk = $draft && mind_invite_open($b) && !in_array($slug, ['ai-kiban'], true);
     if ($inviteOk) {
         echo '<hr style="border:0;border-top:1px solid #e3eaef;margin:14px 0">'
             . '<p style="margin:0 0 8px;font-size:14.5px">購入の前に、いまの下書きの版を読んでみたい方は、招待をお申し込みください。お一人ずつの読むリンクを、メールでお送りします。</p>'
