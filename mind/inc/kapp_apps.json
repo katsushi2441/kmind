@@ -135,6 +135,10 @@
   "name": "取引先のインボイス登録と登記をまとめて照合する——国税庁の公表データで（Kurage 取引先チェック）",
   "support": true
  },
+ "399997940451403d": {
+  "name": "会社のお知らせを自分で更新 — Sveltia CMS 日本語導入キット（GitHub Pages・PHP のログイン中継・Decap CMS からの移行）",
+  "support": false
+ },
  "40f14d8f914f4c29": {
   "name": "輸送CO2排出量の算定と荷主への報告書をオンプレミスで（燃料法・燃費法・改良トンキロ法・積載率・荷待ち時間・運転日報のCSV Kurage 輸送CO2レポート）",
   "support": true
