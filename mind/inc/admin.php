@@ -88,6 +88,14 @@ function mind_api_dispatch(array $in): array
                 isset($in['price_limit']) && $in['price_limit'] !== '' ? (int)$in['price_limit'] : null,
                 isset($in['invite_open']) && $in['invite_open'] !== '' ? (bool)$in['invite_open'] : null);
             return ['ok' => true, 'book' => $b];
+        case 'status':   // 本の状態（public・preparing・hidden）だけを変える。book アクションは題名と価格も上書きするため（2026-12-26 準備中で題名を短く上書きした）
+            $b = mind_book((string)($in['book'] ?? ''));
+            if (!$b) { throw new InvalidArgumentException('本がありません'); }
+            $st = (string)($in['status'] ?? '');
+            if (!in_array($st, ['public', 'preparing', 'hidden'], true)) { throw new InvalidArgumentException('status は public・preparing・hidden のどれか'); }
+            mind_db()->prepare('UPDATE books SET status=? WHERE slug=?')->execute([$st, $b['slug']]);
+            $b = mind_book($b['slug']);
+            return ['ok' => true, 'book' => $b['slug'], 'title' => $b['title'], 'price_yen' => (int)$b['price_yen'], 'status' => $b['status']];
         case 'mcp':   // 招待の人に AI の入口を許す・止める（token か id）。返すのは AI 用の URL
             mind_mcp_tables();
             $st = mind_db()->prepare('SELECT * FROM readers WHERE token=? OR id=?');
@@ -142,7 +150,7 @@ function mind_api_dispatch(array $in): array
             return mind_version_notify((string)($in['book'] ?? ''), (string)($in['version'] ?? ''), (string)($in['notes'] ?? ''),
                 (string)($in['who'] ?? 'purchase'), !empty($in['send']), $mark, (int)($in['limit'] ?? 20));
     }
-    return ['ok' => false, 'error' => 'action は invite・book・sold・version・mcp・epub・notes・notify のどれか'];
+    return ['ok' => false, 'error' => 'action は invite・book・status・sold・version・mcp・epub・notes・notify のどれか'];
 }
 
 /* ------------------------------------------------------------------
