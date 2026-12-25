@@ -32,6 +32,19 @@ TOPIC = (r"AI|ＡＩ|人工知能|生成|LLM|GPT|Claude|Gemini|エージェン�
          r"メルマガ|メール配信|申請|承認|ワークフロー|DICOM|医療画像|デザイン|共同編集|Word|Excel|オンプレ|自社サーバー|経営者|"
          # 2026-12-22 サカナクション 山口一郎さんの見張り（本 sakanaction-ai・kpop-ai）
          r"音楽|作曲|楽曲|ミュージシャン|アーティスト|配信|サカナクション")
+# 本の当事者の X アカウント → その本と紹介ブログ（2026-12-26 利用者「本人のポストへのリプはブログのURLにして」）
+SUBJECTS = {k.lower(): v for k, v in json.load(open(os.path.join(HERE, "book_subjects.json"), encoding="utf-8")).items() if not k.startswith("_")}
+
+
+def reply_url(slug, handle, now):
+    """返信に貼る URL。本人のポストへの返信で、その人の本なら紹介ブログ、ほかは本のページ（計測は #ref=）"""
+    ref = f"#ref=x-{handle}-{now.strftime('%m%d')}"
+    s = SUBJECTS.get(handle.lower())
+    if s and s["slug"] == slug:
+        return s["blog"] + ref
+    return f"https://www.exdirect.net/mind/{slug}" + ref
+
+
 NG = r"無料|タダ|今すぐ|お得|限定|ぜひ購入|買って|http|www\.|フォロー|なのですね|受け止め|よく分かります|注目して"
 
 
@@ -318,6 +331,8 @@ def one(url, want="", say=""):
     hay = (text + " " + au.get("name", "") + " " + handle).lower()
     hint = [s for s, ws in kw["books"].items() if any(all(x.lower() in hay for x in w.split()) for w in ws)]
     wanted = ""
+    if not want and handle.lower() in SUBJECTS:   # 本人のポストには、その人の本を選ぶ
+        want = SUBJECTS[handle.lower()]["slug"]
     if want:
         hit = [b for b in cat if want == b["slug"] or want in b["title"] or want in b["about"]]
         if not hit:
@@ -331,7 +346,7 @@ def one(url, want="", say=""):
     b = slugs.get(wanted) or slugs.get(it.get("slug"))
     if not b:
         sys.exit("本を選べませんでした（AI の答え: " + json.dumps(it, ensure_ascii=False)[:300] + "）")
-    burl = f"https://www.exdirect.net/mind/{b['slug']}#ref=x-{handle}-{now.strftime('%m%d')}"
+    burl = reply_url(b["slug"], handle, now)
     ok = []
     for d in (it.get("drafts") or [])[:2]:
         d = d.strip()
@@ -400,7 +415,7 @@ def main():
             p, b = byid.get(str(it.get("id"))), slugs.get(it.get("slug"))
             if not p or not b:
                 continue
-            url = f"https://www.exdirect.net/mind/{b['slug']}#ref=x-{p['handle']}-{now.strftime('%m%d')}"
+            url = reply_url(b["slug"], p["handle"], now)
             ok = []
             for d in (it.get("drafts") or [])[:2]:
                 d = d.strip()
