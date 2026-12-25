@@ -289,7 +289,7 @@ function mind_admin(): void
         }
         $lv = $latest[$b['slug']];
         echo '<tr><td><a href="' . h(mind_url($b['slug'])) . '">' . h($b['slug']) . '</a></td><td>' . h($b['title']) . '</td><td>' . number_format((int)$b['price_yen']) . '円' . (mind_limit_applies($b) ? '<br><span class="src">先行応援価格 ' . (int)$b['price_limit'] . '本・残り ' . (int)mind_left_at_price($b) . '本</span>' : '') . '</td>'
-            . '<td>' . ($b['status'] === 'public' ? '公開' : '紹介を出さない') . '</td><td style="font-size:13px">' . ($vs ? implode('<br>', $vs) : '<span class="src">まだ無い</span>') . '</td>'
+            . '<td>' . (['public' => '公開', 'preparing' => '準備中（紹介だけ）'][$b['status']] ?? '紹介を出さない') . '</td><td style="font-size:13px">' . ($vs ? implode('<br>', $vs) : '<span class="src">まだ無い</span>') . '</td>'
             . '<td>' . ($lv ? h($lv['label']) . ((int)$lv['is_draft'] ? '（招待も読める）' : '（購入の人だけ）') : '—') . '</td></tr>';
     }
     echo '</table></div>';
@@ -305,6 +305,7 @@ function mind_admin(): void
         . '<label>先行応援価格の本数（この価格で売る本数・1口で1本。0 は上限なし）<input type="number" name="price_limit" min="0" step="1" value="' . (int)($first['price_limit'] ?? 0) . '"></label>'
         . '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="invite_open" value="1" style="width:auto"' . ((int)($first['invite_open'] ?? 1) === 1 ? ' checked' : '') . '>招待（下書きを無料で読む）を受け付ける。外すと購入した人だけが読める</label>'
         . '<label>状態<select name="status"><option value="public"' . ($first['status'] === 'public' ? ' selected' : '') . '>公開（紹介と購入を出す）</option>'
+        . '<option value="preparing"' . ($first['status'] === 'preparing' ? ' selected' : '') . '>準備中（紹介は出す・購入はまだ）</option>'
         . '<option value="hidden"' . ($first['status'] === 'hidden' ? ' selected' : '') . '>紹介を出さない（読む権利は生きる）</option></select></label>'
         . '<label>説明（紹介ページに出す・本文は出さない）<textarea name="description" rows="4">' . h($first['description']) . '</textarea></label>'
         . '<p style="margin:12px 0 0"><button class="btn" type="submit">保存する</button></p></form>'

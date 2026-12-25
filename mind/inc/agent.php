@@ -85,6 +85,7 @@ function mind_x402_url(string $slug): string { return mind_abs('x402/' . $slug);
 function mind_agent_price_line(array $b): string
 {
     $left = mind_left_at_price($b);
+    if (mind_book_preparing($b)) { return '税込 ' . number_format((int)$b['price_yen']) . '円（1口）・いまは準備中で購入できません'; }
     return '税込 ' . number_format((int)$b['price_yen']) . '円（1口）'
         . ($left === null ? '' : ($left === 0 ? '・この価格での応援は終了' : '・先行応援価格 残り' . $left . '本'));
 }
@@ -98,7 +99,7 @@ function mind_agent_book_or_fail(array $args): array
 {
     $slug = trim((string)($args['slug'] ?? ''));
     $b = $slug !== '' ? mind_book($slug) : null;
-    if (!$b || $b['status'] !== 'public' || !mind_latest($slug)) { throw new InvalidArgumentException('その本はありません。list_books で slug を確かめてください。'); }
+    if (!mind_book_shown($b) || !mind_latest($slug)) { throw new InvalidArgumentException('その本はありません。list_books で slug を確かめてください。'); }
     return $b;
 }
 function mind_agent_tools(): array

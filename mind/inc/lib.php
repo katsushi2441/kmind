@@ -113,7 +113,7 @@ function mind_db(): PDO
       title TEXT NOT NULL,
       description TEXT NOT NULL DEFAULT '', -- 紹介ページの説明
       price_yen INTEGER NOT NULL DEFAULT 0, -- 税込
-      status TEXT NOT NULL DEFAULT 'public',-- public（紹介・購入できる）／hidden（紹介と購入を出さない。読む権利は生きる）
+      status TEXT NOT NULL DEFAULT 'public',-- public（紹介・購入できる）／preparing（紹介は出す・購入は準備中）／hidden（紹介と購入を出さない。読む権利は生きる）
       created_at TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS versions (
@@ -198,7 +198,18 @@ function mind_book(string $slug): ?array
 
 function mind_books(bool $publicOnly = false): array
 {
-    return mind_db()->query('SELECT * FROM books' . ($publicOnly ? " WHERE status='public'" : '') . ' ORDER BY created_at, slug')->fetchAll();
+    // $publicOnly: 紹介を出す本（public と preparing）
+    return mind_db()->query('SELECT * FROM books' . ($publicOnly ? " WHERE status IN ('public','preparing')" : '') . ' ORDER BY created_at, slug')->fetchAll();
+}
+/** 紹介ページを出す本か（公開と準備中）。2026-12-26 ユーザー「準備中の状態を足して」 */
+function mind_book_shown(?array $b): bool
+{
+    return $b !== null && $b !== false && in_array((string)$b['status'], ['public', 'preparing'], true);
+}
+/** 紹介は出すが、購入は止めている本（了承をいただく前など） */
+function mind_book_preparing(array $b): bool
+{
+    return (string)$b['status'] === 'preparing';
 }
 
 function mind_versions(string $slug): array
@@ -232,7 +243,7 @@ function mind_book_save(string $slug, string $title, int $price, string $status 
     if (!preg_match(MIND_SLUG_RE, $slug)) { throw new InvalidArgumentException('slug は英小文字・数字・ハイフンで（先頭は英数字・60字まで）'); }
     if (trim($title) === '') { throw new InvalidArgumentException('書名を入れてください'); }
     if ($price < 0 || $price > 10000000) { throw new InvalidArgumentException('価格が正しくありません'); }
-    if (!in_array($status, ['public', 'hidden'], true)) { throw new InvalidArgumentException('status は public か hidden'); }
+    if (!in_array($status, ['public', 'preparing', 'hidden'], true)) { throw new InvalidArgumentException('status は public・preparing・hidden のどれか'); }
     $old = mind_book($slug);
     if ($old) {
         mind_db()->prepare('UPDATE books SET title=?, price_yen=?, status=?, description=? WHERE slug=?')
@@ -874,6 +885,7 @@ function mind_price_step(string $slug): void
 function mind_left_at_price(array $b): ?int
 {
     static $memo = [];
+    if (mind_book_preparing($b)) { return 0; }   // 準備中は買えない（売り切れと同じ扱い。表示の文は準備中のもの）
     if (!mind_limit_applies($b)) { return null; }
     $k = $b['slug'] . ':' . (int)$b['price_yen'] . ':' . (int)$b['price_limit'];
     if (!array_key_exists($k, $memo)) { $memo[$k] = max(0, (int)$b['price_limit'] - mind_sold_at_price($b)); }
@@ -881,6 +893,7 @@ function mind_left_at_price(array $b): ?int
 }
 function mind_limit_html(array $b): string
 {
+    if (mind_book_preparing($b)) { return '<span class="mlimit end">準備中<small>この本はいま準備中で、購入はまだできません。</small></span>'; }
     $left = mind_left_at_price($b);
     if ($left === null) { return ''; }
     $n = (int)$b['price_limit'];
@@ -1406,7 +1419,7 @@ function mind_public_image_url(string $slug, string $name, bool $absolute = fals
 function mind_page_public_img(string $slug, string $name): void
 {
     $b = mind_book($slug);
-    $f = ($b && $b['status'] === 'public') ? mind_public_file($slug, $name) : null;
+    $f = mind_book_shown($b) ? mind_public_file($slug, $name) : null;
     if (!$f) { mind_nocache(); http_response_code(404); header('Content-Type: text/plain; charset=utf-8'); echo 'not found'; return; }
     $types = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'];
     header('Content-Type: ' . $types[strtolower(pathinfo($f, PATHINFO_EXTENSION))]);
@@ -1424,7 +1437,7 @@ function mind_fig_count(?array $v): int
 function mind_page_book(string $slug, bool $asHome = false): void
 {
     $b = mind_book($slug);
-    if (!$b || $b['status'] !== 'public') {
+    if (!mind_book_shown($b)) {
         mind_deny(404, 'ページが見つかりません', 'この本は見つかりません。');
         return;
     }
@@ -1811,6 +1824,7 @@ function mind_stripe_call(string $method, string $path, array $params = [], stri
  */
 function mind_order_error(array $b, array $f, int $qty): string
 {
+    if (mind_book_preparing($b)) { return 'この本はいま準備中で、購入はまだできません。'; }
     if ($b['status'] !== 'public') { return 'この本はいま購入できません。'; }
     if ($f['name'] === '' || mb_strlen($f['name']) > 80) { return 'お名前を入れてください（80字まで）。'; }
     if (mb_strlen($f['company']) > 120) { return '会社名は120字までにしてください。'; }
@@ -1975,7 +1989,11 @@ function mind_page_buy(string $slug): void
 {
     header('Cache-Control: private, no-store');
     $b = mind_book($slug);
-    if (!$b || $b['status'] !== 'public') { mind_deny(404, 'ページが見つかりません', 'この本は見つかりません。'); return; }
+    if (!mind_book_shown($b)) { mind_deny(404, 'ページが見つかりません', 'この本は見つかりません。'); return; }
+    if (mind_book_preparing($b)) {
+        mind_deny(200, $b['title'], 'この本はいま準備中で、購入はまだできません。', '<p style="margin:12px 0 0"><a href="' . h(mind_url($slug)) . '">本の紹介を見る</a></p>');
+        return;
+    }
     // 招待で読んでいる人は、その人の情報を入れておく
     $r = mind_reader_by_token($slug, mind_token_of($slug));
     $f = ['name' => (string)($r['name'] ?? ''), 'company' => (string)($r['company'] ?? ''), 'email' => (string)($r['email'] ?? ''), 'cert_name' => ''];
@@ -2366,7 +2384,7 @@ function mind_history_rows(string $slug): array
 function mind_page_history(string $slug): void
 {
     $b = mind_book($slug);
-    if (!$b || $b['status'] !== 'public') { mind_nocache(); mind_deny(404, 'ページが見つかりません', 'この本は見つかりません。'); return; }
+    if (!mind_book_shown($b)) { mind_nocache(); mind_deny(404, 'ページが見つかりません', 'この本は見つかりません。'); return; }
     $rows = mind_history_rows($slug);
     $canon = mind_abs($slug . '/history');
     $title = '改訂の履歴｜『' . $b['title'] . '』｜' . MIND_NAME;
