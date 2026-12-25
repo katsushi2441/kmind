@@ -379,6 +379,10 @@
   "name": "案件管理を自社サーバーで — Leantime 日本語導入・運用キット（部署→案件・マイルストーン・タイムシート）",
   "support": false
  },
+ "b461aca0432a2160": {
+  "name": "Kurage 空き家見回り台帳",
+  "support": true
+ },
  "b81d730eb535b454": {
   "name": "CodeAlmanac日本語導入・運用キット",
   "support": false
