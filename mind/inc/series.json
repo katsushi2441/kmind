@@ -90,7 +90,8 @@
     {"no": 36, "slug": "bunsho-hokan-denshika-shinjigyou", "industry": "文書保管会社", "service": "紙の書類の電子化と検索サービス", "to": "書類を預けている会社", "words": "倉庫 スキャン OCR 書庫 PDF"},
     {"no": 52, "slug": "joukasou-kigen-kanri-shinjigyou", "industry": "浄化槽の管理会社", "service": "点検と清掃の期限管理サービス", "to": "浄化槽のある家・施設", "words": "浄化槽 保守点検 汲み取り 清掃"},
     {"no": 53, "slug": "mizushori-onyoku-suishitsu-shinjigyou", "industry": "水処理会社", "service": "温浴施設の水質記録サービス", "to": "旅館・銭湯・介護施設", "words": "銭湯 温泉 レジオネラ 塩素"},
-    {"no": 56, "slug": "shuuri-qr-uketsuke-shinjigyou", "industry": "修理会社", "service": "QRからの修理受付とAIの一次回答", "to": "機械を使う会社・店", "words": "修理業 保守 メンテナンス 故障 アフターサービス"}
+    {"no": 56, "slug": "shuuri-qr-uketsuke-shinjigyou", "industry": "修理会社", "service": "QRからの修理受付とAIの一次回答", "to": "機械を使う会社・店", "words": "修理業 保守 メンテナンス 故障 アフターサービス"},
+    {"no": 64, "slug": "souko-juchu-nyuryoku-shinjigyou", "industry": "物流倉庫会社", "service": "荷主のFAX・電話注文の入力代行", "to": "荷主の会社", "words": "倉庫業 3PL 受注入力代行 AI-OCR"}
    ]
   },
   {
