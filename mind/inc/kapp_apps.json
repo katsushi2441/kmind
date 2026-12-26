@@ -431,6 +431,10 @@
   "name": "社用車管理・アルコールチェック記録簿をオンプレミスで（車検・点検の期限・安全運転管理者の届出・取引先ごとの月次の報告 Kurage 社用車台帳）",
   "support": true
  },
+ "ae12778c01b5546c": {
+  "name": "Kurage 屋根外壁点検台帳",
+  "support": true
+ },
  "b34e36cfaad27a14": {
   "name": "FixMyStreet 日本語導入キット（道路の穴・不法投棄の通報プラットフォームを自前で・Docker/VPS編）",
   "support": false
