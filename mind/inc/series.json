@@ -118,7 +118,8 @@
     {"no": 28, "slug": "callcenter-tsuuwa-ai-shinjigyou", "industry": "コールセンター", "service": "通話のAI分析サービス", "to": "電話で受注する会社", "words": "テレアポ 電話代行 文字起こし"},
     {"no": 37, "slug": "sokki-ai-gijiroku-shinjigyou", "industry": "速記・文字起こし会社", "service": "AI議事録サービス", "to": "団体・組合・理事会のある法人", "words": "テープ起こし 議事録 会議"},
     {"no": 49, "slug": "tsuushin-enkaku-support-shinjigyou", "industry": "電話・通信工事会社", "service": "遠隔サポートとパスワード管理の支援", "to": "工事をした会社", "words": "ビジネスフォン LAN工事 リモートデスクトップ"},
-    {"no": 58, "slug": "event-stamp-rally-shinjigyou", "industry": "イベント会社", "service": "QRスタンプラリーと来場記念NFT", "to": "商店街・観光地・地元の祭り", "words": "催事 企画 観光 回遊 NFT"}
+    {"no": 58, "slug": "event-stamp-rally-shinjigyou", "industry": "イベント会社", "service": "QRスタンプラリーと来場記念NFT", "to": "商店街・観光地・地元の祭り", "words": "催事 企画 観光 回遊 NFT"},
+    {"no": 66, "slug": "denwa-daikou-mail-ai-shinjigyou", "industry": "電話代行会社", "service": "メールの問い合わせのAI一次対応", "to": "電話代行の契約先の会社", "words": "秘書代行 コールセンター メール対応代行 問い合わせ対応 カスタマーサポート"}
    ]
   },
   {
