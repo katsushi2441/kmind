@@ -36,6 +36,21 @@ TOPIC = (r"AI|ＡＩ|人工知能|生成|LLM|GPT|Claude|Gemini|エージェン�
 SUBJECTS = {k.lower(): v for k, v in json.load(open(os.path.join(HERE, "book_subjects.json"), encoding="utf-8")).items() if not k.startswith("_")}
 
 
+
+def consented():
+    """ご本人の了承をいただいた本（kmind/mind/inc/books/<slug>.json の subject.consent=true）の、本人のアカウント → 本の slug。
+    本人の投稿は、話題の言葉（TOPIC）に当たらなくても判定に回す（2026-12-26 ユーザー指示。浜田さんの投稿は28件中23件が入口の言葉で落ちていた）"""
+    out = {}
+    for h, v in SUBJECTS.items():
+        try:
+            m = json.load(open(os.path.join(HERE, "..", "mind", "inc", "books", v["slug"] + ".json"), encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            continue
+        if (m.get("subject") or {}).get("consent") is True:
+            out[h] = v["slug"]
+    return out
+
+
 def reply_url(slug, handle, now):
     """返信に貼る URL。本人のポストへの返信で、その人の本なら紹介ブログ、ほかは本のページ（計測は #ref=）"""
     ref = f"#ref=x-{handle}-{now.strftime('%m%d')}"
@@ -237,7 +252,10 @@ def judge_and_draft(posts, cat, chosen=False):
             "投稿に「利用者が指定した本」があれば、必ずその本にしてください。"
             "投稿に「利用者の考え」があれば、それを小嶋自身の考えとして、相手の投稿を受け止める最初の文のすぐ後に自分の言葉で必ず書いてください（2026-12-25 利用者「私もそうだと」）。\n") if chosen else (
         "各投稿について、投稿の話題に**直接**関わる本が一覧にあるときだけ、その本を選び、返信文を2案書いてください。"
-        "話題がずれる・こじつけになる・雑談や私生活・お祝い・政党や人を攻撃し合う投稿は、本を選ばず slug を \"none\" にしてください。迷ったら none。\n")
+        "話題がずれる・こじつけになる・雑談や私生活・お祝い・政党や人を攻撃し合う投稿は、本を選ばず slug を \"none\" にしてください。迷ったら none。\n"
+        "投稿に「投稿者本人の本」があれば、投稿者はその本で取り上げたご本人です。政策・国会・仕事・専門の考えを述べた投稿なら、その本を選び、"
+        "投稿の話題から本へつなぐ1文を入れてください（話題がほかの本にもっと合えば、そちらでよい）。"
+        "食事・運動・旅行などの日常、番組や集会の告知だけの投稿、ほかの政党や人を攻撃する投稿は、本人の本があっても none。\n")
     prompt = (
         "あなたは株式会社エクスブリッジの小嶋篤として、X の投稿に返信する文を考えます。\n"
         "下の「本の一覧」は、当社が X-Direct Kurage Mind で出している電子書籍です（AI が読める本・下書きの版から応援して購入できる）。\n"
@@ -258,6 +276,7 @@ def judge_and_draft(posts, cat, chosen=False):
         "出力は JSON だけ: {\"items\":[{\"id\":\"投稿id\",\"slug\":\"本のslug か none\",\"why\":\"選んだ理由1文\",\"drafts\":[\"案1\",\"案2\"],\"ai_use\":\"この本を買って AI に読ませると何ができるかを1文。本の一覧に導入・手順・入れる・構築とあれば『本の手順を読みながら、◯◯を AI と一緒に組み上げていけます』の形、無ければ『内容を聞いたり、出どころを一緒に確かめたりできます』の形。主語は『買った本を Claude などの AI に読ませると、』で始める\"}]}\n\n"
         "## 本の一覧\n" + "\n".join(f"- {b['slug']}: 『{b['title']}』{b['about']}" for b in cat) +
         "\n\n## 投稿\n" + "\n".join(json.dumps({"id": p["id"], "name": p["name"], "text": p["text"], **({"言葉で見つけた本": p["hint"]} if p.get("hint") else {}),
+                                                **({"投稿者本人の本": p["own"]} if p.get("own") else {}),
                                                 **({"利用者が指定した本": p["want"]} if p.get("want") else {}),
                                                 **({"利用者の考え": p["say"]} if p.get("say") else {})}, ensure_ascii=False) for p in posts))
     return claude_json(prompt).get("items") or []
@@ -390,6 +409,9 @@ def main():
     if os.path.exists(man_f) and a.watch == os.path.join(DATA, "watch.json"):
         have = {w["handle"].lower() for w in watch}
         watch += [w for w in json.load(open(man_f)) if w["handle"].lower() not in have]
+    own = consented()   # 了承をいただいた本の本人は、相互フォローの一覧に無くても見張る
+    have = {w["handle"].lower() for w in watch}
+    watch += [{"handle": h, "followers": 0, "name": h} for h in own if h not in have]
     now = datetime.datetime.now(JST); day, stamp = now.date().isoformat(), now.strftime("%H%M")
     posts = collect(watch, a.within)
     print(f"見張り {len(watch)}人・{a.within}分以内の投稿 {len(posts)}件", flush=True)
@@ -406,7 +428,10 @@ def main():
     words = {w.lower() for b in cat for w in re.findall(r"[A-Za-z][A-Za-z0-9.+-]{2,}", b["title"] + " " + b["slug"].replace("-", " "))} - {"the", "and", "kurage", "kit"}
     words |= {w for ws in kw["books"].values() for w in ws}   # 時事の本の言葉（カブアンド・年収の壁など）も判定に回す
     rx = re.compile(TOPIC + "|" + "|".join(re.escape(w) for w in sorted(words)), re.I) if cat else None
-    posts = [p for p in posts if p["id"] not in judged and rx and (p.get("hint") or rx.search(p["text"]))]
+    for p in posts:
+        if own.get(p["handle"].lower()) in {b["slug"] for b in cat}:
+            p["own"] = own[p["handle"].lower()]
+    posts = [p for p in posts if p["id"] not in judged and rx and (p.get("hint") or p.get("own") or rx.search(p["text"]))]
     print(f"判定に回す {len(posts)}件", flush=True)
     if posts:
         slugs = {b["slug"]: b for b in cat}
