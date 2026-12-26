@@ -155,6 +155,10 @@
   "name": "予定表をスマホ・PCで同期する自前CalDAVサーバー（kcaldav）",
   "support": true
  },
+ "464a65ef3e6a3646": {
+  "name": "入札情報を発注機関ごとに一覧・検索する——官公需ポータルを毎日取り込み（Kurage 入札情報ナビ）",
+  "support": true
+ },
  "46e84150d5cf5968": {
   "name": "分析データ管理システムをオンプレミスで（GC-MS・HPLC・SEM・EDSのデータを試料ごとに台帳へ Kurage 分析データ台帳）",
   "support": true
@@ -226,6 +230,10 @@
  "698fb3cb191d531d": {
   "name": "リモートデスクトップの中継を自社サーバーに — RustDesk 日本語導入キット（鍵の強制・社内配布・取引先への一時接続）",
   "support": false
+ },
+ "6ae90e27bf778a42": {
+  "name": "Kurage 申請書記入アシスト（Word・Excel・PDFの様式を書式そのままで埋める・オンプレミス）",
+  "support": true
  },
  "6d0e2c491e4170da": {
   "name": "FreeScout 日本語導入キット（共有レンタルサーバー編）",
