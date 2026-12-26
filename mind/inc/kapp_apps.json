@@ -499,6 +499,10 @@
   "name": "Kurage フロン点検台帳",
   "support": true
  },
+ "d509cdc392a39ce2": {
+  "name": "Kurage 看板点検台帳",
+  "support": true
+ },
  "d5227ad09ccf969e": {
   "name": "申請・承認アプリ 自社サーバー構築キット（Budibase 日本語導入・運用）",
   "support": false
