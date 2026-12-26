@@ -1,5 +1,5 @@
 {
-  "_note": "本の当事者の X アカウント → その本と紹介ブログ。本人のポストへのリプは本の URL でなくブログの URL を出す（2026-12-26 利用者「本人のポストへのリプはブログのURLにして」）。岡部さん（noritaka_okabe）・溝口さん（mizoguchi_yuji）は入れない（同日「岡部さん、溝口さんはいいんだよ」。いいね・リポストをくれていて、本の URL のままでよい）。取り下げた本（x-algorithm-yumi）は入れない。",
+  "_note": "本の当事者の X アカウント → その本と紹介ブログ。本人のポストへのリプは本の URL でなくブログの URL を出す（2026-12-26 利用者「本人のポストへのリプはブログのURLにして」）。岡部さん（noritaka_okabe）・溝口さん（mizoguchi_yuji）は入れない（同日「岡部さん、溝口さんはいいんだよ」。いいね・リポストをくれていて、本の URL のままでよい）。取り下げた本（x-algorithm-yumi・yoshioka-ryo）は入れない。",
   "kagachan777":      {"slug": "ginou-kinyuu-news",  "blog": "https://exbridge.jp/vibeblog/2026-12-25-ginou-kinyuu-news-naze-yomu.html"},
   "HDyuukimizuhata":  {"slug": "mizuhata-yuuki",     "blog": "https://exbridge.jp/vibeblog/2026-12-25-mizuhata-yuuki-keireki-realvalue-shutten.html"},
   "satoshi_hamada":   {"slug": "hamada-satoshi",     "blog": "https://exbridge.jp/vibeblog/2026-12-25-hamada-satoshi-shitsumon-shuisho-475.html"},
@@ -7,7 +7,6 @@
   "yuichiroitakura":  {"slug": "itakura-yuichiro",   "blog": "https://exbridge.jp/vibeblog/2026-12-22-itakura-yuichiro-shacho-shikkaku-hypernet-nani-ga-atta.html"},
   "dennotai":         {"slug": "kawabe-kentaro",     "blog": "https://exbridge.jp/vibeblog/2026-12-22-kawabe-kentaro-ai-kudougata-ningen-atoa.html"},
   "m_kumagai":        {"slug": "kumagai-masatoshi",  "blog": "https://exbridge.jp/vibeblog/2026-12-22-gmo-kumagai-keireki-techoujutsu-memo-ai.html"},
-  "seoamigo":         {"slug": "yoshioka-ryo",       "blog": "https://exbridge.jp/vibeblog/2026-12-22-yoshioka-ryo-willgate-seo-llmo.html"},
   "nambaratatsuki":   {"slug": "nambara-tatsuki",    "blog": "https://exbridge.jp/vibeblog/2026-12-23-moneynotora-nambara-keireki-dareno-kotoba.html"},
   "tabbata":          {"slug": "tabata-shintaro",    "blog": "https://exbridge.jp/vibeblog/2026-12-22-tabata-shintaro-media-20nen-dedokoro.html"},
   "ogatas0520":       {"slug": "ogata-satoshi",      "blog": "https://exbridge.jp/vibeblog/2026-12-25-ogata-satoshi-kanzou-sensei-dedokoro.html"},

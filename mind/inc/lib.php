@@ -647,7 +647,16 @@ function mind_subject_policy_html(): string
 }
 function mind_feature_of(string $slug): ?array { return MIND_FEATURE[$slug] ?? (mind_bookmeta($slug)['feature'] ?? null); }
 function mind_faq_of(string $slug): array { return MIND_FAQ[$slug] ?? (mind_bookmeta($slug)['faq'] ?? []); }
-function mind_related_of(string $slug): array { return MIND_RELATED[$slug] ?? (mind_bookmeta($slug)['related'] ?? []); }
+/** 関連の一覧。非公開にした本（status=hidden）の紹介ページへのリンクは、どの本の一覧からも自動で外す（2026-12-26） */
+function mind_related_of(string $slug): array
+{
+    $l = MIND_RELATED[$slug] ?? (mind_bookmeta($slug)['related'] ?? []);
+    return array_values(array_filter($l, static function ($r): bool {
+        if (!preg_match('~^https?://(?:www\.)?exdirect\.net/mind/([a-z0-9-]+)/?(?:[?#].*)?$~', (string)($r[1] ?? ''), $m)) { return true; }
+        $b = mind_book($m[1]);
+        return $b === null || mind_book_shown($b);   // 本でないページ（help など）はそのまま
+    }));
+}
 /** 本ごとのよくある質問の HTML と構造化データ。無ければ ['', null] */
 function mind_faq(string $slug): array
 {
