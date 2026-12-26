@@ -419,6 +419,10 @@
   "name": "FixMyStreet 日本語導入キット（道路の穴・不法投棄の通報プラットフォームを自前で・Docker/VPS編）",
   "support": false
  },
+ "b3522264a218f857": {
+  "name": "Kurage 遊具点検台帳",
+  "support": true
+ },
  "b3654ce58ec539b3": {
   "name": "案件管理を自社サーバーで — Leantime 日本語導入・運用キット（部署→案件・マイルストーン・タイムシート）",
   "support": false
