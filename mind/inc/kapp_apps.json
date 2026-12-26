@@ -419,6 +419,10 @@
   "name": "Kurage 空き家見回り台帳",
   "support": true
  },
+ "b7e010bb0869cbde": {
+  "name": "保育園の勤怠管理と配置基準チェックを自社サーバーで — Kurage 勤怠 保育園版（顔打刻・シフト予測つき）",
+  "support": true
+ },
  "b81d730eb535b454": {
   "name": "CodeAlmanac日本語導入・運用キット",
   "support": false
