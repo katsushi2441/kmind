@@ -584,6 +584,7 @@ function mind_bookmeta(string $slug): array
  * "group": "bottom" の本は、いちばん下に置く（2026-12-17 ユーザー指示「障害者グループホームの書籍は、mindの並び順の一番下でいい」）。
  * "group": "top" の本は、おすすめのすぐ次に置く（2026-12-18 ユーザー指示「QRの本を、売れてる本なので、ＡＩシステム基盤の次においてほしい」）。
  * "group": "second" の本は、おすすめの次・"top" より前（2026-12-21 ユーザー指示「mind-vision この本をmindの掲載順の２番目にして」）。
+ * "order": 数 がある本は、おすすめのすぐ次に、数の小さい順で置く（group より先）。2 なら一覧の2番目（2026-12-26 ユーザー指示「２番目にmindビジョン、３番目に浜田さん、４番目に猪俣さんの本にして」）。
  */
 function mind_sort_books(array $books): array
 {
@@ -591,9 +592,11 @@ function mind_sort_books(array $books): array
         $slug = (string)$b['slug'];
         if ($slug === MIND_FEATURED) { return 0; }
         $g = mind_bookmeta($slug)['group'] ?? '';
-        return $g === 'second' ? 1 : ($g === 'top' ? 2 : ($g === 'bottom' ? 5 : ($g === 'low' ? 4 : 3)));
+        if (is_numeric(mind_bookmeta($slug)['order'] ?? null)) { return 1; }
+        return $g === 'second' ? 2 : ($g === 'top' ? 3 : ($g === 'bottom' ? 6 : ($g === 'low' ? 5 : 4)));
     };
-    usort($books, fn($a, $b) => ($rank($a) <=> $rank($b)) ?: (strcmp((string)$b['created_at'], (string)$a['created_at']) ?: strcmp((string)$a['slug'], (string)$b['slug'])));
+    $ord = fn(array $b): float => (float)(mind_bookmeta((string)$b['slug'])['order'] ?? 0);
+    usort($books, fn($a, $b) => ($rank($a) <=> $rank($b)) ?: ($ord($a) <=> $ord($b)) ?: (strcmp((string)$b['created_at'], (string)$a['created_at']) ?: strcmp((string)$a['slug'], (string)$b['slug'])));
     return array_values($books);
 }
 /**

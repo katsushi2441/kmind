@@ -1,4 +1,5 @@
 {
+ "order": 4,
  "feature": {
   "mcp_name": "dicom-denshi-karte-book",
   "title": "Claude Code に読ませて、AI と一緒に、Mac の DICOM ビューアとオープンソースの電子カルテの流れをたどれる本",
