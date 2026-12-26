@@ -104,7 +104,8 @@
     {"no": 35, "slug": "kichou-keihi-seikyuu-shinjigyou", "industry": "記帳代行会社", "service": "経費精算と請求書の電子化支援", "to": "記帳を任されている会社", "words": "経理代行 会計 領収書 インボイス"},
     {"no": 38, "slug": "kenshu-tejunsho-hikitsugi-shinjigyou", "industry": "研修会社", "service": "業務の手順書と引き継ぎの支援", "to": "研修先の会社", "words": "社員教育 マニュアル 属人化"},
     {"no": 39, "slug": "consul-nyusatsu-shien-shinjigyou", "industry": "経営コンサルタント", "service": "入札参加の支援サービス", "to": "官公庁の仕事を取りたい中小企業", "words": "診断士 公共 官公需"},
-    {"no": 47, "slug": "sharoushi-kintai-yuukyuu-shinjigyou", "industry": "社労士事務所", "service": "勤怠と有給の管理支援", "to": "顧問先の会社", "words": "社会保険労務士 労務 有給休暇 給与"}
+    {"no": 47, "slug": "sharoushi-kintai-yuukyuu-shinjigyou", "industry": "社労士事務所", "service": "勤怠と有給の管理支援", "to": "顧問先の会社", "words": "社会保険労務士 労務 有給休暇 給与"},
+    {"no": 67, "slug": "haken-ai-eigyou-daikou-shinjigyou", "industry": "人材派遣会社", "service": "AIを使った営業代行", "to": "新規開拓をしたい取引先の会社", "words": "営業代行 テレアポ代行 インサイドセールス 新規開拓 人材紹介"}
    ]
   },
   {
