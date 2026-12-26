@@ -1,0 +1,116 @@
+{
+ "_note": "シリーズの本を業種から探す一覧 /mind/<slug> の中身（2026-12-26 利用者「既刊を業種から探せる一覧ページも作って」）。公開した本だけがページに出る。まだ公開していない巻も先に書いてよい。series.php が読む。新しい巻は groups の items に1行足す",
+ "slug": "shinjigyou",
+ "series": "AI時代に挑戦すべき新規事業",
+ "title": "業種別 新規事業のアイデアを本で探す｜AI時代に挑戦すべき新規事業シリーズ",
+ "h1": "業種から探す、新規事業の本",
+ "desc": "自社の業種から、新規事業の事業計画とシステムの導入手順を書いた電子書籍を探せる一覧です。印刷会社、建設会社、卸売会社、士業事務所、介護事業者など、業種ごとに1冊ずつ。だれに何を売るか、収支の見本、体制、法律の確認先までを書いています。",
+ "lead": [
+  "いまのお客様に、もう1つ何を届けられるか。このシリーズは、業種ごとに1つの新規事業を取り上げ、事業計画とシステムの導入手順を1冊にまとめています。",
+  "エンジニアのいない会社で読むことを考えて書きました。土台になるシステムは、もう動いているものを使います。"
+ ],
+ "ogp": "img/series/shinjigyou.png",
+ "faq": [
+  [
+   "1冊に何が書いてありますか",
+   "なぜその業種に向いているのか、だれに何を売るか、収支の見本、社内の体制、法律の確認先、システムの入れ方、毎日の運用までです。収支は前提を書いた見本で、売上をお約束するものではありません。"
+  ],
+  [
+   "社内にエンジニアがいなくても始められますか",
+   "始められるように書いています。土台のシステムの入れ方を手順で示し、自社でやることと、システム会社に頼むことを分けています。"
+  ],
+  [
+   "自社の業種が見つからないときは",
+   "近い業種や、同じお客様を持つ業種の本を見てください。売る相手の決め方や体制の作り方は、ほかの業種でも使えます。シリーズは業種を増やしています。"
+  ]
+ ],
+ "groups": [
+  {
+   "id": "make",
+   "name": "製造・検査・分析",
+   "items": [
+    {"no": 1, "slug": "insatsu-nft-shingan", "industry": "印刷会社", "service": "NFT真贋証明", "to": "ブランド品・工芸品などのメーカー", "words": "印刷所 印刷業 シール ラベル 偽造防止"},
+    {"no": 2, "slug": "kagaku-bunseki-shinjigyou", "industry": "化学分析会社", "service": "化学物質管理の支援サービス", "to": "分析を頼んでくる工場・メーカー", "words": "環境分析 測定 計量証明 SDS リスクアセスメント"},
+    {"no": 3, "slug": "housou-zaiko-shinjigyou", "industry": "包装・段ボール会社", "service": "在庫・ロケーション管理サービス", "to": "包装資材の納入先の会社", "words": "梱包 パッケージ 倉庫 バーコード"},
+    {"no": 20, "slug": "shokuhin-hyouji-shinjigyou", "industry": "食品製造会社", "service": "食品表示と衛生管理の記録の作成代行", "to": "取引先の食品会社・飲食店", "words": "食品工場 アレルゲン 栄養成分 HACCP"},
+    {"no": 29, "slug": "kensa-hinshitsu-kiroku-shinjigyou", "industry": "検査会社", "service": "町工場の品質記録の支援", "to": "部品メーカー・加工業", "words": "外観検査 選別 ISO なぜなぜ分析 是正処置"},
+    {"no": 45, "slug": "yuugu-tenken-shinjigyou", "industry": "遊具メーカー", "service": "公園と園庭の遊具点検サービス", "to": "自治体・保育園・幼稚園", "words": "公園施設 安全点検"}
+   ]
+  },
+  {
+   "id": "build",
+   "name": "建設・設備・不動産",
+   "items": [
+    {"no": 4, "slug": "birumente-houtei-tenken", "industry": "ビルメンテナンス会社", "service": "法定点検の管理サービス", "to": "建物の持ち主・管理会社", "words": "ビル管理 清掃 設備管理 消防設備 受水槽"},
+    {"no": 5, "slug": "kensetsu-anzen-shorui-shinjigyou", "industry": "建設会社", "service": "安全書類の作成代行サービス", "to": "協力会社", "words": "ゼネコン 元請 グリーンファイル 施工体制台帳 作業員名簿"},
+    {"no": 8, "slug": "fudousan-chousa-shinjigyou", "industry": "不動産会社", "service": "土地の災害・規制の調査レポート", "to": "土地を買う人・売る人・同業の会社", "words": "宅建 重要事項説明 ハザードマップ 用途地域"},
+    {"no": 18, "slug": "denki-solar-mimamori-shinjigyou", "industry": "電気工事会社", "service": "太陽光・蓄電池の見守りと点検の記録", "to": "太陽光を付けた会社・家庭", "words": "電気屋 発電 O&M 保守点検"},
+    {"no": 21, "slug": "koumuten-karte-tenken-shinjigyou", "industry": "工務店", "service": "家のカルテと定期点検のサービス", "to": "お施主様", "words": "リフォーム 住宅 ハウスメーカー 住宅履歴 アフター"},
+    {"no": 22, "slug": "kaitai-asbestos-shinjigyou", "industry": "解体会社", "service": "アスベスト事前調査の記録代行", "to": "改修工事の元請・リフォーム店", "words": "解体業 石綿"},
+    {"no": 30, "slug": "kuuchou-furon-tenken-shinjigyou", "industry": "空調設備会社", "service": "フロン点検の管理サービス", "to": "店・工場・ビル", "words": "エアコン 冷凍 冷蔵 業務用"},
+    {"no": 42, "slug": "shoubou-bouka-kanri-shinjigyou", "industry": "消防設備会社", "service": "防火管理の記録支援", "to": "店・ビル・福祉施設", "words": "消防点検 消防計画 避難訓練"},
+    {"no": 43, "slug": "zouen-jumoku-tenken-shinjigyou", "industry": "造園会社", "service": "樹木の点検と報告サービス", "to": "マンション・学校・工場", "words": "植木 庭 剪定 街路樹"}
+   ]
+  },
+  {
+   "id": "trade",
+   "name": "卸売・小売・販売店",
+   "items": [
+    {"no": 7, "slug": "oroshi-juhatchu-shinjigyou", "industry": "卸売会社", "service": "受発注とネット通販の代行サービス", "to": "仕入先・取引先の会社", "words": "商社 問屋 EC FAX"},
+    {"no": 13, "slug": "iryou-oroshi-monshin-shinjigyou", "industry": "医療機器ディーラー", "service": "クリニックのAI問診導入サービス", "to": "取引先の医院", "words": "医薬品 卸 電子カルテ"},
+    {"no": 15, "slug": "reuse-mochinushi-shinjigyou", "industry": "リユース店", "service": "持ち主の記録つき中古販売", "to": "ブランド品を買う人・売る人", "words": "中古 リサイクル 買取 質屋"},
+    {"no": 23, "slug": "jimuki-homepage-mimamori-shinjigyou", "industry": "事務機販売会社", "service": "ホームページの見張りサービス", "to": "複合機などの納入先", "words": "コピー機 OA機器 セキュリティ 改ざん"},
+    {"no": 26, "slug": "biyou-dealer-salon-shinjigyou", "industry": "美容ディーラー", "service": "サロンの予約とお客様の声の支援", "to": "取引先の美容室・サロン", "words": "美容室 理容 アンケート 口コミ"},
+    {"no": 33, "slug": "sekizai-bochi-kanri-shinjigyou", "industry": "石材店", "service": "お寺の墓地と納骨堂の管理支援", "to": "お寺・霊園", "words": "墓石 墓 石屋"},
+    {"no": 40, "slug": "hoiku-kintai-haichi-shinjigyou", "industry": "保育用品の販売会社", "service": "保育園の勤怠と配置基準の管理支援", "to": "納入先の保育園", "words": "教材 園児 保育士"},
+    {"no": 41, "slug": "kougu-setsubi-tenken-shinjigyou", "industry": "機械工具商社", "service": "町工場の設備点検サービス", "to": "納入先の工場", "words": "工具 機械 保全"},
+    {"no": 44, "slug": "nougyou-shizai-nouyaku-kiroku-shinjigyou", "industry": "農業資材店", "service": "農家の農薬使用記録の支援", "to": "取引先の農家", "words": "肥料 種苗 農機具 GAP"}
+   ]
+  },
+  {
+   "id": "site",
+   "name": "運送・車・環境・警備",
+   "items": [
+    {"no": 6, "slug": "sanpai-manifest-shinjigyou", "industry": "産廃処理業者", "service": "マニフェスト管理の支援サービス", "to": "ごみを出す工場・会社", "words": "産業廃棄物 収集運搬 リサイクル 委託契約"},
+    {"no": 16, "slug": "unsou-co2-report-shinjigyou", "industry": "運送会社", "service": "荷主向けの輸送CO2・荷待ち時間の報告サービス", "to": "荷主", "words": "物流 トラック 配送 排出量"},
+    {"no": 17, "slug": "seibi-sharyo-shinjigyou", "industry": "自動車整備工場", "service": "社用車管理とアルコールチェック記録の支援", "to": "社用車を持つ会社", "words": "車検 点検 アルコールチェック 車屋"},
+    {"no": 31, "slug": "keibi-akiya-mimawari-shinjigyou", "industry": "警備会社", "service": "空き家の見回り報告サービス", "to": "遠くに住む持ち主・不動産会社", "words": "巡回 防犯"},
+    {"no": 32, "slug": "gaichuu-bouchuu-kiroku-shinjigyou", "industry": "害虫駆除会社", "service": "食品工場の防虫記録サービス", "to": "食品工場", "words": "防虫 防鼠 ネズミ ゴキブリ 消毒"},
+    {"no": 36, "slug": "bunsho-hokan-denshika-shinjigyou", "industry": "文書保管会社", "service": "紙の書類の電子化と検索サービス", "to": "書類を預けている会社", "words": "倉庫 スキャン OCR 書庫 PDF"}
+   ]
+  },
+  {
+   "id": "office",
+   "name": "士業・コンサル・人材・保険",
+   "items": [
+    {"no": 9, "slug": "shigyou-komon-shinjigyou", "industry": "士業事務所", "service": "顧問先の期限管理と制度案内サービス", "to": "顧問先の会社", "words": "行政書士 社労士 税理士 建設業許可 補助金"},
+    {"no": 14, "slug": "hoken-bousai-bcp-shinjigyou", "industry": "保険代理店", "service": "企業の防災診断とBCP作りの支援", "to": "保険の契約先の会社", "words": "損保 災害 事業継続"},
+    {"no": 19, "slug": "jinzai-zairyu-shinjigyou", "industry": "人材派遣会社", "service": "外国人材の在留期限管理サービス", "to": "外国人材を受け入れる会社", "words": "派遣会社 登録支援機関 特定技能 在留カード 人材紹介"},
+    {"no": 35, "slug": "kichou-keihi-seikyuu-shinjigyou", "industry": "記帳代行会社", "service": "経費精算と請求書の電子化支援", "to": "記帳を任されている会社", "words": "経理代行 会計 領収書 インボイス"},
+    {"no": 38, "slug": "kenshu-tejunsho-hikitsugi-shinjigyou", "industry": "研修会社", "service": "業務の手順書と引き継ぎの支援", "to": "研修先の会社", "words": "社員教育 マニュアル 属人化"},
+    {"no": 39, "slug": "consul-nyusatsu-shien-shinjigyou", "industry": "経営コンサルタント", "service": "入札参加の支援サービス", "to": "官公庁の仕事を取りたい中小企業", "words": "診断士 公共 官公需"}
+   ]
+  },
+  {
+   "id": "media",
+   "name": "広告・メディア・映像・通信",
+   "items": [
+    {"no": 12, "slug": "chiiki-media-navi-shinjigyou", "industry": "地域メディア", "service": "地域ナビのサイト事業", "to": "地元の人と、地元の店・施設", "words": "新聞 タウン誌 フリーペーパー ローカル"},
+    {"no": 24, "slug": "koukoku-ai-kensaku-shinjigyou", "industry": "広告代理店", "service": "AI検索対策と広告表現の点検", "to": "いまの広告主", "words": "SEO GEO 景品表示法 マーケティング"},
+    {"no": 25, "slug": "posting-shouken-shinjigyou", "industry": "ポスティング会社", "service": "商圏分析つき配布報告サービス", "to": "地元の店・塾", "words": "チラシ 折込 集客"},
+    {"no": 27, "slug": "eizou-kirinuki-shinjigyou", "industry": "映像制作会社", "service": "切り抜き動画の運用代行", "to": "採用・セミナーの動画を持つ会社", "words": "動画 撮影 ショート YouTube"},
+    {"no": 28, "slug": "callcenter-tsuuwa-ai-shinjigyou", "industry": "コールセンター", "service": "通話のAI分析サービス", "to": "電話で受注する会社", "words": "テレアポ 電話代行 文字起こし"},
+    {"no": 37, "slug": "sokki-ai-gijiroku-shinjigyou", "industry": "速記・文字起こし会社", "service": "AI議事録サービス", "to": "団体・組合・理事会のある法人", "words": "テープ起こし 議事録 会議"}
+   ]
+  },
+  {
+   "id": "care",
+   "name": "医療・介護・葬祭",
+   "items": [
+    {"no": 10, "slug": "sougi-tetsuduki-shinjigyou", "industry": "葬儀社", "service": "ご遺族の手続きサポート", "to": "ご葬儀のあとのご遺族", "words": "葬祭 葬式 死亡後の手続き"},
+    {"no": 11, "slug": "kaigo-soudan-shinjigyou", "industry": "介護事業者", "service": "地域の施設探しと相談の窓口", "to": "地域のご家族", "words": "福祉 老人ホーム デイサービス 要介護認定"},
+    {"no": 34, "slug": "kenshin-tokushu-kigen-shinjigyou", "industry": "健診機関", "service": "特殊健康診断の期限管理サービス", "to": "有機溶剤などを使う工場", "words": "健康診断 産業医 労働衛生"}
+   ]
+  }
+ ]
+}
