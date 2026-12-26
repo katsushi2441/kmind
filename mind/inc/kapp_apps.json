@@ -123,6 +123,10 @@
   "name": "日本語の書類をpaperless-ngxで貯める（日本語導入・運用キット）",
   "support": false
  },
+ "2efb438cbcf0407d": {
+  "name": "Kurage 浴槽水質台帳",
+  "support": true
+ },
  "302ada8100bb954f": {
   "name": "動物病院の電子カルテ OpenVPM 日本語版 導入キット",
   "support": false
