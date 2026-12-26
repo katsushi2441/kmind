@@ -435,6 +435,10 @@
   "name": "会社に関係する制度変更のカレンダーを自社サイトに——施行日・国会の議論・やること・PHP1ファイル（Kurage 経営者の制度カレンダー）",
   "support": true
  },
+ "bb87c9dbf736e87b": {
+  "name": "Kurage 樹木点検台帳",
+  "support": true
+ },
  "bf709cfc7b0bf51a": {
   "name": "Kurage 障害者グループホームナビ（住所→近くのグループホーム・運営法人つき・PHP1ファイル）",
   "support": true
