@@ -223,6 +223,10 @@
   "name": "Kurage 介護事業所ナビ（住所→近くの特養・老健・デイ・訪問介護など17種別・定員つき・PHP1ファイル）",
   "support": true
  },
+ "57f4b5573213f1c9": {
+  "name": "Kurage 防火管理台帳",
+  "support": true
+ },
  "5da3d8efae6ddd62": {
   "name": "Kurage 給付金AIチャット",
   "support": false
