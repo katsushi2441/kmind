@@ -51,6 +51,7 @@ ap.add_argument("--go", action="store_true", help="--ftp で本当に置く")
 ap.add_argument("--register", action="store_true", help="--ftp --go のあと本番の /mind/admin/api に登録する")
 ap.add_argument("--api", default=SITE + "/mind", help="--register の行き先")
 ap.add_argument("--site", default=SITE, help="手元で登録するときの URL の頭")
+ap.add_argument("--user-approved", action="store_true", help="買われる前でも、この本のこの版の番号で出すと利用者がはっきり決めたときだけ付ける")
 ap.add_argument("--leak", action="append", default=[], help="本文に残ってはいけない文字列。kbook の .publish_dir は自動で入る")
 a = ap.parse_args()
 
@@ -139,7 +140,7 @@ START_VERSION = "0.5"   # 本番の新しい本は必ずここから。買われ
 if a.ftp and a.go and not a.final:
     meta = Path(__file__).resolve().parent.parent / "mind/inc/books" / f"{a.book}.json"
     oss = meta.is_file() and json.loads(meta.read_text(encoding="utf-8")).get("group") == "low"   # OSS 日本語キットの本は 0.9版
-    if not oss and (a.version != START_VERSION or a.label != f"下書き {START_VERSION}版"):
+    if not oss and not a.user_approved and (a.version != START_VERSION or a.label != f"下書き {START_VERSION}版"):
         res = api_call(a.api, {"action": "sold", "book": a.book})
         if not res.get("ok"):
             sys.exit(f"止める: 売れた件数を確かめられない（{res.get('error')}）")
