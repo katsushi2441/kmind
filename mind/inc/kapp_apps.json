@@ -211,6 +211,10 @@
   "name": "Kurage 国会トラッカー（テーマごとに、国会でだれが質問し政府が何と答えたかを集める・質疑カード・オンプレミス）",
   "support": true
  },
+ "56bf3ddd46b5a457": {
+  "name": "業務引き継ぎ・属人化解消の職務管理（Kurage HR Post khrpost）",
+  "support": true
+ },
  "57a78a88c6c3afa1": {
   "name": "Kurage 歯科医院ナビ（住所→近くの歯科医院・診療時間と休診日つき・PHP1ファイル）",
   "support": true
