@@ -63,6 +63,10 @@
   "name": "Krayin CRM 日本語導入キット（共有レンタルサーバー編）",
   "support": false
  },
+ "12ae317340f91d51": {
+  "name": "Google 広告の日報を毎朝自動で。無駄な検索語・除外の衝突・予算負けを規則で指摘（Kurage 広告AI分析 kadsai）",
+  "support": true
+ },
  "1364b33c7d1cde58": {
   "name": "Planka日本語導入・運用キット",
   "support": false
@@ -265,6 +269,10 @@
  },
  "60a6c07508d735ac": {
   "name": "Kurage AfterCare Navi 身内が亡くなったあとの手続きナビ（死亡後の手続き48件を故人の状況で絞る・期限は法令の条文で裏取り・全国1,912市区町村・PHP1ファイル＋SQLite）",
+  "support": true
+ },
+ "63000166082c7a26": {
+  "name": "案件管理・商談管理をオンプレミスで——商談をAIに相談し、記録をかんばんで残す（Kurage Deal Desk）",
   "support": true
  },
  "698fb3cb191d531d": {
