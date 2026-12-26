@@ -191,6 +191,10 @@
   "name": "BillionMail 日本語導入キット（VPS編）",
   "support": false
  },
+ "49bd5cf9b54bd29d": {
+  "name": "Kurage 飲食店衛生記録",
+  "support": true
+ },
  "4bb2a5775eaad593": {
   "name": "Kurage 都市計画ナビ（住所から用途地域・建ぺい率・容積率・市街化調整区域を引く・全国1,377市区町村・AIチャットとMCP対応・PHP1ファイル＋SQLite）",
   "support": true
