@@ -34,7 +34,8 @@
     {"no": 3, "slug": "housou-zaiko-shinjigyou", "industry": "包装・段ボール会社", "service": "在庫・ロケーション管理サービス", "to": "包装資材の納入先の会社", "words": "梱包 パッケージ 倉庫 バーコード"},
     {"no": 20, "slug": "shokuhin-hyouji-shinjigyou", "industry": "食品製造会社", "service": "食品表示と衛生管理の記録の作成代行", "to": "取引先の食品会社・飲食店", "words": "食品工場 アレルゲン 栄養成分 HACCP"},
     {"no": 29, "slug": "kensa-hinshitsu-kiroku-shinjigyou", "industry": "検査会社", "service": "町工場の品質記録の支援", "to": "部品メーカー・加工業", "words": "外観検査 選別 ISO なぜなぜ分析 是正処置"},
-    {"no": 45, "slug": "yuugu-tenken-shinjigyou", "industry": "遊具メーカー", "service": "公園と園庭の遊具点検サービス", "to": "自治体・保育園・幼稚園", "words": "公園施設 安全点検"}
+    {"no": 45, "slug": "yuugu-tenken-shinjigyou", "industry": "遊具メーカー", "service": "公園と園庭の遊具点検サービス", "to": "自治体・保育園・幼稚園", "words": "公園施設 安全点検"},
+    {"no": 50, "slug": "shisaku-buhin-3d-shinjigyou", "industry": "金型・試作会社", "service": "AIでの部品の3D化サービス", "to": "図面が残っていない部品を抱える工場", "words": "図面 リバースエンジニアリング STEP CAD 補修部品"}
    ]
   },
   {
@@ -49,7 +50,9 @@
     {"no": 22, "slug": "kaitai-asbestos-shinjigyou", "industry": "解体会社", "service": "アスベスト事前調査の記録代行", "to": "改修工事の元請・リフォーム店", "words": "解体業 石綿"},
     {"no": 30, "slug": "kuuchou-furon-tenken-shinjigyou", "industry": "空調設備会社", "service": "フロン点検の管理サービス", "to": "店・工場・ビル", "words": "エアコン 冷凍 冷蔵 業務用"},
     {"no": 42, "slug": "shoubou-bouka-kanri-shinjigyou", "industry": "消防設備会社", "service": "防火管理の記録支援", "to": "店・ビル・福祉施設", "words": "消防点検 消防計画 避難訓練"},
-    {"no": 43, "slug": "zouen-jumoku-tenken-shinjigyou", "industry": "造園会社", "service": "樹木の点検と報告サービス", "to": "マンション・学校・工場", "words": "植木 庭 剪定 街路樹"}
+    {"no": 43, "slug": "zouen-jumoku-tenken-shinjigyou", "industry": "造園会社", "service": "樹木の点検と報告サービス", "to": "マンション・学校・工場", "words": "植木 庭 剪定 街路樹"},
+    {"no": 51, "slug": "kanban-anzen-tenken-shinjigyou", "industry": "看板会社", "service": "看板の安全点検と記録サービス", "to": "看板を付けた店・ビル", "words": "屋外広告物 サイン 看板業"},
+    {"no": 55, "slug": "drone-yane-gaiheki-shinjigyou", "industry": "ドローン会社", "service": "屋根と外壁の点検報告サービス", "to": "工務店・マンション管理会社", "words": "空撮 外壁調査 雨漏り"}
    ]
   },
   {
@@ -64,7 +67,10 @@
     {"no": 33, "slug": "sekizai-bochi-kanri-shinjigyou", "industry": "石材店", "service": "お寺の墓地と納骨堂の管理支援", "to": "お寺・霊園", "words": "墓石 墓 石屋"},
     {"no": 40, "slug": "hoiku-kintai-haichi-shinjigyou", "industry": "保育用品の販売会社", "service": "保育園の勤怠と配置基準の管理支援", "to": "納入先の保育園", "words": "教材 園児 保育士"},
     {"no": 41, "slug": "kougu-setsubi-tenken-shinjigyou", "industry": "機械工具商社", "service": "町工場の設備点検サービス", "to": "納入先の工場", "words": "工具 機械 保全"},
-    {"no": 44, "slug": "nougyou-shizai-nouyaku-kiroku-shinjigyou", "industry": "農業資材店", "service": "農家の農薬使用記録の支援", "to": "取引先の農家", "words": "肥料 種苗 農機具 GAP"}
+    {"no": 44, "slug": "nougyou-shizai-nouyaku-kiroku-shinjigyou", "industry": "農業資材店", "service": "農家の農薬使用記録の支援", "to": "取引先の農家", "words": "肥料 種苗 農機具 GAP"},
+    {"no": 46, "slug": "inshou-denshi-keiyaku-shinjigyou", "industry": "印章店", "service": "電子契約の導入支援", "to": "はんこや封筒の納入先の会社", "words": "はんこ屋 事務用品店 電子署名 契約書"},
+    {"no": 48, "slug": "doubutsu-byouin-karte-shinjigyou", "industry": "動物用医薬品の卸", "service": "動物病院の電子カルテ導入支援", "to": "取引先の動物病院", "words": "獣医 ペット 動物薬"},
+    {"no": 54, "slug": "chuubou-eisei-kiroku-shinjigyou", "industry": "厨房機器会社", "service": "飲食店の温度と衛生の記録サービス", "to": "機器を納めた飲食店", "words": "業務用冷蔵庫 HACCP 衛生管理"}
    ]
   },
   {
@@ -76,7 +82,9 @@
     {"no": 17, "slug": "seibi-sharyo-shinjigyou", "industry": "自動車整備工場", "service": "社用車管理とアルコールチェック記録の支援", "to": "社用車を持つ会社", "words": "車検 点検 アルコールチェック 車屋"},
     {"no": 31, "slug": "keibi-akiya-mimawari-shinjigyou", "industry": "警備会社", "service": "空き家の見回り報告サービス", "to": "遠くに住む持ち主・不動産会社", "words": "巡回 防犯"},
     {"no": 32, "slug": "gaichuu-bouchuu-kiroku-shinjigyou", "industry": "害虫駆除会社", "service": "食品工場の防虫記録サービス", "to": "食品工場", "words": "防虫 防鼠 ネズミ ゴキブリ 消毒"},
-    {"no": 36, "slug": "bunsho-hokan-denshika-shinjigyou", "industry": "文書保管会社", "service": "紙の書類の電子化と検索サービス", "to": "書類を預けている会社", "words": "倉庫 スキャン OCR 書庫 PDF"}
+    {"no": 36, "slug": "bunsho-hokan-denshika-shinjigyou", "industry": "文書保管会社", "service": "紙の書類の電子化と検索サービス", "to": "書類を預けている会社", "words": "倉庫 スキャン OCR 書庫 PDF"},
+    {"no": 52, "slug": "joukasou-kigen-kanri-shinjigyou", "industry": "浄化槽の管理会社", "service": "点検と清掃の期限管理サービス", "to": "浄化槽のある家・施設", "words": "浄化槽 保守点検 汲み取り 清掃"},
+    {"no": 53, "slug": "mizushori-onyoku-suishitsu-shinjigyou", "industry": "水処理会社", "service": "温浴施設の水質記録サービス", "to": "旅館・銭湯・介護施設", "words": "銭湯 温泉 レジオネラ 塩素"}
    ]
   },
   {
@@ -88,7 +96,8 @@
     {"no": 19, "slug": "jinzai-zairyu-shinjigyou", "industry": "人材派遣会社", "service": "外国人材の在留期限管理サービス", "to": "外国人材を受け入れる会社", "words": "派遣会社 登録支援機関 特定技能 在留カード 人材紹介"},
     {"no": 35, "slug": "kichou-keihi-seikyuu-shinjigyou", "industry": "記帳代行会社", "service": "経費精算と請求書の電子化支援", "to": "記帳を任されている会社", "words": "経理代行 会計 領収書 インボイス"},
     {"no": 38, "slug": "kenshu-tejunsho-hikitsugi-shinjigyou", "industry": "研修会社", "service": "業務の手順書と引き継ぎの支援", "to": "研修先の会社", "words": "社員教育 マニュアル 属人化"},
-    {"no": 39, "slug": "consul-nyusatsu-shien-shinjigyou", "industry": "経営コンサルタント", "service": "入札参加の支援サービス", "to": "官公庁の仕事を取りたい中小企業", "words": "診断士 公共 官公需"}
+    {"no": 39, "slug": "consul-nyusatsu-shien-shinjigyou", "industry": "経営コンサルタント", "service": "入札参加の支援サービス", "to": "官公庁の仕事を取りたい中小企業", "words": "診断士 公共 官公需"},
+    {"no": 47, "slug": "sharoushi-kintai-yuukyuu-shinjigyou", "industry": "社労士事務所", "service": "勤怠と有給の管理支援", "to": "顧問先の会社", "words": "社会保険労務士 労務 有給休暇 給与"}
    ]
   },
   {
@@ -100,7 +109,8 @@
     {"no": 25, "slug": "posting-shouken-shinjigyou", "industry": "ポスティング会社", "service": "商圏分析つき配布報告サービス", "to": "地元の店・塾", "words": "チラシ 折込 集客"},
     {"no": 27, "slug": "eizou-kirinuki-shinjigyou", "industry": "映像制作会社", "service": "切り抜き動画の運用代行", "to": "採用・セミナーの動画を持つ会社", "words": "動画 撮影 ショート YouTube"},
     {"no": 28, "slug": "callcenter-tsuuwa-ai-shinjigyou", "industry": "コールセンター", "service": "通話のAI分析サービス", "to": "電話で受注する会社", "words": "テレアポ 電話代行 文字起こし"},
-    {"no": 37, "slug": "sokki-ai-gijiroku-shinjigyou", "industry": "速記・文字起こし会社", "service": "AI議事録サービス", "to": "団体・組合・理事会のある法人", "words": "テープ起こし 議事録 会議"}
+    {"no": 37, "slug": "sokki-ai-gijiroku-shinjigyou", "industry": "速記・文字起こし会社", "service": "AI議事録サービス", "to": "団体・組合・理事会のある法人", "words": "テープ起こし 議事録 会議"},
+    {"no": 49, "slug": "tsuushin-enkaku-support-shinjigyou", "industry": "電話・通信工事会社", "service": "遠隔サポートとパスワード管理の支援", "to": "工事をした会社", "words": "ビジネスフォン LAN工事 リモートデスクトップ"}
    ]
   },
   {
