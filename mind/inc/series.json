@@ -35,7 +35,8 @@
     {"no": 20, "slug": "shokuhin-hyouji-shinjigyou", "industry": "食品製造会社", "service": "食品表示と衛生管理の記録の作成代行", "to": "取引先の食品会社・飲食店", "words": "食品工場 アレルゲン 栄養成分 HACCP"},
     {"no": 29, "slug": "kensa-hinshitsu-kiroku-shinjigyou", "industry": "検査会社", "service": "町工場の品質記録の支援", "to": "部品メーカー・加工業", "words": "外観検査 選別 ISO なぜなぜ分析 是正処置"},
     {"no": 45, "slug": "yuugu-tenken-shinjigyou", "industry": "遊具メーカー", "service": "公園と園庭の遊具点検サービス", "to": "自治体・保育園・幼稚園", "words": "公園施設 安全点検"},
-    {"no": 50, "slug": "shisaku-buhin-3d-shinjigyou", "industry": "金型・試作会社", "service": "AIでの部品の3D化サービス", "to": "図面が残っていない部品を抱える工場", "words": "図面 リバースエンジニアリング STEP CAD 補修部品"}
+    {"no": 50, "slug": "shisaku-buhin-3d-shinjigyou", "industry": "金型・試作会社", "service": "AIでの部品の3D化サービス", "to": "図面が残っていない部品を抱える工場", "words": "図面 リバースエンジニアリング STEP CAD 補修部品"},
+    {"no": 59, "slug": "seal-qr-ai-label-shinjigyou", "industry": "シール印刷会社", "service": "QRを読むとAIが答える商品ラベル", "to": "ラベルの注文主のメーカー", "words": "ラベル ステッカー パッケージ 説明書"}
    ]
   },
   {
@@ -70,7 +71,11 @@
     {"no": 44, "slug": "nougyou-shizai-nouyaku-kiroku-shinjigyou", "industry": "農業資材店", "service": "農家の農薬使用記録の支援", "to": "取引先の農家", "words": "肥料 種苗 農機具 GAP"},
     {"no": 46, "slug": "inshou-denshi-keiyaku-shinjigyou", "industry": "印章店", "service": "電子契約の導入支援", "to": "はんこや封筒の納入先の会社", "words": "はんこ屋 事務用品店 電子署名 契約書"},
     {"no": 48, "slug": "doubutsu-byouin-karte-shinjigyou", "industry": "動物用医薬品の卸", "service": "動物病院の電子カルテ導入支援", "to": "取引先の動物病院", "words": "獣医 ペット 動物薬"},
-    {"no": 54, "slug": "chuubou-eisei-kiroku-shinjigyou", "industry": "厨房機器会社", "service": "飲食店の温度と衛生の記録サービス", "to": "機器を納めた飲食店", "words": "業務用冷蔵庫 HACCP 衛生管理"}
+    {"no": 54, "slug": "chuubou-eisei-kiroku-shinjigyou", "industry": "厨房機器会社", "service": "飲食店の温度と衛生の記録サービス", "to": "機器を納めた飲食店", "words": "業務用冷蔵庫 HACCP 衛生管理"},
+    {"no": 57, "slug": "garou-sakuhin-shoumei-shinjigyou", "industry": "画廊", "service": "作品証明書と来歴のサービス", "to": "作家と作品の買い手", "words": "ギャラリー 美術商 アート NFT 真贋"},
+    {"no": 60, "slug": "shuhan-genteishu-shoumei-shinjigyou", "industry": "酒販店", "service": "限定酒の本物証明と蔵元のファンづくり", "to": "蔵元と限定酒の買い手", "words": "酒屋 日本酒 ウイスキー 酒蔵 NFT"},
+    {"no": 61, "slug": "trophy-digital-shoumei-shinjigyou", "industry": "トロフィー会社", "service": "表彰状と修了証のデジタル証明", "to": "大会の主催者・教室・協会", "words": "表彰 記章 メダル 修了証 NFT"},
+    {"no": 63, "slug": "pet-maigofuda-shinjigyou", "industry": "ペット用品店", "service": "QR迷子札と飼い主への連絡", "to": "犬や猫の飼い主", "words": "ペットショップ 犬 猫 首輪 迷子"}
    ]
   },
   {
@@ -84,7 +89,8 @@
     {"no": 32, "slug": "gaichuu-bouchuu-kiroku-shinjigyou", "industry": "害虫駆除会社", "service": "食品工場の防虫記録サービス", "to": "食品工場", "words": "防虫 防鼠 ネズミ ゴキブリ 消毒"},
     {"no": 36, "slug": "bunsho-hokan-denshika-shinjigyou", "industry": "文書保管会社", "service": "紙の書類の電子化と検索サービス", "to": "書類を預けている会社", "words": "倉庫 スキャン OCR 書庫 PDF"},
     {"no": 52, "slug": "joukasou-kigen-kanri-shinjigyou", "industry": "浄化槽の管理会社", "service": "点検と清掃の期限管理サービス", "to": "浄化槽のある家・施設", "words": "浄化槽 保守点検 汲み取り 清掃"},
-    {"no": 53, "slug": "mizushori-onyoku-suishitsu-shinjigyou", "industry": "水処理会社", "service": "温浴施設の水質記録サービス", "to": "旅館・銭湯・介護施設", "words": "銭湯 温泉 レジオネラ 塩素"}
+    {"no": 53, "slug": "mizushori-onyoku-suishitsu-shinjigyou", "industry": "水処理会社", "service": "温浴施設の水質記録サービス", "to": "旅館・銭湯・介護施設", "words": "銭湯 温泉 レジオネラ 塩素"},
+    {"no": 56, "slug": "shuuri-qr-uketsuke-shinjigyou", "industry": "修理会社", "service": "QRからの修理受付とAIの一次回答", "to": "機械を使う会社・店", "words": "修理業 保守 メンテナンス 故障 アフターサービス"}
    ]
   },
   {
@@ -110,7 +116,8 @@
     {"no": 27, "slug": "eizou-kirinuki-shinjigyou", "industry": "映像制作会社", "service": "切り抜き動画の運用代行", "to": "採用・セミナーの動画を持つ会社", "words": "動画 撮影 ショート YouTube"},
     {"no": 28, "slug": "callcenter-tsuuwa-ai-shinjigyou", "industry": "コールセンター", "service": "通話のAI分析サービス", "to": "電話で受注する会社", "words": "テレアポ 電話代行 文字起こし"},
     {"no": 37, "slug": "sokki-ai-gijiroku-shinjigyou", "industry": "速記・文字起こし会社", "service": "AI議事録サービス", "to": "団体・組合・理事会のある法人", "words": "テープ起こし 議事録 会議"},
-    {"no": 49, "slug": "tsuushin-enkaku-support-shinjigyou", "industry": "電話・通信工事会社", "service": "遠隔サポートとパスワード管理の支援", "to": "工事をした会社", "words": "ビジネスフォン LAN工事 リモートデスクトップ"}
+    {"no": 49, "slug": "tsuushin-enkaku-support-shinjigyou", "industry": "電話・通信工事会社", "service": "遠隔サポートとパスワード管理の支援", "to": "工事をした会社", "words": "ビジネスフォン LAN工事 リモートデスクトップ"},
+    {"no": 58, "slug": "event-stamp-rally-shinjigyou", "industry": "イベント会社", "service": "QRスタンプラリーと来場記念NFT", "to": "商店街・観光地・地元の祭り", "words": "催事 企画 観光 回遊 NFT"}
    ]
   },
   {
@@ -119,7 +126,8 @@
    "items": [
     {"no": 10, "slug": "sougi-tetsuduki-shinjigyou", "industry": "葬儀社", "service": "ご遺族の手続きサポート", "to": "ご葬儀のあとのご遺族", "words": "葬祭 葬式 死亡後の手続き"},
     {"no": 11, "slug": "kaigo-soudan-shinjigyou", "industry": "介護事業者", "service": "地域の施設探しと相談の窓口", "to": "地域のご家族", "words": "福祉 老人ホーム デイサービス 要介護認定"},
-    {"no": 34, "slug": "kenshin-tokushu-kigen-shinjigyou", "industry": "健診機関", "service": "特殊健康診断の期限管理サービス", "to": "有機溶剤などを使う工場", "words": "健康診断 産業医 労働衛生"}
+    {"no": 34, "slug": "kenshin-tokushu-kigen-shinjigyou", "industry": "健診機関", "service": "特殊健康診断の期限管理サービス", "to": "有機溶剤などを使う工場", "words": "健康診断 産業医 労働衛生"},
+    {"no": 62, "slug": "butsugu-omoide-page-shinjigyou", "industry": "仏具店", "service": "故人の思い出を残すQRページ", "to": "仏壇・位牌を買うご家族", "words": "仏壇 位牌 供養 追悼 お墓"}
    ]
   }
  ]
