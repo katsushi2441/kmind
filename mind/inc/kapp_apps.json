@@ -83,6 +83,10 @@
   "name": "TheyWorkForYou 日本語導入キット（国会会議録を日本語で全文検索できる議会透明化サイトを自前で・Docker編）",
   "support": false
  },
+ "1f1353849fe118b0": {
+  "name": "Kurage 農薬使用台帳",
+  "support": true
+ },
  "2186dc017968081c": {
   "name": "Simplenoteの代わりをセルフホスト（Kurage Memo）",
   "support": true
