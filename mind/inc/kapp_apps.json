@@ -67,6 +67,10 @@
   "name": "Planka日本語導入・運用キット",
   "support": false
  },
+ "15abb025dc2ee4f6": {
+  "name": "請求書ソフトをオンプレミスで・発行から集金まで（kbilling ＋ VWork教材）",
+  "support": true
+ },
  "162f155897390072": {
   "name": "Kurage 避難所マップ（住所から避難所まで徒歩何分・災害種別対応・オンプレミス）",
   "support": true
@@ -153,6 +157,10 @@
  },
  "43950141618ddb02": {
   "name": "予定表をスマホ・PCで同期する自前CalDAVサーバー（kcaldav）",
+  "support": true
+ },
+ "451bb918b086a41f": {
+  "name": "経費精算システムをオンプレミスで（領収書の読み取り・承認・仕訳CSV Kurage 経費精算）",
   "support": true
  },
  "464a65ef3e6a3646": {
