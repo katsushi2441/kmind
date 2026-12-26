@@ -79,6 +79,10 @@
   "name": "メール配信システムを自社サーバーで — listmonk 日本語導入キット（特定電子メール法の表示・配信停止の型つき）",
   "support": false
  },
+ "1d73d3617f931c7d": {
+  "name": "Kurage 浄化槽管理台帳",
+  "support": true
+ },
  "1e290ba90da9b3e9": {
   "name": "TheyWorkForYou 日本語導入キット（国会会議録を日本語で全文検索できる議会透明化サイトを自前で・Docker編）",
   "support": false
