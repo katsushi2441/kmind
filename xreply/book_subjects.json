@@ -1,23 +1,83 @@
 {
-  "_note": "本の当事者の X アカウント → その本と紹介ブログ。本人のポストへのリプは本の URL でなくブログの URL を出す（2026-12-26 利用者「本人のポストへのリプはブログのURLにして」）。岡部さん（noritaka_okabe）・溝口さん（mizoguchi_yuji）は入れない（同日「岡部さん、溝口さんはいいんだよ」。いいね・リポストをくれていて、本の URL のままでよい）。取り下げた本（x-algorithm-yumi・yoshioka-ryo・ogata-satoshi）は入れない。",
-  "kagachan777":      {"slug": "ginou-kinyuu-news",  "blog": "https://exbridge.jp/vibeblog/2026-12-25-ginou-kinyuu-news-naze-yomu.html"},
-  "HDyuukimizuhata":  {"slug": "mizuhata-yuuki",     "blog": "https://exbridge.jp/vibeblog/2026-12-25-mizuhata-yuuki-keireki-realvalue-shutten.html"},
-  "satoshi_hamada":   {"slug": "hamada-satoshi",     "blog": "https://exbridge.jp/vibeblog/2026-12-25-hamada-satoshi-shitsumon-shuisho-475.html"},
-  "H_Inomata":        {"slug": "dicom-denshi-karte", "blog": "https://exbridge.jp/vibeblog/2026-12-20-dicom-viewer-mac-erabikata-osirix-horos-phorlix.html"},
-  "yoshitaka_kitao":  {"slug": "kitao-jpysc-jpyc",   "blog": "https://exbridge.jp/vibeblog/2026-12-25-kitao-yoshitaka-jpysc-jpyc-chigai.html"},
-  "yuichiroitakura":  {"slug": "itakura-yuichiro",   "blog": "https://exbridge.jp/vibeblog/2026-12-22-itakura-yuichiro-shacho-shikkaku-hypernet-nani-ga-atta.html"},
-  "dennotai":         {"slug": "kawabe-kentaro",     "blog": "https://exbridge.jp/vibeblog/2026-12-22-kawabe-kentaro-ai-kudougata-ningen-atoa.html"},
-  "m_kumagai":        {"slug": "kumagai-masatoshi",  "blog": "https://exbridge.jp/vibeblog/2026-12-22-gmo-kumagai-keireki-techoujutsu-memo-ai.html"},
-  "nambaratatsuki":   {"slug": "nambara-tatsuki",    "blog": "https://exbridge.jp/vibeblog/2026-12-23-moneynotora-nambara-keireki-dareno-kotoba.html"},
-  "tabbata":          {"slug": "tabata-shintaro",    "blog": "https://exbridge.jp/vibeblog/2026-12-22-tabata-shintaro-media-20nen-dedokoro.html"},
-  "tsubasa_yozawa":   {"slug": "yozawa-tsubasa",     "blog": "https://exbridge.jp/vibeblog/2026-12-20-yozawa-tsubasa-nani-ga-atta-20nen.html"},
-  "misakism13":       {"slug": "misaki-yuta",        "blog": "https://exbridge.jp/vibeblog/2026-12-22-aojiru-ouji-misaki-yuta-nani-ga-atta.html"},
-  "SAKANAICHIRO":     {"slug": "sakanaction-ai",     "blog": "https://exbridge.jp/vibeblog/2026-12-22-sakanaction-yamaguchi-ai-ongaku-kyouzon.html"},
-  "H_Inomata":        {"slug": "dicom-denshi-karte", "blog": "https://exbridge.jp/vibeblog/2026-12-20-dicom-viewer-mac-erabikata-osirix-horos-phorlix.html"},
-  "itotakae0630":     {"slug": "naimitsu-shussan",   "blog": "https://exbridge.jp/vibeblog/2026-12-17-naimitsu-shussan-kokkai-kaigiroku-api.html"},
-  "hirox246":         {"slug": "hiroyuki-2ch",       "blog": "https://exbridge.jp/vibeblog/2026-12-22-hiroyuki-baishoukin-jikou-2ch-saiban.html"},
-  "romi_hoshino":     {"slug": "hoshino-romi",       "blog": "https://exbridge.jp/vibeblog/2026-12-22-hoshino-romi-mangamura-gouhou-reverse-proxy.html"},
-  "IHayato":          {"slug": "ikehaya",            "blog": "https://exbridge.jp/vibeblog/2026-12-22-ikehaya-cryptoninja-nani-wo-shitekita.html"},
-  "takapon_jp":       {"slug": "livedoor-zeroichi",  "blog": "https://exbridge.jp/vibeblog/2026-12-21-livedoor-dare-ga-tsukutta-hypernet-zeroichi.html"},
-  "yousuck2020":      {"slug": "kabuand",            "blog": "https://exbridge.jp/vibeblog/2026-12-17-kabuand-kabunushi-hangen-506019.html"}
+ "_note": "本の当事者の X アカウント → その本と紹介ブログ。本人のポストへのリプは本の URL でなくブログの URL を出す（2026-12-26 利用者「本人のポストへのリプはブログのURLにして」）。岡部さん（noritaka_okabe）・溝口さん（mizoguchi_yuji）は入れない（同日「岡部さん、溝口さんはいいんだよ」。いいね・リポストをくれていて、本の URL のままでよい）。取り下げた本（x-algorithm-yumi・yoshioka-ryo・ogata-satoshi）は入れない。",
+ "kagachan777": {
+  "slug": "ginou-kinyuu-news",
+  "blog": "https://exbridge.jp/vibeblog/2026-12-25-ginou-kinyuu-news-naze-yomu.html"
+ },
+ "HDyuukimizuhata": {
+  "slug": "mizuhata-yuuki",
+  "blog": "https://exbridge.jp/vibeblog/2026-12-25-mizuhata-yuuki-keireki-realvalue-shutten.html"
+ },
+ "satoshi_hamada": {
+  "slug": "hamada-satoshi",
+  "blog": "https://exbridge.jp/vibeblog/2026-12-25-hamada-satoshi-shitsumon-shuisho-475.html"
+ },
+ "H_Inomata": {
+  "slug": "dicom-denshi-karte",
+  "blog": "https://exbridge.jp/vibeblog/2026-12-20-dicom-viewer-mac-erabikata-osirix-horos-phorlix.html"
+ },
+ "yoshitaka_kitao": {
+  "slug": "kitao-jpysc-jpyc",
+  "blog": "https://exbridge.jp/vibeblog/2026-12-25-kitao-yoshitaka-jpysc-jpyc-chigai.html"
+ },
+ "yuichiroitakura": {
+  "slug": "itakura-yuichiro",
+  "blog": "https://exbridge.jp/vibeblog/2026-12-22-itakura-yuichiro-shacho-shikkaku-hypernet-nani-ga-atta.html"
+ },
+ "dennotai": {
+  "slug": "kawabe-kentaro",
+  "blog": "https://exbridge.jp/vibeblog/2026-12-22-kawabe-kentaro-ai-kudougata-ningen-atoa.html"
+ },
+ "m_kumagai": {
+  "slug": "kumagai-masatoshi",
+  "blog": "https://exbridge.jp/vibeblog/2026-12-22-gmo-kumagai-keireki-techoujutsu-memo-ai.html"
+ },
+ "nambaratatsuki": {
+  "slug": "nambara-tatsuki",
+  "blog": "https://exbridge.jp/vibeblog/2026-12-23-moneynotora-nambara-keireki-dareno-kotoba.html"
+ },
+ "tabbata": {
+  "slug": "tabata-shintaro",
+  "blog": "https://exbridge.jp/vibeblog/2026-12-22-tabata-shintaro-media-20nen-dedokoro.html"
+ },
+ "tsubasa_yozawa": {
+  "slug": "yozawa-tsubasa",
+  "blog": "https://exbridge.jp/vibeblog/2026-12-20-yozawa-tsubasa-nani-ga-atta-20nen.html"
+ },
+ "misakism13": {
+  "slug": "misaki-yuta",
+  "blog": "https://exbridge.jp/vibeblog/2026-12-22-aojiru-ouji-misaki-yuta-nani-ga-atta.html"
+ },
+ "SAKANAICHIRO": {
+  "slug": "sakanaction-ai",
+  "blog": "https://exbridge.jp/vibeblog/2026-12-22-sakanaction-yamaguchi-ai-ongaku-kyouzon.html"
+ },
+ "itotakae0630": {
+  "slug": "naimitsu-shussan",
+  "blog": "https://exbridge.jp/vibeblog/2026-12-17-naimitsu-shussan-kokkai-kaigiroku-api.html"
+ },
+ "hirox246": {
+  "slug": "hiroyuki-2ch",
+  "blog": "https://exbridge.jp/vibeblog/2026-12-22-hiroyuki-baishoukin-jikou-2ch-saiban.html"
+ },
+ "romi_hoshino": {
+  "slug": "hoshino-romi",
+  "blog": "https://exbridge.jp/vibeblog/2026-12-22-hoshino-romi-mangamura-gouhou-reverse-proxy.html"
+ },
+ "IHayato": {
+  "slug": "ikehaya",
+  "blog": "https://exbridge.jp/vibeblog/2026-12-22-ikehaya-cryptoninja-nani-wo-shitekita.html"
+ },
+ "takapon_jp": {
+  "slug": "livedoor-zeroichi",
+  "blog": "https://exbridge.jp/vibeblog/2026-12-21-livedoor-dare-ga-tsukutta-hypernet-zeroichi.html"
+ },
+ "yousuck2020": {
+  "slug": "kabuand",
+  "blog": "https://exbridge.jp/vibeblog/2026-12-17-kabuand-kabunushi-hangen-506019.html"
+ },
+ "gaasyy_yade": {
+  "slug": "gaasyy",
+  "blog": "https://exbridge.jp/vibeblog/2026-12-26-gaasyy-sangiin-senkyo-287714.html"
+ }
 }
