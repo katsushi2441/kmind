@@ -36,7 +36,8 @@
     {"no": 29, "slug": "kensa-hinshitsu-kiroku-shinjigyou", "industry": "検査会社", "service": "町工場の品質記録の支援", "to": "部品メーカー・加工業", "words": "外観検査 選別 ISO なぜなぜ分析 是正処置"},
     {"no": 45, "slug": "yuugu-tenken-shinjigyou", "industry": "遊具メーカー", "service": "公園と園庭の遊具点検サービス", "to": "自治体・保育園・幼稚園", "words": "公園施設 安全点検"},
     {"no": 50, "slug": "shisaku-buhin-3d-shinjigyou", "industry": "金型・試作会社", "service": "AIでの部品の3D化サービス", "to": "図面が残っていない部品を抱える工場", "words": "図面 リバースエンジニアリング STEP CAD 補修部品"},
-    {"no": 59, "slug": "seal-qr-ai-label-shinjigyou", "industry": "シール印刷会社", "service": "QRを読むとAIが答える商品ラベル", "to": "ラベルの注文主のメーカー", "words": "ラベル ステッカー パッケージ 説明書"}
+    {"no": 59, "slug": "seal-qr-ai-label-shinjigyou", "industry": "シール印刷会社", "service": "QRを読むとAIが答える商品ラベル", "to": "ラベルの注文主のメーカー", "words": "ラベル ステッカー パッケージ 説明書"},
+    {"no": 71, "slug": "seihon-digital-goshuin-shinjigyou", "industry": "製本会社", "service": "デジタル御朱印", "to": "寺院・神社", "words": "製本 紙工 御朱印帳 御朱印 和本 神社 寺 参拝"}
    ]
   },
   {
