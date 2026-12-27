@@ -124,7 +124,8 @@
     {"no": 66, "slug": "denwa-daikou-mail-ai-shinjigyou", "industry": "電話代行会社", "service": "メールの問い合わせのAI一次対応", "to": "電話代行の契約先の会社", "words": "秘書代行 コールセンター メール対応代行 問い合わせ対応 カスタマーサポート"},
     {"no": 65, "slug": "photo-studio-shouhin-touroku-shinjigyou", "industry": "写真スタジオ", "service": "ネット通販の商品登録代行", "to": "ネット通販をする会社・店", "words": "写真館 商品撮影 ささげ業務 EC"},
     {"no": 68, "slug": "dm-hassou-enquete-shuukei-shinjigyou", "industry": "DM発送代行会社", "service": "アンケートはがきの入力と集計の代行", "to": "DMやキャンペーンを出す会社", "words": "メーリングサービス 封入 データ入力 アンケート集計 キャンペーン事務局"},
-    {"no": 70, "slug": "chiiki-koukoku-net-unyou-shinjigyou", "industry": "地域の広告会社", "service": "ネット広告の運用代行", "to": "地元の店・会社（折込・フリーペーパーの広告主）", "words": "広告代理店 リスティング広告 Google広告 運用型広告 折込チラシ"}
+    {"no": 70, "slug": "chiiki-koukoku-net-unyou-shinjigyou", "industry": "地域の広告会社", "service": "ネット広告の運用代行", "to": "地元の店・会社（折込・フリーペーパーの広告主）", "words": "広告代理店 リスティング広告 Google広告 運用型広告 折込チラシ"},
+    {"no": 72, "slug": "kekkonshikijou-qr-uketsuke-shinjigyou", "industry": "結婚式場", "service": "QR受付とふたりの記念ページ", "to": "結婚するふたりとご家族", "words": "ブライダル 結婚式 Web招待状 披露宴 受付 ゲスト アレルギー"}
    ]
   },
   {
