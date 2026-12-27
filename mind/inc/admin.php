@@ -115,6 +115,33 @@ function mind_api_dispatch(array $in): array
             $on = !isset($in['on']) || !empty($in['on']);
             mind_db()->prepare('UPDATE readers SET epub_ok=? WHERE id=?')->execute([$on ? 1 : 0, (int)$r['id']]);
             return ['ok' => true, 'no' => mind_reader_no($r), 'kind' => $r['kind'], 'epub_ok' => $on, 'epub_url' => $on || $r['kind'] === 'purchase' ? mind_abs('epub/' . $r['book_slug']) . '?k=' . $r['token'] : null];
+        case 'ref_partner':   // 紹介パートナー（現金のお礼を選べる人）を足す・外す・並べる。足せるのは、そのメールで本を購入した人だけ・上限 MIND_REF_PARTNER_MAX 人（2026-12-27）
+            mind_ref_tables();
+            $list = fn() => mind_db()->query('SELECT email, note, created_at FROM ref_partners ORDER BY created_at')->fetchAll();
+            $em = strtolower(trim((string)($in['email'] ?? '')));
+            if ($em === '') { return ['ok' => true, 'partners' => $list(), 'max' => MIND_REF_PARTNER_MAX]; }
+            if (!filter_var($em, FILTER_VALIDATE_EMAIL)) { throw new InvalidArgumentException('email が正しくありません'); }
+            if (isset($in['on']) && !$in['on']) {
+                mind_db()->prepare('DELETE FROM ref_partners WHERE email=?')->execute([$em]);
+                return ['ok' => true, 'partners' => $list(), 'max' => MIND_REF_PARTNER_MAX];
+            }
+            $q = mind_db()->prepare("SELECT COUNT(*) FROM readers WHERE kind='purchase' AND revoked=0 AND lower(email)=?");
+            $q->execute([$em]);
+            if ((int)$q->fetchColumn() === 0) { throw new InvalidArgumentException('このメールで購入した本がありません（紹介リンクは購入した本の読むページに出ます）'); }
+            if (!mind_ref_is_partner($em) && count($list()) >= MIND_REF_PARTNER_MAX) { throw new InvalidArgumentException('紹介パートナーは ' . MIND_REF_PARTNER_MAX . ' 人までです'); }
+            mind_db()->prepare('INSERT OR IGNORE INTO ref_partners (email,note,created_at) VALUES (?,?,?)')->execute([$em, mb_substr((string)($in['note'] ?? ''), 0, 200), mind_now()]);
+            return ['ok' => true, 'partners' => $list(), 'max' => MIND_REF_PARTNER_MAX];
+        case 'ref_paid':   // 紹介の現金のお礼を払った記録（email の、現金を選んでまだ払っていない分をまとめて払い済みにする・2026-12-27）
+            mind_ref_tables();
+            $em = strtolower(trim((string)($in['email'] ?? '')));
+            if (!filter_var($em, FILTER_VALIDATE_EMAIL)) { throw new InvalidArgumentException('email を指定してください'); }
+            $q = mind_db()->prepare("SELECT COUNT(*) AS n, COALESCE(SUM(cash_yen),0) AS yen FROM referral_rewards WHERE email=? AND choice='cash' AND paid_at IS NULL");
+            $q->execute([$em]);
+            $t = $q->fetch();
+            if (empty($in['go'])) { return ['ok' => true, 'email' => $em, 'unpaid' => (int)$t['n'], 'yen' => (int)$t['yen'], 'paid' => 0]; }   // go が無ければ数えるだけ
+            mind_db()->prepare("UPDATE referral_rewards SET paid_at=?, pay_note=? WHERE email=? AND choice='cash' AND paid_at IS NULL")
+                ->execute([mind_now(), mb_substr((string)($in['note'] ?? ''), 0, 200), $em]);
+            return ['ok' => true, 'email' => $em, 'paid' => (int)$t['n'], 'yen' => (int)$t['yen']];
         case 'sold':     // 売れた件数（put_version.py が、買われていない本の版を上げないために見る）
             $b = mind_book((string)($in['book'] ?? ''));
             $st = mind_db()->prepare('SELECT COUNT(*) FROM purchases WHERE book_slug=?');

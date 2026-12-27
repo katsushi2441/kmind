@@ -750,6 +750,49 @@ try:
     st, _, h = get(f"/mind/read/{SLUG}", pcookie)
     check("紹介: 読むページに紹介で売れた本の数", "紹介で売れた本（1冊）" in h)
 
+    # ---- 紹介パートナー（審査制・現金は価格の5割・2026-12-27）
+    check("紹介: パートナーでない人のお礼は本だけ（現金の額は 0）", w["cash_yen"] == 0 and "紹介パートナー" not in h and "本を1冊お贈りします" in h)
+    st, j = api({"action": "ref_partner", "email": "inai@example.invalid"})
+    check("パートナー: 購入していないメールは足せない", st == 400 and not j.get("ok"))
+    st, j = api({"action": "ref_partner", "email": EM.upper(), "note": "試験"})
+    check("パートナー: 購入した人を足せる（メールは小文字で持つ）", st == 200 and j.get("ok") and [x["email"] for x in j["partners"]] == [EM.lower()] and j["max"] == 10)
+    st, _, h = get(f"/mind/read/{SLUG}", pcookie)
+    check("パートナー: 読むページの紹介の欄が、価格の50%か本1冊に変わる", "紹介パートナー：売れたら、価格の50%か、本を1冊" in h and "銀行振込" in h)
+    def ref_buy(em):
+        st, hd, _ = req("POST", f"/mind/buy/{SLUG}", body={"name": "紹介 次郎", "company": "", "email": em}, headers={"Cookie": f"mind_by={code}"})
+        sid = (hget(hd, "Location") or [""])[0].rsplit("/", 1)[1]
+        stripe_paid(sid); get(f"/mind/buy/{SLUG}/done?session_id={sid}")
+        return db().execute("SELECT * FROM referral_rewards WHERE session_id=?", (sid,)).fetchone()
+    n_mail = len(mails())
+    wc = ref_buy("jiro@example.invalid")
+    check("パートナー: 売れたら現金の額は1口の価格の5割", wc is not None and wc["cash_yen"] == wc["max_price"] // 2 and wc["cash_yen"] > 0 and wc["choice"] == "")
+    gm = [m for m in mails()[n_mail:] if "紹介のお礼" in mail_subj(m)]
+    check("パートナー: 知らせのメールに現金の額と払い方", len(gm) == 1 and f"現金 {wc['cash_yen']:,}円" in mail_body(gm[0]) and "銀行振込" in mail_body(gm[0]))
+    gc = f"/mind/gift/{wc['token']}"
+    st, _, h = get(gc)
+    check("パートナー: 選ぶページに現金と本の両方", st == 200 and "現金で受け取る" in h and "本で受け取る" in h and f"{wc['cash_yen']:,}円" in h)
+    st, _, b = req("POST", gc, body={"take": "cash"})
+    g = db().execute("SELECT * FROM referral_rewards WHERE id=?", (wc["id"],)).fetchone()
+    check("パートナー: 現金を選ぶと記録され、読む権利は増えない", st == 200 and g["choice"] == "cash" and g["claimed_slug"] == "" and g["paid_at"] is None and "でお受けしました" in b.decode())
+    st, _, b = req("POST", gc, body={"book": SLUG2})
+    g = db().execute("SELECT * FROM referral_rewards WHERE id=?", (wc["id"],)).fetchone()
+    check("パートナー: 現金を選んだあとは本に変えられない", g["choice"] == "cash" and g["claimed_slug"] == "")
+    st, _, b = req("POST", gu, body={"take": "cash"})
+    check("パートナー: 現金の額が 0 のお礼（前からのもの）は現金にできない", q1("SELECT choice FROM referral_rewards WHERE id=?", w["id"]) != "cash")
+    st, j = api({"action": "ref_paid", "email": EM})
+    check("払い: go が無ければ数えるだけ", st == 200 and j.get("unpaid") == 1 and j.get("yen") == wc["cash_yen"] and j.get("paid") == 0 and q1("SELECT paid_at FROM referral_rewards WHERE id=?", wc["id"]) is None)
+    st, j = api({"action": "ref_paid", "email": EM, "note": "試験の振込", "go": 1})
+    check("払い: go で払い済みになる", st == 200 and j.get("paid") == 1 and q1("SELECT paid_at FROM referral_rewards WHERE id=?", wc["id"]) is not None)
+    st, _, h = get(f"/mind/read/{SLUG}", pcookie)
+    check("払い: 読むページに「お支払い済み」", "お支払い済み" in h)
+    c = db(); c.executemany("INSERT INTO ref_partners (email,note,created_at) VALUES (?,?,?)", [(f"p{i}@example.invalid", "", "2026-12-27 00:00:00") for i in range(9)]); c.commit(); c.close()
+    c = db(); c.execute("INSERT INTO readers (book_slug,kind,name,company,email,token,created_at) SELECT book_slug,kind,name,company,'juuichi@example.invalid',token||'x',created_at FROM readers WHERE id=?", (prow["id"],)); c.commit(); c.close()
+    st, j = api({"action": "ref_partner", "email": "juuichi@example.invalid"})
+    check("パートナー: 11人目は足せない", st == 400 and "10 人まで" in (j.get("error") or ""), str(j)[:120])
+    st, j = api({"action": "ref_partner", "email": EM, "on": 0})
+    wn = ref_buy("saburo@example.invalid")
+    check("パートナー: 外したあとのお礼は本だけに戻る", len(j.get("partners", [])) == 9 and wn is not None and wn["cash_yen"] == 0)
+
     # ---------------------------------------------------------------- 版が上がったことのお知らせ（2026-12-15）
     NOTES = "1. 第13章に、守りの節を足しました。\n2. 付録Eに3つのシステムを足しました。"
     n_mail = len(mails())

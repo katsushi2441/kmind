@@ -6,13 +6,21 @@
  *   - そのリンクから来た人が購入すると（クッキー mind_by・30日・最後に踏んだリンク）、Checkout の metadata に紹介番号が入る
  *   - 支払いを確かめて購入を記録したときに、紹介した人へ「売れた本の1口の価格以下の本から1冊」を選べる権利（referral_rewards）を作り、メールで知らせる
  *     （ユーザーの決まり: 1冊売れたら1冊・売れた本以下の価格から1冊）
- *   - 紹介した人と買った人のメールアドレスが同じなら数えない。現金は渡さない
+ *   - 紹介した人と買った人のメールアドレスが同じなら数えない
+ *   - 2026-12-27 ユーザー「やっぱmindのアフィリエイトかな」「５割」: お礼は、本を1冊か、売れた本の1口の価格（税込）の5割の現金（cash_yen）の、どちらかを選ぶ。
+ *     現金を選べるのは、審査に通った紹介パートナー（ref_partners・まず10人まで）だけ（同日 ユーザー「多くなると振込面倒なので、審査制でまず１０人募集しようか」）。
+ *     パートナーでない人のお礼は、これまでどおり本を1冊（cash_yen=0）。パートナーは /mind/admin/api の ref_partner で足す・外す。
+ *     現金を選んだ分は、管理画面の「まだ払っていない分」に出る。払ったら /mind/admin/api の ref_paid で記録する。
+ *     この日より前のお礼（cash_yen=0）は、本だけ（さかのぼって現金にしない）
  *   - /mind/gift/<鍵> で本を選ぶと、その本の読む権利（kind=purchase）を作る。purchases には入れない（売上・先行応援価格の本数に数えない）
  */
 if (!defined('MIND_BOOT')) { http_response_code(404); exit; }
 
 const MIND_REF_RE = '/^[a-f0-9]{12}$/';
 const MIND_REF_COOKIE = 'mind_by';
+const MIND_REF_PAY_TEXT = '現金のお礼は、月末にしめて、選んだ分の合計が3,000円以上になった月の翌月に、銀行振込でお支払いします。振込先は、お支払いの前にメールでお伺いします。';
+const MIND_REF_PARTNER_MAX = 10;    // 紹介パートナーの人数の上限（審査制・まず10人）
+const MIND_REF_CASH_PERCENT = 50;   // 現金のお礼の率（売れた本の1口の価格・税込に対して）
 
 function mind_ref_tables(): void
 {
@@ -37,6 +45,18 @@ function mind_ref_tables(): void
       created_at TEXT NOT NULL,
       claimed_at TEXT
     )");
+    mind_db()->exec("CREATE TABLE IF NOT EXISTS ref_partners (
+      email TEXT PRIMARY KEY,               -- 審査に通った紹介パートナー（小文字のメール。本を購入したときのメールと同じもの）
+      note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    )");
+    $have = array_column(mind_db()->query('PRAGMA table_info(referral_rewards)')->fetchAll(), 'name');
+    foreach (['cash_yen' => 'INTEGER NOT NULL DEFAULT 0',   // 現金で受け取るときの額（0 は本だけ）
+              'choice' => "TEXT NOT NULL DEFAULT ''",       // book・cash（選ぶ前は空）
+              'paid_at' => 'TEXT',                           // 現金を払った日時
+              'pay_note' => "TEXT NOT NULL DEFAULT ''"] as $c => $t) {
+        if (!in_array($c, $have, true)) { mind_db()->exec("ALTER TABLE referral_rewards ADD COLUMN $c $t"); }
+    }
     $done = true;
 }
 
@@ -59,6 +79,15 @@ function mind_ref_code(array $r): string
         }
     }
     return '';
+}
+
+/** 審査に通った紹介パートナーか（現金のお礼を選べる人） */
+function mind_ref_is_partner(string $email): bool
+{
+    mind_ref_tables();
+    $st = mind_db()->prepare('SELECT 1 FROM ref_partners WHERE email=?');
+    $st->execute([strtolower(trim($email))]);
+    return $st->fetchColumn() !== false;
 }
 
 function mind_ref_reader(string $code): ?array
@@ -103,8 +132,8 @@ function mind_ref_credit(array $p, string $code, string $buyerEmail): ?array
     mind_ref_tables();
     $tok = mind_new_token();
     try {
-        mind_db()->prepare('INSERT INTO referral_rewards (session_id,referrer_id,email,sold_slug,max_price,token,created_at) VALUES (?,?,?,?,?,?,?)')
-            ->execute([(string)$p['session_id'], (int)$ref['id'], $em, (string)$p['book_slug'], $unit, $tok, mind_now()]);
+        mind_db()->prepare('INSERT INTO referral_rewards (session_id,referrer_id,email,sold_slug,max_price,cash_yen,token,created_at) VALUES (?,?,?,?,?,?,?,?)')
+            ->execute([(string)$p['session_id'], (int)$ref['id'], $em, (string)$p['book_slug'], $unit, mind_ref_is_partner($em) ? intdiv($unit * MIND_REF_CASH_PERCENT, 100) : 0, $tok, mind_now()]);
     } catch (PDOException $e) {
         return null;   // 同じ購入ではもう作ってある
     }
@@ -118,13 +147,25 @@ function mind_ref_credit(array $p, string $code, string $buyerEmail): ?array
     return $w;
 }
 
+/** 現金のお礼の払い方の説明（メール・選ぶページ・紹介の欄で同じ文を使う） */
+function mind_ref_pay_text(): string
+{
+    return MIND_REF_PAY_TEXT;
+}
+
 function mind_ref_reward_mail(array $ref, array $w): bool
 {
     $b = mind_book((string)$w['sold_slug']);
-    $subj = '【紹介のお礼】本を1冊お選びください（' . MIND_NAME . '）';
+    $cash = (int)($w['cash_yen'] ?? 0);
+    $subj = '【紹介のお礼】' . ($cash > 0 ? 'お礼をお選びください' : '本を1冊お選びください') . '（' . MIND_NAME . '）';
     $body = h2t(mind_reader_who($ref)) . "\n\n"
         . "あなたの紹介リンクから、『" . ($b['title'] ?? $w['sold_slug']) . "』が購入されました。ご紹介いただき、ありがとうございます。\n\n"
-        . "お礼に、" . MIND_NAME . " の本を1冊お贈りします。下のページから、" . number_format((int)$w['max_price']) . "円（税込）以下の本を1冊お選びください。選んだ本は、購入した方と同じく、ずっと読めます。\n\n"
+        . ($cash > 0
+            ? "お礼は、次のどちらかをお選びいただけます。下のページからお選びください。\n"
+              . "・現金 " . number_format($cash) . "円（売れた本の価格の" . MIND_REF_CASH_PERCENT . "%）\n"
+              . "・" . MIND_NAME . " の本を1冊（" . number_format((int)$w['max_price']) . "円（税込）以下の本から）\n\n"
+              . mind_ref_pay_text() . "\n\n"
+            : "お礼に、" . MIND_NAME . " の本を1冊お贈りします。下のページから、" . number_format((int)$w['max_price']) . "円（税込）以下の本を1冊お選びください。選んだ本は、購入した方と同じく、ずっと読めます。\n\n")
         . mind_abs('gift/' . $w['token']) . "\n\n"
         . "このページは、あなたお一人のためのものです。\n\n"
         . "--\n" . MIND_NAME . "（" . MIND_OPERATOR . "）\n" . MIND_MAIL_FROM . "\n";
@@ -156,7 +197,16 @@ function mind_page_gift(string $tok): void
     if (!$w || !hash_equals((string)$w['token'], $tok)) { mind_deny(404, 'ページが見つかりません', 'このページは見つかりません。'); return; }
     $ref = mind_reader_by_id((int)$w['referrer_id']);
     $err = '';
-    if ((string)$w['claimed_slug'] === '' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $ref) {
+    $cash = (int)($w['cash_yen'] ?? 0);
+    if (!mind_ref_done($w) && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $ref && (string)($_POST['take'] ?? '') === 'cash') {
+        if ($cash <= 0) {
+            $err = 'このお礼は、本でお受け取りください。';
+        } else {   // 選ぶ前の行だけを書き換える（2回押しても1回）
+            mind_db()->prepare("UPDATE referral_rewards SET choice='cash', claimed_at=? WHERE id=? AND choice='' AND claimed_slug=''")->execute([mind_now(), (int)$w['id']]);
+            $st->execute([$tok]);
+            $w = $st->fetch();
+        }
+    } elseif (!mind_ref_done($w) && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $ref) {
         $pick = (string)($_POST['book'] ?? '');
         $ok = false;
         foreach (mind_ref_choices($w) as $b) { if ($b['slug'] === $pick) { $ok = true; } }
@@ -168,9 +218,9 @@ function mind_page_gift(string $tok): void
             try {
                 $st->execute([$tok]);
                 $w = $st->fetch();
-                if ((string)$w['claimed_slug'] === '') {
+                if (!mind_ref_done($w)) {
                     $r = mind_reader_create($pick, 'purchase', (string)$ref['name'], (string)$ref['company'], (string)$w['email'], null, '紹介のお礼 #' . (int)$w['id']);
-                    $db->prepare('UPDATE referral_rewards SET claimed_slug=?, claimed_reader_id=?, claimed_at=? WHERE id=?')
+                    $db->prepare("UPDATE referral_rewards SET choice='book', claimed_slug=?, claimed_reader_id=?, claimed_at=? WHERE id=?")
                        ->execute([$pick, (int)$r['id'], mind_now(), (int)$w['id']]);
                     $db->exec('COMMIT');
                     mind_purchase_mail_gift($r);
@@ -185,9 +235,16 @@ function mind_page_gift(string $tok): void
             $w = $st->fetch();
         }
     }
-    mind_head('紹介のお礼の本を選ぶ｜' . MIND_NAME, ['noindex' => true]);
-    echo '<div class="wrap" style="max-width:760px"><h1>紹介のお礼に、本を1冊お選びください</h1>';
+    mind_head('紹介のお礼を選ぶ｜' . MIND_NAME, ['noindex' => true]);
+    echo '<div class="wrap" style="max-width:760px"><h1>' . ($cash > 0 ? '紹介のお礼をお選びください' : '紹介のお礼に、本を1冊お選びください') . '</h1>';
     $sold = mind_book((string)$w['sold_slug']);
+    if ((string)$w['choice'] === 'cash') {
+        echo '<div class="panel"><p style="margin:0 0 10px">お礼は、現金 ' . h(number_format($cash)) . '円でお受けしました。'
+            . ((string)($w['paid_at'] ?? '') !== '' ? h(mind_date_ja((string)$w['paid_at'])) . 'にお支払いしました。' : '') . '</p>'
+            . '<p class="src" style="margin:0">' . h(mind_ref_pay_text()) . '</p></div></div>';
+        mind_foot();
+        return;
+    }
     if ((string)$w['claimed_slug'] !== '') {
         $b = mind_book((string)$w['claimed_slug']);
         $r = mind_reader_by_id((int)$w['claimed_reader_id']);
@@ -199,9 +256,17 @@ function mind_page_gift(string $tok): void
         mind_foot();
         return;
     }
-    echo '<div class="panel"><p style="margin:0">あなたの紹介リンクから『' . h($sold['title'] ?? '') . '』が購入されました。ありがとうございます。お礼に、'
-        . h(number_format((int)$w['max_price'])) . '円（税込）以下の本から1冊をお贈りします。選んだ本は、購入した方と同じく、ずっと読めます。</p></div>';
+    echo '<div class="panel"><p style="margin:0">あなたの紹介リンクから『' . h($sold['title'] ?? '') . '』が購入されました。ありがとうございます。'
+        . ($cash > 0 ? 'お礼は、現金 ' . h(number_format($cash)) . '円か、' . h(number_format((int)$w['max_price'])) . '円（税込）以下の本を1冊の、どちらかをお選びいただけます。'
+                     : 'お礼に、' . h(number_format((int)$w['max_price'])) . '円（税込）以下の本から1冊をお贈りします。選んだ本は、購入した方と同じく、ずっと読めます。') . '</p></div>';
     if ($err !== '') { echo '<div class="alert">' . h($err) . '</div>'; }
+    if ($cash > 0 && $ref) {
+        echo '<h2>現金で受け取る</h2><form method="post" action="' . h(mind_url('gift/' . $w['token'])) . '"><div class="panel">'
+            . '<p style="margin:0 0 8px"><b>' . h(number_format($cash)) . '円</b>（売れた本の価格の' . MIND_REF_CASH_PERCENT . '%）</p>'
+            . '<p class="src" style="margin:0 0 10px">' . h(mind_ref_pay_text()) . '</p>'
+            . '<input type="hidden" name="take" value="cash"><button class="btn buy" type="submit">現金で受け取る</button>'
+            . '<p class="src" style="margin:8px 0 0">選んだあとは変えられません。</p></div></form><h2>本で受け取る</h2>';
+    }
     $ch = $ref ? mind_ref_choices($w) : [];
     if (!$ch) {
         echo '<div class="panel"><p style="margin:0">いま選べる本がありません（お持ちの本を除いています）。新しい本が出たら、このページから選べます。</p></div></div>';
@@ -220,6 +285,12 @@ function mind_page_gift(string $tok): void
     echo '</div><p style="margin:16px 0 0"><button class="btn buy" type="submit">この本を受け取る</button></p>'
         . '<p class="src" style="margin:8px 0 0">選べるのは1冊です。選んだあとは変えられません。</p></form></div>';
     mind_foot();
+}
+
+/** お礼をもう選んだか（本を選んだ・現金を選んだ） */
+function mind_ref_done(array $w): bool
+{
+    return (string)$w['claimed_slug'] !== '' || (string)($w['choice'] ?? '') === 'cash';
 }
 
 function mind_purchase_mail_gift(array $r): bool
@@ -249,8 +320,12 @@ function mind_ref_panel_html(array $b, ?array $v, array $r): string
     $st = mind_db()->prepare('SELECT * FROM referral_rewards WHERE email=lower(?) ORDER BY id DESC');
     $st->execute([(string)$r['email']]);
     $ws = $st->fetchAll();
-    $o = '<div class="panel mhub-ref"><p style="margin:0 0 6px;font-weight:800">この本を紹介する（紹介で売れたら、本を1冊お贈りします）</p>'
-        . '<p style="margin:0 0 8px">あなた専用の紹介リンクから誰かがこの本を購入すると、売れた本の価格以下の ' . h(MIND_NAME) . ' の本から、好きな1冊をお贈りします。お知らせはメールで届きます。</p>'
+    $o = (mind_ref_is_partner((string)$r['email'])
+        ? '<div class="panel mhub-ref"><p style="margin:0 0 6px;font-weight:800">この本を紹介する（紹介パートナー：売れたら、価格の' . MIND_REF_CASH_PERCENT . '%か、本を1冊）</p>'
+        . '<p style="margin:0 0 8px">あなた専用の紹介リンクから誰かがこの本を購入すると、お礼として、売れた本の価格（税込）の' . MIND_REF_CASH_PERCENT . '%の現金か、売れた本の価格以下の ' . h(MIND_NAME) . ' の本を1冊の、どちらかをお選びいただけます。お知らせはメールで届きます。</p>'
+        . '<p class="src" style="margin:0 0 8px">' . h(mind_ref_pay_text()) . '</p>'
+        : '<div class="panel mhub-ref"><p style="margin:0 0 6px;font-weight:800">この本を紹介する（紹介で売れたら、本を1冊お贈りします）</p>'
+        . '<p style="margin:0 0 8px">あなた専用の紹介リンクから誰かがこの本を購入すると、売れた本の価格以下の ' . h(MIND_NAME) . ' の本から、好きな1冊をお贈りします。お知らせはメールで届きます。</p>')
         . '<p style="margin:0 0 4px" class="src">X に貼る文（そのまま使えます）</p>'
         . '<textarea readonly rows="6" style="width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:8px 10px;border:1px solid #cfdbe3;border-radius:8px">' . h($t . "\n" . $url) . '</textarea>'
         . '<p style="margin:8px 0 0"><a target="_blank" rel="noopener" href="https://x.com/intent/post?text=' . rawurlencode($t) . '&amp;url=' . rawurlencode($url) . '">X で紹介する</a></p>'
@@ -260,7 +335,9 @@ function mind_ref_panel_html(array $b, ?array $v, array $r): string
         foreach ($ws as $w) {
             $o .= '<li>' . h(mind_date_ja((string)$w['created_at'])) . '　' . ((string)$w['claimed_slug'] !== ''
                 ? 'お贈りした本: ' . h(mind_book((string)$w['claimed_slug'])['title'] ?? '')
-                : '<a href="' . h(mind_url('gift/' . $w['token'])) . '">お礼の本を選ぶ</a>') . '</li>';
+                : ((string)$w['choice'] === 'cash'
+                    ? '現金 ' . h(number_format((int)$w['cash_yen'])) . '円（' . ((string)($w['paid_at'] ?? '') !== '' ? 'お支払い済み' : 'お支払い前') . '）'
+                    : '<a href="' . h(mind_url('gift/' . $w['token'])) . '">お礼を選ぶ</a>')) . '</li>';
         }
         $o .= '</ul>';
     }
@@ -272,13 +349,27 @@ function mind_ref_admin_html(): string
 {
     mind_ref_tables();
     $ws = mind_db()->query('SELECT * FROM referral_rewards ORDER BY id DESC LIMIT 500')->fetchAll();
-    $o = '<h2 id="referrals">紹介（売れた本とお贈りした本）</h2><div class="scroll"><table class="t"><tr><th>日時</th><th>売れた本</th><th>紹介した人</th><th>上限</th><th>お贈りした本</th><th>メール送信</th></tr>';
+    $o = '<h2 id="referrals">紹介（売れた本とお礼）</h2>';
+    $ps = mind_db()->query('SELECT * FROM ref_partners ORDER BY created_at')->fetchAll();
+    $o .= '<p style="margin:0 0 6px;font-weight:700">紹介パートナー（' . count($ps) . '人・上限 ' . MIND_REF_PARTNER_MAX . '人）</p><ul style="margin:0 0 12px;padding-left:1.2em">';
+    foreach ($ps as $pp) { $o .= '<li>' . h($pp['email']) . '　<span class="src">' . h(substr((string)$pp['created_at'], 0, 10)) . ' ' . h($pp['note']) . '</span></li>'; }
+    $o .= ($ps ? '' : '<li class="src">まだいません。</li>') . '</ul>';
+    $un = mind_db()->query("SELECT email, COUNT(*) AS n, SUM(cash_yen) AS yen, MIN(claimed_at) AS first FROM referral_rewards WHERE choice='cash' AND paid_at IS NULL GROUP BY email ORDER BY yen DESC")->fetchAll();
+    $o .= '<p style="margin:0 0 6px;font-weight:700">現金のお礼で、まだ払っていない分</p><div class="scroll"><table class="t"><tr><th>紹介した人</th><th>件数</th><th>合計</th><th>いちばん古い日</th></tr>';
+    if (!$un) { $o .= '<tr><td colspan="4" class="src">ありません。</td></tr>'; }
+    foreach ($un as $u) {
+        $o .= '<tr><td>' . h($u['email']) . '</td><td>' . (int)$u['n'] . '</td><td style="white-space:nowrap">' . number_format((int)$u['yen']) . '円</td><td class="src">' . h(substr((string)$u['first'], 0, 10)) . '</td></tr>';
+    }
+    $o .= '</table></div><p class="src" style="margin:4px 0 12px">払ったら、/mind/admin/api に {"action":"ref_paid","email":"…","note":"振込の日など"} を送ると、その人の分が払い済みになります。</p>'
+        . '<div class="scroll"><table class="t"><tr><th>日時</th><th>売れた本</th><th>紹介した人</th><th>上限</th><th>お礼</th><th>メール送信</th></tr>';
     if (!$ws) { $o .= '<tr><td colspan="6" class="src">まだありません。</td></tr>'; }
     foreach ($ws as $w) {
         $o .= '<tr><td class="src" style="white-space:nowrap">' . h(substr((string)$w['created_at'], 0, 16)) . '</td><td>' . h($w['sold_slug']) . '</td>'
             . '<td>' . h(mind_reader_no(['id' => (int)$w['referrer_id']])) . '<br><span style="font-size:12.5px">' . h($w['email']) . '</span></td>'
             . '<td style="white-space:nowrap">' . number_format((int)$w['max_price']) . '円</td>'
-            . '<td>' . ((string)$w['claimed_slug'] !== '' ? h($w['claimed_slug']) . '<br><span class="src">' . h(substr((string)$w['claimed_at'], 0, 16)) . '</span>' : '<span class="src">まだ選んでいない</span>') . '</td>'
+            . '<td>' . ((string)$w['claimed_slug'] !== '' ? h($w['claimed_slug']) . '<br><span class="src">' . h(substr((string)$w['claimed_at'], 0, 16)) . '</span>'
+                : ((string)$w['choice'] === 'cash' ? '現金 ' . number_format((int)$w['cash_yen']) . '円<br><span class="src">' . ((string)($w['paid_at'] ?? '') !== '' ? '払った ' . h(substr((string)$w['paid_at'], 0, 10)) . ' ' . h($w['pay_note']) : '<span class="warn">まだ払っていない</span>') . '</span>'
+                : '<span class="src">まだ選んでいない</span>')) . '</td>'
             . '<td>' . ((int)$w['mail_ok'] === 1 ? '送った' : '<span class="warn">送れていない</span>') . '</td></tr>';
     }
     return $o . '</table></div>';
