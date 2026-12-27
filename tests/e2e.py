@@ -757,7 +757,7 @@ try:
     st, j = api({"action": "ref_partner", "email": EM.upper(), "note": "試験"})
     check("パートナー: 購入した人を足せる（メールは小文字で持つ）", st == 200 and j.get("ok") and [x["email"] for x in j["partners"]] == [EM.lower()] and j["max"] == 10)
     st, _, h = get(f"/mind/read/{SLUG}", pcookie)
-    check("パートナー: 読むページの紹介の欄が、価格の50%か本1冊に変わる", "紹介パートナー：売れたら、価格の50%か、本を1冊" in h and "銀行振込" in h)
+    check("パートナー: 読むページの紹介の欄が、価格の50%か本1冊に変わる", "紹介パートナー：売れたら、税別価格の50%か、本を1冊" in h and "銀行振込" in h)
     def ref_buy(em):
         st, hd, _ = req("POST", f"/mind/buy/{SLUG}", body={"name": "紹介 次郎", "company": "", "email": em}, headers={"Cookie": f"mind_by={code}"})
         sid = (hget(hd, "Location") or [""])[0].rsplit("/", 1)[1]
@@ -765,7 +765,7 @@ try:
         return db().execute("SELECT * FROM referral_rewards WHERE session_id=?", (sid,)).fetchone()
     n_mail = len(mails())
     wc = ref_buy("jiro@example.invalid")
-    check("パートナー: 売れたら現金の額は1口の価格の5割", wc is not None and wc["cash_yen"] == wc["max_price"] // 2 and wc["cash_yen"] > 0 and wc["choice"] == "")
+    check("パートナー: 売れたら現金の額は1口の税別価格の5割", wc is not None and wc["cash_yen"] == ((wc["max_price"] * 100 + 55) // 110) // 2 and wc["cash_yen"] > 0 and wc["choice"] == "")
     gm = [m for m in mails()[n_mail:] if "紹介のお礼" in mail_subj(m)]
     check("パートナー: 知らせのメールに現金の額と払い方", len(gm) == 1 and f"現金 {wc['cash_yen']:,}円" in mail_body(gm[0]) and "銀行振込" in mail_body(gm[0]))
     gc = f"/mind/gift/{wc['token']}"

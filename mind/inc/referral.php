@@ -7,7 +7,7 @@
  *   - 支払いを確かめて購入を記録したときに、紹介した人へ「売れた本の1口の価格以下の本から1冊」を選べる権利（referral_rewards）を作り、メールで知らせる
  *     （ユーザーの決まり: 1冊売れたら1冊・売れた本以下の価格から1冊）
  *   - 紹介した人と買った人のメールアドレスが同じなら数えない
- *   - 2026-12-27 ユーザー「やっぱmindのアフィリエイトかな」「５割」: お礼は、本を1冊か、売れた本の1口の価格（税込）の5割の現金（cash_yen）の、どちらかを選ぶ。
+ *   - 2026-12-27 ユーザー「やっぱmindのアフィリエイトかな」「５割」: お礼は、本を1冊か、売れた本の1口の税別価格の5割の現金（cash_yen。同日 ユーザー「税別価格の５割じゃないの？」で税込から税別に直した）の、どちらかを選ぶ。
  *     現金を選べるのは、審査に通った紹介パートナー（ref_partners・まず10人まで）だけ（同日 ユーザー「多くなると振込面倒なので、審査制でまず１０人募集しようか」）。
  *     パートナーでない人のお礼は、これまでどおり本を1冊（cash_yen=0）。パートナーは /mind/admin/api の ref_partner で足す・外す。
  *     現金を選んだ分は、管理画面の「まだ払っていない分」に出る。払ったら /mind/admin/api の ref_paid で記録する。
@@ -20,7 +20,7 @@ const MIND_REF_RE = '/^[a-f0-9]{12}$/';
 const MIND_REF_COOKIE = 'mind_by';
 const MIND_REF_PAY_TEXT = '現金のお礼は、月末にしめて、選んだ分の合計が3,000円以上になった月の翌月に、銀行振込でお支払いします。振込先は、お支払いの前にメールでお伺いします。';
 const MIND_REF_PARTNER_MAX = 10;    // 紹介パートナーの人数の上限（審査制・まず10人）
-const MIND_REF_CASH_PERCENT = 50;   // 現金のお礼の率（売れた本の1口の価格・税込に対して）
+const MIND_REF_CASH_PERCENT = 50;   // 現金のお礼の率（売れた本の1口の税別価格に対して）
 
 function mind_ref_tables(): void
 {
@@ -81,6 +81,12 @@ function mind_ref_code(array $r): string
     return '';
 }
 
+/** 現金のお礼の額（1口の税込価格 → 税別価格（消費税10%・円未満は四捨五入）の MIND_REF_CASH_PERCENT %・円未満は切り捨て） */
+function mind_ref_cash(int $unitIncl): int
+{
+    return intdiv(intdiv($unitIncl * 100 + 55, 110) * MIND_REF_CASH_PERCENT, 100);
+}
+
 /** 審査に通った紹介パートナーか（現金のお礼を選べる人） */
 function mind_ref_is_partner(string $email): bool
 {
@@ -133,7 +139,7 @@ function mind_ref_credit(array $p, string $code, string $buyerEmail): ?array
     $tok = mind_new_token();
     try {
         mind_db()->prepare('INSERT INTO referral_rewards (session_id,referrer_id,email,sold_slug,max_price,cash_yen,token,created_at) VALUES (?,?,?,?,?,?,?,?)')
-            ->execute([(string)$p['session_id'], (int)$ref['id'], $em, (string)$p['book_slug'], $unit, mind_ref_is_partner($em) ? intdiv($unit * MIND_REF_CASH_PERCENT, 100) : 0, $tok, mind_now()]);
+            ->execute([(string)$p['session_id'], (int)$ref['id'], $em, (string)$p['book_slug'], $unit, mind_ref_is_partner($em) ? mind_ref_cash($unit) : 0, $tok, mind_now()]);
     } catch (PDOException $e) {
         return null;   // 同じ購入ではもう作ってある
     }
@@ -162,7 +168,7 @@ function mind_ref_reward_mail(array $ref, array $w): bool
         . "あなたの紹介リンクから、『" . ($b['title'] ?? $w['sold_slug']) . "』が購入されました。ご紹介いただき、ありがとうございます。\n\n"
         . ($cash > 0
             ? "お礼は、次のどちらかをお選びいただけます。下のページからお選びください。\n"
-              . "・現金 " . number_format($cash) . "円（売れた本の価格の" . MIND_REF_CASH_PERCENT . "%）\n"
+              . "・現金 " . number_format($cash) . "円（売れた本の税別価格の" . MIND_REF_CASH_PERCENT . "%）\n"
               . "・" . MIND_NAME . " の本を1冊（" . number_format((int)$w['max_price']) . "円（税込）以下の本から）\n\n"
               . mind_ref_pay_text() . "\n\n"
             : "お礼に、" . MIND_NAME . " の本を1冊お贈りします。下のページから、" . number_format((int)$w['max_price']) . "円（税込）以下の本を1冊お選びください。選んだ本は、購入した方と同じく、ずっと読めます。\n\n")
@@ -262,7 +268,7 @@ function mind_page_gift(string $tok): void
     if ($err !== '') { echo '<div class="alert">' . h($err) . '</div>'; }
     if ($cash > 0 && $ref) {
         echo '<h2>現金で受け取る</h2><form method="post" action="' . h(mind_url('gift/' . $w['token'])) . '"><div class="panel">'
-            . '<p style="margin:0 0 8px"><b>' . h(number_format($cash)) . '円</b>（売れた本の価格の' . MIND_REF_CASH_PERCENT . '%）</p>'
+            . '<p style="margin:0 0 8px"><b>' . h(number_format($cash)) . '円</b>（売れた本の税別価格の' . MIND_REF_CASH_PERCENT . '%）</p>'
             . '<p class="src" style="margin:0 0 10px">' . h(mind_ref_pay_text()) . '</p>'
             . '<input type="hidden" name="take" value="cash"><button class="btn buy" type="submit">現金で受け取る</button>'
             . '<p class="src" style="margin:8px 0 0">選んだあとは変えられません。</p></div></form><h2>本で受け取る</h2>';
@@ -321,8 +327,8 @@ function mind_ref_panel_html(array $b, ?array $v, array $r): string
     $st->execute([(string)$r['email']]);
     $ws = $st->fetchAll();
     $o = (mind_ref_is_partner((string)$r['email'])
-        ? '<div class="panel mhub-ref"><p style="margin:0 0 6px;font-weight:800">この本を紹介する（紹介パートナー：売れたら、価格の' . MIND_REF_CASH_PERCENT . '%か、本を1冊）</p>'
-        . '<p style="margin:0 0 8px">あなた専用の紹介リンクから誰かがこの本を購入すると、お礼として、売れた本の価格（税込）の' . MIND_REF_CASH_PERCENT . '%の現金か、売れた本の価格以下の ' . h(MIND_NAME) . ' の本を1冊の、どちらかをお選びいただけます。お知らせはメールで届きます。</p>'
+        ? '<div class="panel mhub-ref"><p style="margin:0 0 6px;font-weight:800">この本を紹介する（紹介パートナー：売れたら、税別価格の' . MIND_REF_CASH_PERCENT . '%か、本を1冊）</p>'
+        . '<p style="margin:0 0 8px">あなた専用の紹介リンクから誰かがこの本を購入すると、お礼として、売れた本の税別価格の' . MIND_REF_CASH_PERCENT . '%の現金か、売れた本の価格以下の ' . h(MIND_NAME) . ' の本を1冊の、どちらかをお選びいただけます。お知らせはメールで届きます。</p>'
         . '<p class="src" style="margin:0 0 8px">' . h(mind_ref_pay_text()) . '</p>'
         : '<div class="panel mhub-ref"><p style="margin:0 0 6px;font-weight:800">この本を紹介する（紹介で売れたら、本を1冊お贈りします）</p>'
         . '<p style="margin:0 0 8px">あなた専用の紹介リンクから誰かがこの本を購入すると、売れた本の価格以下の ' . h(MIND_NAME) . ' の本から、好きな1冊をお贈りします。お知らせはメールで届きます。</p>')
