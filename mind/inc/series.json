@@ -134,7 +134,8 @@
     {"no": 10, "slug": "sougi-tetsuduki-shinjigyou", "industry": "葬儀社", "service": "ご遺族の手続きサポート", "to": "ご葬儀のあとのご遺族", "words": "葬祭 葬式 死亡後の手続き"},
     {"no": 11, "slug": "kaigo-soudan-shinjigyou", "industry": "介護事業者", "service": "地域の施設探しと相談の窓口", "to": "地域のご家族", "words": "福祉 老人ホーム デイサービス 要介護認定"},
     {"no": 34, "slug": "kenshin-tokushu-kigen-shinjigyou", "industry": "健診機関", "service": "特殊健康診断の期限管理サービス", "to": "有機溶剤などを使う工場", "words": "健康診断 産業医 労働衛生"},
-    {"no": 62, "slug": "butsugu-omoide-page-shinjigyou", "industry": "仏具店", "service": "故人の思い出を残すQRページ", "to": "仏壇・位牌を買うご家族", "words": "仏壇 位牌 供養 追悼 お墓"}
+    {"no": 62, "slug": "butsugu-omoide-page-shinjigyou", "industry": "仏具店", "service": "故人の思い出を残すQRページ", "to": "仏壇・位牌を買うご家族", "words": "仏壇 位牌 供養 追悼 お墓"},
+    {"no": 69, "slug": "shuurou-shien-ai-nyuryoku-shinjigyou", "industry": "就労継続支援の事業所", "service": "AIを使った入力代行", "to": "地元の会社・自治体の共同受注窓口", "words": "B型 A型 データ入力代行 書類の電子化 共同受注窓口 優先調達 工賃向上"}
    ]
   }
  ]
