@@ -59,6 +59,10 @@
   "name": "Excel の台帳を社内のWebデータベースに — NocoDB 日本語導入キット（顧客・案件・備品の台帳の型つき）",
   "support": false
  },
+ "10cb19eab638123f": {
+  "name": "国会とネットの声から論点を地図にする——話題の地図と賛否を問える論点（Kurage 論点AIマップ）",
+  "support": true
+ },
  "11e7c1d9a83d1ca3": {
   "name": "Krayin CRM 日本語導入キット（共有レンタルサーバー編）",
   "support": false
