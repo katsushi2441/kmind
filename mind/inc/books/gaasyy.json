@@ -1,6 +1,5 @@
 {
- "order": 3,
- "group": "bottom",
+ "group": "last",
  "feature": {
   "mcp_name": "gaasyy-book",
   "title": "Claude Code に読ませて、AI と一緒に、28万7,714票と国会の記録を出どころで確かめられる本",
