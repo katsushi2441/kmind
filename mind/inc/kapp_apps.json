@@ -531,6 +531,10 @@
   "name": "Kurage 防災AIチャット＋防災判定セット（警報・観測・避難・洪水・土砂・津波）",
   "support": true
  },
+ "cfb7c4a69621600f": {
+  "name": "AIと対話してシステム設計書をつくる（Kurage Architect）",
+  "support": true
+ },
  "d123636251eef3d3": {
   "name": "Kurage フロン点検台帳",
   "support": true

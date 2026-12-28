@@ -130,7 +130,8 @@
     {"no": 68, "slug": "dm-hassou-enquete-shuukei-shinjigyou", "industry": "DM発送代行会社", "service": "アンケートはがきの入力と集計の代行", "to": "DMやキャンペーンを出す会社", "words": "メーリングサービス 封入 データ入力 アンケート集計 キャンペーン事務局"},
     {"no": 70, "slug": "chiiki-koukoku-net-unyou-shinjigyou", "industry": "地域の広告会社", "service": "ネット広告の運用代行", "to": "地元の店・会社（折込・フリーペーパーの広告主）", "words": "広告代理店 リスティング広告 Google広告 運用型広告 折込チラシ"},
     {"no": 72, "slug": "kekkonshikijou-qr-uketsuke-shinjigyou", "industry": "結婚式場", "service": "QR受付とふたりの記念ページ", "to": "結婚するふたりとご家族", "words": "ブライダル 結婚式 Web招待状 披露宴 受付 ゲスト アレルギー"},
-    {"no": 74, "slug": "design-itsu-tsukutta-shoumei-shinjigyou", "industry": "デザイン会社", "service": "「いつ作ったか」の証明", "to": "作家・メーカーの商品企画・いまのお客様", "words": "デザイナー イラスト 著作権 意匠 商標 タイムスタンプ 制作会社 NFT"}
+    {"no": 74, "slug": "design-itsu-tsukutta-shoumei-shinjigyou", "industry": "デザイン会社", "service": "「いつ作ったか」の証明", "to": "作家・メーカーの商品企画・いまのお客様", "words": "デザイナー イラスト 著作権 意匠 商標 タイムスタンプ 制作会社 NFT"},
+    {"no": 81, "slug": "system-kaihatsu-youken-kikitori-shinjigyou", "industry": "システム開発会社", "service": "AIの要件聞き取りと設計書づくり", "to": "これからシステムを頼む中小企業", "words": "受託開発 SIer ソフトウェア 要件定義 設計書 ヒアリング"}
    ]
   },
   {
