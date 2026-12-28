@@ -77,7 +77,8 @@
     {"no": 60, "slug": "shuhan-genteishu-shoumei-shinjigyou", "industry": "酒販店", "service": "限定酒の本物証明と蔵元のファンづくり", "to": "蔵元と限定酒の買い手", "words": "酒屋 日本酒 ウイスキー 酒蔵 NFT"},
     {"no": 61, "slug": "trophy-digital-shoumei-shinjigyou", "industry": "トロフィー会社", "service": "表彰状と修了証のデジタル証明", "to": "大会の主催者・教室・協会", "words": "表彰 記章 メダル 修了証 NFT"},
     {"no": 63, "slug": "pet-maigofuda-shinjigyou", "industry": "ペット用品店", "service": "QR迷子札と飼い主への連絡", "to": "犬や猫の飼い主", "words": "ペットショップ 犬 猫 首輪 迷子"},
-    {"no": 73, "slug": "suisan-oroshi-sanchi-shoumei-shinjigyou", "industry": "水産卸", "service": "魚の産地証明", "to": "漁協・加工会社・鮮魚店・飲食店", "words": "魚屋 鮮魚 水産 市場 漁協 産地 トレーサビリティ"}
+    {"no": 73, "slug": "suisan-oroshi-sanchi-shoumei-shinjigyou", "industry": "水産卸", "service": "魚の産地証明", "to": "漁協・加工会社・鮮魚店・飲食店", "words": "魚屋 鮮魚 水産 市場 漁協 産地 トレーサビリティ"},
+    {"no": 84, "slug": "rikagaku-sokutei-data-shinjigyou", "industry": "理化学機器の商社", "service": "研究室の測定データ整理サービス", "to": "大学の研究室・公設試・会社の分析室", "words": "分析機器 計測機器 研究室 大学 測定データ 電子実験ノート"}
    ]
   },
   {
