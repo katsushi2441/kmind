@@ -38,7 +38,8 @@
     {"no": 50, "slug": "shisaku-buhin-3d-shinjigyou", "industry": "金型・試作会社", "service": "AIでの部品の3D化サービス", "to": "図面が残っていない部品を抱える工場", "words": "図面 リバースエンジニアリング STEP CAD 補修部品"},
     {"no": 59, "slug": "seal-qr-ai-label-shinjigyou", "industry": "シール印刷会社", "service": "QRを読むとAIが答える商品ラベル", "to": "ラベルの注文主のメーカー", "words": "ラベル ステッカー パッケージ 説明書"},
     {"no": 71, "slug": "seihon-digital-goshuin-shinjigyou", "industry": "製本会社", "service": "デジタル御朱印", "to": "寺院・神社", "words": "製本 紙工 御朱印帳 御朱印 和本 神社 寺 参拝"},
-    {"no": 79, "slug": "meiban-seihin-passport-shinjigyou", "industry": "銘板会社", "service": "機械1台ごとの製品パスポート", "to": "機械メーカー", "words": "銘板 ラベル ネームプレート 刻印 彫刻 操作パネル 取扱説明書 製造番号 QRコード"}
+    {"no": 79, "slug": "meiban-seihin-passport-shinjigyou", "industry": "銘板会社", "service": "機械1台ごとの製品パスポート", "to": "機械メーカー", "words": "銘板 ラベル ネームプレート 刻印 彫刻 操作パネル 取扱説明書 製造番号 QRコード"},
+    {"no": 75, "slug": "seikei-kotoba-3d-soudan-shinjigyou", "industry": "樹脂成形会社", "service": "言葉から3Dの下書きが出る成形品の相談窓口", "to": "図面を描けない会社の商品企画・総務", "words": "射出成形 プラスチック 金型 樹脂部品 図面なし 3D CAD 試作 ケース カバー"}
    ]
   },
   {

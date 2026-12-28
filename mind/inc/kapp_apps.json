@@ -383,6 +383,10 @@
   "name": "Kurage 質問主意書アシスト（衆参の質問主意書と政府答弁書を本文までことばで引く・「お答えすることは困難」の型つき・議員事務所向け・PHP1ファイル）",
   "support": true
  },
+ "9975f4cec9b8ee55": {
+  "name": "Kurage 設計下書き",
+  "support": true
+ },
  "9a5b83640c786d9b": {
   "name": "Kurage 介護相談AIチャット",
   "support": false
