@@ -327,6 +327,10 @@
   "name": "n8n 日本語導入キット",
   "support": false
  },
+ "7733c919f486274f": {
+  "name": "AIインタビュー調査のシステム——AIが聞き返し、人が読んで確かめる（Kurage AIインタビュー）",
+  "support": true
+ },
  "790cee5b922df2e4": {
   "name": "Kurage 就労継続支援ナビ（住所→近くの就労継続支援A型・B型事業所・定員つき・PHP1ファイル）",
   "support": true
