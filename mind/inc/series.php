@@ -89,7 +89,8 @@ function mind_page_series(): void
                 . ($cv !== '' ? '<img src="' . h($cv) . '" width="960" height="1536" loading="lazy" alt="『' . h($b['title']) . '』の表紙">' : '')
                 . '<div><span class="sr-i">' . h($x['industry']) . '</span><span class="sr-s">' . h($x['service']) . '</span>'
                 . '<span class="sr-t">お客様：' . h($x['to']) . '</span>'
-                . '<span class="sr-p">' . (int)$x['no'] . '冊目・<b>' . number_format((int)$b['price_yen']) . '円</b>（税込）' . ($left !== null && $left > 0 ? '・<span style="white-space:nowrap">残り' . $left . '本</span>' : '') . '</span></div></a></li>';
+                . '<span class="sr-p">' . (int)$x['no'] . '冊目・<b>' . number_format((int)$b['price_yen']) . '円</b>（税込）' . ($left !== null && $left > 0 ? '・<span style="white-space:nowrap">残り' . $left . '本</span>' : '')
+                . (($edt = mind_edition_text($b)) !== '' ? '・<span style="white-space:nowrap">' . $edt . '</span>' : '') . '</span></div></a></li>';
         }
         echo '</ul></section>';
     }

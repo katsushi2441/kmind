@@ -1328,7 +1328,8 @@ try:
             c.execute("UPDATE edition_holds SET expires_at=1 WHERE session_id=?", (sid,))
     check("限定: ここまでの購入に、本ごとに 1 からの続き番号（重なり・抜けなし）", all(copies(s) == list(range(1, sold(s) + 1)) for s in (SLUG, SLUG2)) and sold(SLUG2) > 0, f"{sold(SLUG)}冊・{sold(SLUG2)}冊")
     st, _, h = get(f"/mind/{SLUG2}")
-    check("限定: 紹介ページに「限定100冊」・残りの冊数は出さない", 'class="mlimit ed">限定100冊</span>' in h)
+    check("限定: 紹介ページと一覧に、売れた分を引いた残りの冊数", f'class="mlimit ed">限定100冊・残り{100 - sold(SLUG2)}冊</span>' in h
+          and f"限定100冊・残り{100 - sold(SLUG)}冊" in get("/mind/")[2] and f"限定100冊・残り{100 - sold(SLUG2)}冊" in get("/mind/")[2])
 
     # 同時に払っても番号が重ならない
     sids = [buy(1, f"douji{i}@example.invalid")[0] for i in range(6)]
@@ -1363,7 +1364,7 @@ try:
     check("限定: 1冊だけの証明書の画像", png[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II", png[16:24]) == (1200, 630) and png != req("GET", f"/mind/cert/{tk}/97.png")[2])
     check("限定: 自分の購入に無い番号の証明書は 404", req("GET", f"/mind/cert/{tk}/1")[0] == 404 and req("GET", f"/mind/cert/{tk}/1.png")[0] == 404)
     st, _, h = get(f"/mind/{SLUG2}")
-    check("限定: 残りが少なくなったら残りの冊数を出す", "限定100冊・残り2冊" in h)
+    check("限定: 売れると残りの冊数が減る", "限定100冊・残り2冊" in h)
     n_log = len(stripe_log())
     sx, b = buy(3, "oosugi@example.invalid")
     check("限定: 残りより多い口数は Stripe を呼ばない", sx == "" and "残りは2冊です" in b and len(stripe_log()) == n_log)

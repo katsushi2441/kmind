@@ -1004,8 +1004,8 @@ const MIND_STORE_CSS = '.mpick{margin:4px 0 22px}.mpick-in{display:flex;gap:22px
     . '.mst .by{margin:0;font-size:12.5px;color:#5b6b78}.mst .rt{margin:2px 0 0;font-size:12.5px;color:#5b6b78}.mst .rt b{color:#e0a100;letter-spacing:1px;font-weight:400}'
     . '.mst .pr{margin:4px 0 0;font-size:17px;font-weight:900;color:#b4232a}.mst .pr small{font-size:11.5px;font-weight:700;color:#5b6b78}'
     . '.mst .tg{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 0}.mst .tg span{font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;background:#eef4f8;color:#2d4152}'
-    . '.mst .tg span.o{background:#fff1e0;color:#a85a00}.mst .tg span.a{background:#0f2a3a;color:#fff}'
-    . '.mpick .pr{color:#b4232a}.mpick .pr small{font-size:12px;font-weight:700;color:#5b6b78}.mpick .tg{display:flex;flex-wrap:wrap;gap:5px}.mpick .tg span{font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;background:#eef4f8;color:#2d4152}.mpick .tg span.o{background:#fff1e0;color:#a85a00}.mpick .tg span.a{background:#0f2a3a;color:#fff}.mpick .by{margin:0;color:#5b6b78;font-size:13.5px}'
+    . '.mst .tg span.o{background:#fff1e0;color:#a85a00}.mst .tg span.e{background:#f7efdc;color:#7d5813}.mst .tg span.a{background:#0f2a3a;color:#fff}'
+    . '.mpick .pr{color:#b4232a}.mpick .pr small{font-size:12px;font-weight:700;color:#5b6b78}.mpick .tg{display:flex;flex-wrap:wrap;gap:5px}.mpick .tg span{font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;background:#eef4f8;color:#2d4152}.mpick .tg span.o{background:#fff1e0;color:#a85a00}.mpick .tg span.e{background:#f7efdc;color:#7d5813}.mpick .tg span.a{background:#0f2a3a;color:#fff}.mpick .by{margin:0;color:#5b6b78;font-size:13.5px}'
     . '.mst-none{display:none;margin:20px 0;color:#5b6b78}'
     . '.mhfaq{margin:34px 0 0}.mhfaq h2{font-size:20px;margin:0 0 10px}.mhfaq details{background:#fff;border:1px solid #e3eaef;border-radius:12px;padding:0 16px;margin:8px 0}.mhfaq summary{cursor:pointer;font-weight:800;padding:12px 0}.mhfaq details p{margin:0 0 12px;line-height:1.8}'
     . '@media (max-width:640px){.mst{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}.mst-head h1{font-size:22px}.mst-tools input{width:100%}.mst-tools{width:100%}}';
@@ -1028,7 +1028,9 @@ function mind_page_home(): void
         $rv = function_exists('mind_review_summary') ? mind_review_summary($slug) : ['n' => 0, 'avg' => 0];
         $left = mind_left_at_price($b);
         $tags = !empty(mind_feature_of($slug)) ? '<span class="a">🤖 AI が読める</span>' : '';
-        if ($left !== null) { $tags .= $left > 0 ? '<span class="o">先行応援価格・残り' . $left . '本</span>' : '<span>先行応援は終了</span>'; }
+        $edt = mind_edition_text($b);
+        if ($left !== null && !mind_edition_sold_out($b)) { $tags .= $left > 0 ? '<span class="o">先行応援価格・残り' . $left . '本</span>' : '<span>先行応援は終了</span>'; }
+        if ($edt !== '') { $tags .= '<span class="e">' . $edt . '</span>'; }
         if ($v && (int)$v['is_draft'] === 1) { $tags .= '<span>' . h($v['label']) . '</span>'; }
         elseif ($v) { $tags .= '<span>' . h($v['label']) . '</span>'; }
         if ($v && (int)$v['is_draft'] === 1 && mind_invite_open($b)) { $tags .= '<span>招待で試し読み</span>'; }
@@ -1228,7 +1230,9 @@ function mind_featured_html(array $b): string
     if (mb_strlen($lead) > 220) { $lead = mb_substr($lead, 0, 218) . '…'; }
     $left = mind_left_at_price($b);
     $tags = !empty(mind_feature_of($slug)) ? '<span class="a">🤖 AI が読める</span>' : '';
-    if ($left !== null) { $tags .= $left > 0 ? '<span class="o">先行応援価格・残り' . $left . '本</span>' : '<span>先行応援は終了</span>'; }
+    $edt = mind_edition_text($b);
+    if ($left !== null && !mind_edition_sold_out($b)) { $tags .= $left > 0 ? '<span class="o">先行応援価格・残り' . $left . '本</span>' : '<span>先行応援は終了</span>'; }
+    if ($edt !== '') { $tags .= '<span class="e">' . $edt . '</span>'; }
     $v = mind_latest($slug);
     if ($v) { $tags .= '<span>' . h($v['label']) . '</span>'; }
     return '<div class="mpick" role="region" aria-label="おすすめ書籍"><a class="mpick-in" href="' . h(mind_url($slug)) . '">'

@@ -11,7 +11,7 @@
  *   - MIND_EDITION を 0 にすると、この機能は働かない（上限なし・前の応援証明書のまま）
  */
 if (!defined('MIND_EDITION')) { define('MIND_EDITION', 100); }
-const MIND_EDITION_HOLD_AT = 10;      // 残りがこの冊数以下になったら、残りの冊数を画面に出す
+const MIND_EDITION_HOLD_AT = 10;      // 残りがこの冊数以下になったら、購入の画面の口数の上限を残りの冊数に合わせる
 const MIND_EDITION_HOLD_SEC = 1860;   // 決済の画面を開いておく時間（Stripe の下限は30分）
 
 function mind_edition(): int { return max(0, (int)MIND_EDITION); }
@@ -145,13 +145,21 @@ function mind_edition_error(int $left): string
     return $left <= 0 ? '限定' . mind_edition() . '冊は、すべて売り切れました。' : '限定' . mind_edition() . '冊のうち、残りは' . $left . '冊です。口数を' . $left . '口までにしてください。';
 }
 
-/** 値段の横に出す印。残りの冊数は、少なくなってから出す */
+/** 「限定100冊・残り95冊」（2026-12-29 ユーザー「売れた分引いた残りも表示しようよ」）。上限なしの店・無料の本は空 */
+function mind_edition_text(array $b): string
+{
+    $left = mind_edition_left($b);
+    if ($left === null || (int)$b['price_yen'] <= 0) { return ''; }
+    return '限定' . mind_edition() . '冊・' . ($left > 0 ? '残り' . $left . '冊' : '完売');
+}
+
+/** 値段の横に出す印 */
 function mind_edition_html(array $b): string
 {
     $left = mind_edition_left($b);
     if ($left === null || (int)$b['price_yen'] <= 0) { return ''; }
-    if ($left === 0) { return '<span class="mlimit end">限定' . mind_edition() . '冊・完売<small>この本の電子書籍の販売は終わりました。</small></span>'; }
-    return '<span class="mlimit ed">限定' . mind_edition() . '冊' . ($left <= MIND_EDITION_HOLD_AT ? '・残り' . $left . '冊' : '') . '</span>';
+    if ($left === 0) { return '<span class="mlimit end">' . mind_edition_text($b) . '<small>この本の電子書籍の販売は終わりました。</small></span>'; }
+    return '<span class="mlimit ed">' . mind_edition_text($b) . '</span>';
 }
 
 /* ---- 番号 ---- */

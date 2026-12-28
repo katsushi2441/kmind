@@ -88,7 +88,7 @@ function mind_agent_price_line(array $b): string
     if (mind_book_preparing($b)) { return '税込 ' . number_format((int)$b['price_yen']) . '円（1口）・いまは準備中で購入できません'; }
     return '税込 ' . number_format((int)$b['price_yen']) . '円（1口）'
         . ($left === null ? '' : ($left === 0 ? '・' . (mind_edition_sold_out($b) ? '限定' . mind_edition() . '冊が完売し、販売は終了' : 'この価格での応援は終了') : '・先行応援価格 残り' . $left . '本'))
-        . (mind_edition() > 0 && !mind_edition_sold_out($b) ? '・電子書籍は限定' . mind_edition() . '冊' : '');
+        . (mind_edition() > 0 && !mind_edition_sold_out($b) ? '・' . mind_edition_text($b) : '');
 }
 function mind_agent_books(): array
 {
