@@ -55,7 +55,8 @@
     {"no": 42, "slug": "shoubou-bouka-kanri-shinjigyou", "industry": "消防設備会社", "service": "防火管理の記録支援", "to": "店・ビル・福祉施設", "words": "消防点検 消防計画 避難訓練"},
     {"no": 43, "slug": "zouen-jumoku-tenken-shinjigyou", "industry": "造園会社", "service": "樹木の点検と報告サービス", "to": "マンション・学校・工場", "words": "植木 庭 剪定 街路樹"},
     {"no": 51, "slug": "kanban-anzen-tenken-shinjigyou", "industry": "看板会社", "service": "看板の安全点検と記録サービス", "to": "看板を付けた店・ビル", "words": "屋外広告物 サイン 看板業"},
-    {"no": 55, "slug": "drone-yane-gaiheki-shinjigyou", "industry": "ドローン会社", "service": "屋根と外壁の点検報告サービス", "to": "工務店・マンション管理会社", "words": "空撮 外壁調査 雨漏り"}
+    {"no": 55, "slug": "drone-yane-gaiheki-shinjigyou", "industry": "ドローン会社", "service": "屋根と外壁の点検報告サービス", "to": "工務店・マンション管理会社", "words": "空撮 外壁調査 雨漏り"},
+    {"no": 77, "slug": "kensetsu-consul-juumin-koe-shinjigyou", "industry": "建設コンサルタント", "service": "住民の声のAI分析", "to": "計画づくりをしている市町村", "words": "都市計画 総合計画 住民アンケート 自由記述 パブリックコメント 住民参加"}
    ]
   },
   {
