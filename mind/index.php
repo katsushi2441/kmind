@@ -79,6 +79,10 @@ try {
         mind_page_public_img($m[1], $m[2]);
     } elseif (preg_match('#^/cert/([a-f0-9]{32})\.png$#', $path, $m)) {
         mind_page_cert_png($m[1]);
+    } elseif (preg_match('#^/cert/([a-f0-9]{32})/([1-9][0-9]{0,4})\.png$#', $path, $m)) {
+        mind_page_cert_png($m[1], (int)$m[2]);   // 1冊ごとの番号（inc/edition.php）
+    } elseif (preg_match('#^/cert/([a-f0-9]{32})/([1-9][0-9]{0,4})/?$#', $path, $m)) {
+        mind_page_cert($m[1], (int)$m[2]);
     } elseif (preg_match('#^/cert/([a-f0-9]{32})/?$#', $path, $m)) {
         mind_page_cert($m[1]);
     } elseif (preg_match('#^/gift/([a-f0-9]{40})/?$#', $path, $m)) {

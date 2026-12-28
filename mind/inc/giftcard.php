@@ -203,7 +203,9 @@ function mind_gc_checkout(array $b, array $f, int $qty, ?array $r, string $codeI
         throw $e;
     }
     if ($rest === 0) {   // 残高だけで買える: カードの画面は開かない
+        $hold = 0;
         try {
+            $hold = mind_edition_hold($b, $qty, (string)$f['email'], 120);   // 残りの冊数を押さえる（inc/edition.php）
             mind_purchase_record($slug, $sid, [
                 'amount' => $total, 'email' => $f['email'], 'name' => $f['name'], 'company' => $f['company'], 'qty' => $qty,
                 'version' => (string)(mind_latest($slug)['version'] ?? ''), 'cert_name' => $f['cert_name'],
@@ -213,6 +215,8 @@ function mind_gc_checkout(array $b, array $f, int $qty, ?array $r, string $codeI
         } catch (Throwable $e) {
             mind_gc_use_state($useId, 'released', 'used');
             throw $e;
+        } finally {
+            mind_edition_release($hold);
         }
         return ['url' => mind_abs('buy/' . $slug . '/done') . '?session_id=' . $sid];
     }
@@ -361,7 +365,7 @@ function mind_page_giftcard(): void
         . '<div class="panel"><p style="margin:0 0 8px">' . h(MIND_NAME) . ' の本に使えるギフト券です。金額を選んでカードで支払うと、16字のコードがメールで届きます。</p>'
         . '<ul style="margin:0;padding-left:1.2em"><li>贈った相手は、好きな本を選んで、購入の画面でコードを入れるだけです</li>'
         . '<li>残高は使い切るまでコードに残り、何冊にでも使えます。足りない分はカードで支払えます</li>'
-        . '<li>ギフト券で購入した本も、ずっと読めて、AI と一緒に読めて、応援証明書が出ます</li>'
+        . '<li>ギフト券で購入した本も、ずっと読めて、AI と一緒に読めて、' . mind_cert_word() . 'が出ます</li>'
         . '<li>有効期限は、発行の日から' . $months . 'か月です。払い戻しはできません</li></ul></div>';
     if (isset($_GET['canceled'])) { echo '<div class="note">お支払いをやめました。ギフト券は発行されていません。</div>'; }
     echo '<h2 id="buy">ギフト券を購入する</h2>';
@@ -407,7 +411,7 @@ function mind_gc_faq(): array
         ['ギフト券の有効期限はいつまでですか。', '発行の日から' . $m . 'か月です。期限の日は、コードをお知らせするメールと、残高を確かめるページに出ます。期限を過ぎると、残高は使えなくなります。'],
         ['残高が本の価格より少ないときは、どうなりますか。', '残高を先に使い、足りない分をカードで支払えます。'],
         ['残高が余ったら、どうなりますか。', '余った残高はコードに残ります。有効期限まで、ほかの本の購入に使えます。'],
-        ['ギフト券で購入した本は、ふつうに購入した本と違いますか。', '同じです。完全版や改訂版までずっと読め、電子書籍のファイル（EPUB）を受け取れ、AI と一緒に読め、応援証明書が出ます。'],
+        ['ギフト券で購入した本は、ふつうに購入した本と違いますか。', '同じです。完全版や改訂版までずっと読め、電子書籍のファイル（EPUB）を受け取れ、AI と一緒に読め、' . mind_cert_word() . 'が出ます。'],
         ['払い戻しはできますか。', 'できません。購入後の返品・払い戻し・換金はお受けしていません。'],
         ['コードをなくしたときは、どうすればよいですか。', 'コードは、購入した方と、贈る相手（メールアドレスを入れたとき）にメールでお送りしています。見つからないときは、購入したときのメールアドレスを添えて ' . MIND_MAIL_FROM . ' までお問い合わせください。'],
     ];

@@ -48,7 +48,7 @@ r = subprocess.run(["php", str(REPO / "scripts/mind_cli.php"), str(data), a.site
     "subtitle": "電子書籍の制作を、ファンと一緒に進める",
     "author": "株式会社エクスブリッジ",
     "description": "Kurage Mind-Store の見本の本です。書いている途中の電子書籍を下書きの版から公開し、読者に応援（購入）してもらう流れを、この本そのもので試せます。"
-                   "購入は見本の決済画面で、お金は動きません。購入すると、EPUB のダウンロード、AI と一緒に読む入口（MCP）、応援証明書、評価を書く欄まで、本番と同じように使えます。",
+                   "購入は見本の決済画面で、お金は動きません。購入すると、EPUB のダウンロード、AI と一緒に読む入口（MCP）、デジタル所有証明書、評価を書く欄まで、本番と同じように使えます。",
 }, ensure_ascii=False)], capture_output=True, text=True)
 print(r.stdout.strip())
 if r.returncode != 0:

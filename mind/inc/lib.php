@@ -181,6 +181,7 @@ function mind_db(): PDO
     if (!in_array('notes', $vcols, true)) { $db->exec("ALTER TABLE versions ADD COLUMN notes TEXT NOT NULL DEFAULT ''"); }
     $db->exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_purchases_cert ON purchases(cert_token)');
     $db->exec('CREATE INDEX IF NOT EXISTS ix_purchases_reader ON purchases(reader_id, id)');
+    mind_edition_init($db);   // 限定◯冊の番号（inc/edition.php）
     return $db;
 }
 
@@ -457,7 +458,7 @@ const MIND_CSS = '*{box-sizing:border-box}body{margin:0;font-family:"Hiragino Sa
     . '.mfeat-steps code{display:block;background:#071a26;color:#e6f2fa;border-radius:6px;padding:6px 8px;font-size:12.5px;overflow-wrap:anywhere;word-break:break-all}'
     . '.mfeat-note{margin:12px 0 0;font-size:13px;color:#d6e6f0}'
     . '.mfeat-badge{display:inline-block;padding:5px 12px;border-radius:999px;background:#0f2a3a;color:#ffd86b;font-weight:800;font-size:13.5px;text-decoration:none}'
-    . '.mlimit small{display:block;font-weight:400;font-size:12px;color:#5b6b78;margin-top:2px}.mlimit.end{border-color:#d5dee6;color:#1f2d3a}'
+    . '.mlimit small{display:block;font-weight:400;font-size:12px;color:#5b6b78;margin-top:2px}.mlimit.end{border-color:#d5dee6;color:#1f2d3a}.mlimit.ed{border-color:#a8791f;color:#7d5813}'
     . '.toc{margin:0;padding:0 0 0 1.4em}.toc li{margin:2px 0}'
     . '.alert{background:#fde8e7;border:1px solid #f3b7b2;border-radius:10px;padding:10px 14px;margin:10px 0}'
     . '.note{background:#eef8f6;border:1px solid #bfe3dd;border-radius:10px;padding:10px 14px;margin:10px 0}'
@@ -932,7 +933,7 @@ function mind_sold_at_price(array $b): int
 function mind_price_step(string $slug): void
 {
     $b = mind_book($slug);
-    if (!$b || !mind_limit_applies($b)) { return; }
+    if (!$b || !mind_limit_applies($b) || mind_edition_sold_out($b)) { return; }
     $step = defined('MIND_PRICE_STEP_YEN') ? (int)MIND_PRICE_STEP_YEN : 300;
     $next = (int)($b['next_price_yen'] ?? 0); $nl = (int)($b['next_price_limit'] ?? 0);
     // 次の価格を決めていない本も、売り切れたら MIND_PRICE_STEP_YEN 円上げて残り1本にする
@@ -954,6 +955,7 @@ function mind_left_at_price(array $b): ?int
 {
     static $memo = [];
     if (mind_book_preparing($b)) { return 0; }   // 準備中は買えない（売り切れと同じ扱い。表示の文は準備中のもの）
+    if (mind_edition_sold_out($b)) { return 0; }   // 限定の冊数が売り切れた本は、もう売らない（inc/edition.php）
     if (!mind_limit_applies($b)) { return null; }
     $k = $b['slug'] . ':' . (int)$b['price_yen'] . ':' . (int)$b['price_limit'];
     if (!array_key_exists($k, $memo)) { $memo[$k] = max(0, (int)$b['price_limit'] - mind_sold_at_price($b)); }
@@ -962,14 +964,16 @@ function mind_left_at_price(array $b): ?int
 function mind_limit_html(array $b): string
 {
     if (mind_book_preparing($b)) { return '<span class="mlimit end">準備中<small>' . h(mind_preparing_text($b)) . '</small></span>'; }
+    $ed = mind_edition_html($b);
+    if (mind_edition_sold_out($b)) { return $ed; }
     $left = mind_left_at_price($b);
-    if ($left === null) { return ''; }
+    if ($left === null) { return $ed; }
     $n = (int)$b['price_limit'];
     if ($left === 0) {
-        return '<span class="mlimit end">この価格での応援は終了しました<small>先行応援価格（先着' . $n . '本）は終わりました。次の価格は準備中です。</small></span>';
+        return '<span class="mlimit end">この価格での応援は終了しました<small>先行応援価格（先着' . $n . '本）は終わりました。次の価格は準備中です。</small></span>' . $ed;
     }
     // 2026-12-17 ユーザー「「先行応援価格・残り1本」だけ」。説明の小さい文は出さない
-    return '<span class="mlimit">先行応援価格・残り' . $left . '本</span>';
+    return '<span class="mlimit">先行応援価格・残り' . $left . '本</span>' . $ed;
 }
 
 function mind_buy_button(array $b, string $label = 'この本を応援して購入する'): string
@@ -1157,7 +1161,8 @@ function mind_page_llms(): void
        . "## 考え方\n\n"
        . "本は、書き上がってから売るのではなく、書いている途中の下書きの版から公開する。本のコンセプトと下書きを見て「この著者を応援したい」「完成版をもっと良いものにしてほしい」と思った読者が、クラウドファンディングのように、応援価格で購入して本づくりを支える。著者はその応援を力に書き進め、読者の声を受けて版を重ねる。\n\n"
        . "- 下書きの版から応援できる。購入した人は、完全版（1.0版）も、そのあとの改訂版も、追加の料金なしでずっと読める\n"
-       . "- 応援は1口から、何口でも（1回に" . MIND_QTY_MAX . "口まで）、版が進むたびに何回でもできる。応援のたびに、いつ・どの版のときに何口応援したかを記した応援証明書を出す\n"
+       . "- 応援は1口から、何口でも（1回に" . MIND_QTY_MAX . "口まで）、版が進むたびに何回でもできる。応援のたびに、いつ・どの版のときに何口応援したかを記した" . mind_cert_word() . "を出す\n"
+       . (mind_edition() > 0 ? '- どの本も電子書籍は限定' . mind_edition() . "冊（1口＝1冊）。1冊ごとに番号を付け、売り切れたらその本の電子書籍の販売は終わる。紙の本は数えない\n" : '')
        . "- 完成度が上がって本の価値が上がれば、応援価格も、完成版の販売価格も上げていく。先行応援価格は先着の本数かぎりで、その本数を超えると価格が上がる。早く応援した人ほど、いまの価格で最後まで読める\n\n"
        . "## AI が読める電子書籍とは\n\n"
        . "購入した人には、その人専用の AI の入口（MCP の URL）を渡す。Claude Code や ChatGPT・Claude にコネクタとして足すと、AI が本の目次・本文を読み、検索して、本に書いた手順を説明しながら一緒に進める。\n\n"
@@ -1198,7 +1203,7 @@ function mind_home_faq(int $n, array $books = []): array
     // 見本（デモ）は本番の本が無いので、「どんな本がありますか？」は置いてある本の書名から作る
     $kinds = '会社の業務を AI で自動化するための『AIシステム基盤の作り方』、Kurage App Store で販売している OSS の日本語導入キットそれぞれの入門書（EspoCRM・Penpot・Vaultwarden など）、AI CAD の『Sculta 入門』などです。業務システムやOSSを、自社のサーバーに入れて使うための本です。';
     if (MIND_DEMO && $books) {
-        $kinds = 'いまは見本の本 ' . implode('、', array_map(fn($b) => '『' . $b['title'] . '』', array_slice($books, 0, 3))) . ' を置いています。この本で、下書きの版からの応援・EPUB のダウンロード・AI と一緒に読む入口（MCP）・応援証明書まで、本番と同じ流れを試せます。';
+        $kinds = 'いまは見本の本 ' . implode('、', array_map(fn($b) => '『' . $b['title'] . '』', array_slice($books, 0, 3))) . ' を置いています。この本で、下書きの版からの応援・EPUB のダウンロード・AI と一緒に読む入口（MCP）・' . mind_cert_word() . 'まで、本番と同じ流れを試せます。';
     }
     return [
         [MIND_NAME . ' とは何ですか？', MIND_NAME . ' は、' . MIND_PUBLISHER . 'が運営する電子書籍のストアで、著者とファンの思いと力で、価値ある本を生み出す場所です。作者が書いている途中の本を下書きの版から公開し、本のコンセプトと下書きを見て応援したいと思った読者が、クラウドファンディングのように応援価格で購入して制作を支えます。応援は何口でも、何回でもでき、購入した方は完全版も改訂版も追加の料金なしで読めます。完成度が上がって本の価値が上がれば、応援価格も完成版の販売価格も上げていきます。いま ' . $n . ' 冊を公開していて、どの本も AI が読めます（MCP 対応）。'],
@@ -1395,10 +1400,10 @@ function mind_read_hub_html(array $b, array $v, array $r): string
         . '<p style="margin:0"><a href="' . h(mind_url($slug)) . '">本の紹介ページ（目次・登録情報）</a></p></div></div>';
     if ($b['status'] === 'public') {
         if ($r['kind'] === 'purchase') {
-            $sno = mind_supporter_no((int)$r['id']);
-            $o .= '<div class="panel mhub-cta"><p style="margin:0 0 10px">応援していただき、ありがとうございます。' . ($sno !== '' ? 'あなたは応援者 <b>' . h($sno) . '</b> です。' : '')
+            $sno = mind_owner_tag((int)$r['id']);
+            $o .= '<div class="panel mhub-cta"><p style="margin:0 0 10px">応援していただき、ありがとうございます。' . ($sno !== '' ? 'あなたは <b>' . h($sno) . '</b> です。' : '')
                 . h(((int)$v['is_draft'] === 1 ? '完全版（1.0版）が出たあとも、そのあとの改訂版も、' : 'このあとの改訂版も、') . 'このリンクでずっと読めます。') . '</p>'
-                . '<a class="btn buy" href="' . h(mind_url('buy/' . $slug)) . '">応援証明書を見る・もう一口応援する</a></div>'
+                . '<a class="btn buy" href="' . h(mind_url('buy/' . $slug)) . '">' . mind_cert_word() . 'を見る・もう一口応援する</a></div>'
                 . mind_epub_panel_html($r, $v)
                 . mind_mcp_panel_html($r)
                 . mind_ref_panel_html($b, $v, $r)
@@ -1434,7 +1439,7 @@ function mind_vision_html(): string
         . '著者はその応援を力に書き進め、読者の声を受けて版を重ねていきます。</p>'
         . '<div class="mvis-g">'
         . '<div class="mvis-c"><span class="mvis-i" aria-hidden="true">📖</span><b>下書きの版から応援</b><p>コンセプトと下書きを見て、気に入った本を応援できます。購入した方は、完全版（1.0版）も、そのあとの改訂版も、追加の料金なしでずっと読めます。</p></div>'
-        . '<div class="mvis-c"><span class="mvis-i" aria-hidden="true">🤝</span><b>何口でも、何回でも</b><p>応援は1口から。思いの強さに合わせて何口でも、版が進むたびに何回でも応援できます。応援のたびに、いつ・どの版のときに応援したかを記した応援証明書をお出しします。</p></div>'
+        . '<div class="mvis-c"><span class="mvis-i" aria-hidden="true">🤝</span><b>何口でも、何回でも</b><p>応援は1口から。思いの強さに合わせて何口でも、版が進むたびに何回でも応援できます。応援のたびに、いつ・どの版のときに応援したかを記した' . mind_cert_word() . 'をお出しします。</p></div>'
         . '<div class="mvis-c"><span class="mvis-i" aria-hidden="true">📈</span><b>完成度とともに、価値も上がる</b><p>完成度が上がって本の価値が上がれば、応援価格も、完成版の販売価格も上げていきます。先行応援価格は先着の本数かぎり。早く応援した方ほど、いまの価格で最後まで読めます。</p></div>'
         . '</div><p class="mvis-l"><a href="' . h(mind_url('help')) . '">応援のしくみをくわしく見る →</a></p></section>';
 }
@@ -1445,7 +1450,9 @@ function mind_benefits_html(array $b, ?array $v, string $h = 'h2', string $title
         . $card('📖', 'ずっと読める', mind_forever_text($v) . 'スマホでもパソコンでも、ブラウザで開くだけです。')
         . $card('📱', '電子書籍のアプリで読める（EPUB）', '電子書籍のファイル（EPUB）をダウンロードして、Kindle（Send to Kindle で送る）、iPhone の「ブック」、Google Play ブックスなどで読めます。電波の無いところでも読めます。')
         . $card('🤖', 'AI と一緒に読める（MCP）', 'あなた専用の URL を Claude Code・ChatGPT・Claude に足すと、AI が本の中を探して読み、要約や解説をしてくれます。Claude Code なら、本に書かれた手順を AI と一緒に進められます。')
-        . $card('🏅', '応援証明書がもらえる', 'いつ・どの版のときに・何口応援したかと、応援者の番号を記した証明書（画像）をお出しします。X などで共有でき、早くから応援した証しになります。')
+        . (mind_edition() > 0
+            ? $card('🏅', '限定' . mind_edition() . '冊・番号の付いた所有証明書', 'どの本も電子書籍は限定' . mind_edition() . '冊です。1冊ごとに番号の付いた「デジタル所有証明書」（画像）をお出しします。いつ・どの版のときに応援したかも残り、X などで共有できます。')
+            : $card('🏅', '応援証明書がもらえる', 'いつ・どの版のときに・何口応援したかと、応援者の番号を記した証明書（画像）をお出しします。X などで共有でき、早くから応援した証しになります。'))
         . $card('⭐', '星とレビューを書ける', '読んだ感想を、星（1〜5）とレビューで、これから読む方に伝えられます。')
         . $card('🎁', '紹介すると本がもらえる', 'あなた専用の紹介リンクから誰かが購入すると、売れた本の価格以下の本から、好きな1冊をお贈りします。')
         . '</div>' . (!mind_invite_open($b) ? '' : '<p class="mben-note">招待（お試し）では、書いている途中の下書きの版を、サイト上で読めます。完全版が出ると、招待のリンクでは読めなくなります。くわしくは <a href="' . h(mind_url('help')) . '">ご利用案内</a> をご覧ください。</p>');
@@ -1578,10 +1585,11 @@ function mind_page_book(string $slug, bool $asHome = false): void
     // 右: 買う
     echo '<div class="bk-buy"><p class="price" style="margin:0">' . number_format((int)$b['price_yen']) . '円<small>（税込）</small></p>'
         . mind_limit_html($b)
-        . mind_support_why_html($v)
-        . '<p style="margin:6px 0 12px;font-size:14.5px">' . h(mind_forever_text($v)) . '</p>'
+        . (mind_edition_sold_out($b) ? '<p style="margin:8px 0 0;font-size:14.5px">購入した方は、これまでどおり、新しい版もずっと読めます。</p>' : mind_support_why_html($v)
+        . '<p style="margin:6px 0 12px;font-size:14.5px">' . h(mind_forever_text($v)) . '</p>')
         . mind_buy_button($b, $draft ? '応援して購入する' : '購入する')
-        . '<p class="src" style="margin:8px 0 0">何口でも、何回でも応援できます。この本をもっと良くしてほしいと思ったら、もう一口どうぞ。応援のたびに「応援証明書」をお出しします。</p>';
+        . (mind_edition_sold_out($b) ? '' : '<p class="src" style="margin:8px 0 0">何口でも、何回でも応援できます。この本をもっと良くしてほしいと思ったら、もう一口どうぞ。'
+            . (mind_edition() > 0 ? '1口が1冊で、1冊ごとに番号の付いた「デジタル所有証明書」をお出しします。' : '応援のたびに「応援証明書」をお出しします。') . '</p>');
     if ($inviteOk) {
         echo '<hr style="border:0;border-top:1px solid #e3eaef;margin:14px 0">'
             . '<p style="margin:0 0 8px;font-size:14.5px">購入の前に、いまの下書きの版を読んでみたい方は、招待をお申し込みください。お一人ずつの読むリンクを、メールでお送りします。</p>'
@@ -1684,8 +1692,8 @@ function mind_page_read(string $slug): void
         . '</g></pattern></defs><rect width="100%" height="100%" fill="url(#mdbkwm)"/></svg></div>';
 
     $buy = '';
-    if ($r['kind'] === 'purchase' && $b['status'] === 'public' && ($sno = mind_supporter_no((int)$r['id'])) !== '') {
-        $buy = '<a class="buy" href="' . h(mind_url('buy/' . $slug)) . '">応援者 ' . h($sno) . '・応援証明書／もう一口応援する</a>';
+    if ($r['kind'] === 'purchase' && $b['status'] === 'public' && ($sno = mind_owner_tag((int)$r['id'])) !== '') {
+        $buy = '<a class="buy" href="' . h(mind_url('buy/' . $slug)) . '">' . h($sno) . '・' . mind_cert_word() . '／もう一口応援する</a>';
     }
     if ($r['kind'] === 'invite' && $b['status'] === 'public') {
         $buy = '<a class="buy" href="' . h(mind_url('buy/' . $slug)) . '">この本を応援して購入する（' . number_format((int)$b['price_yen']) . '円・税込）</a>';
@@ -1904,6 +1912,8 @@ function mind_order_error(array $b, array $f, int $qty): string
     if (!filter_var($f['email'], FILTER_VALIDATE_EMAIL) || strlen($f['email']) > 200) { return 'メールアドレスを正しく入れてください。'; }
     if (mb_strlen($f['cert_name']) > 40) { return '証明書に載せるお名前は40字までにしてください。'; }
     if ($qty < 1 || $qty > MIND_QTY_MAX) { return '口数は1から' . MIND_QTY_MAX . 'までで選んでください。'; }
+    $ed = mind_edition_left($b);
+    if ($ed !== null && $qty > $ed) { return mind_edition_error($ed); }
     if (($left = mind_left_at_price($b)) !== null && $left === 0) { return 'この価格での応援は終了しました。次の価格は準備中です。'; }
     if ($left !== null && $qty > $left) { return '先行応援価格は、残り' . $left . '本です。口数を' . $left . '口までにしてください。'; }
     if ((int)$b['price_yen'] < 50) { return 'この本はいま購入できません。'; }
@@ -1929,6 +1939,8 @@ function mind_card_checkout_session(array $b, array $f, int $qty, ?array $r = nu
             'product_data' => ['name' => '電子書籍『' . $b['title'] . '』の応援 ' . $qty . '口（ギフト券 ' . number_format((int)$gc['apply']) . '円ご利用後の差額・' . MIND_NAME . '・税込）']], 'quantity' => 1]
         : ['price_data' => ['currency' => 'jpy', 'unit_amount' => (int)$b['price_yen'],
             'product_data' => ['name' => '電子書籍『' . $b['title'] . '』の応援 1口（' . MIND_NAME . '・税込）']], 'quantity' => $qty];
+    $hold = mind_edition_hold($b, $qty, (string)$f['email']);   // 残りの冊数を押さえる。足りなければ DomainException（inc/edition.php）
+    try {
     $s = mind_stripe_call('POST', '/checkout/sessions', [
         'mode' => 'payment',
         'line_items' => [$item],
@@ -1945,7 +1957,12 @@ function mind_card_checkout_session(array $b, array $f, int $qty, ?array $r = nu
         'locale' => 'ja',
         'success_url' => mind_abs('buy/' . $slug . '/done') . '?session_id={CHECKOUT_SESSION_ID}',
         'cancel_url' => $gc ? mind_abs('giftcard/cancel/' . $gc['token']) : mind_abs($slug) . '?canceled=1',
-    ] + ($gc ? ['expires_at' => time() + MIND_GC_HOLD_SEC] : []), 'mind-cs-' . bin2hex(random_bytes(8)));
+    ] + ($gc || $hold > 0 ? ['expires_at' => time() + MIND_EDITION_HOLD_SEC] : []), 'mind-cs-' . bin2hex(random_bytes(8)));
+    } catch (Throwable $e) {
+        mind_edition_release($hold);
+        throw $e;
+    }
+    mind_edition_hold_session($hold, (string)($s['id'] ?? ''));
     $u = (string)($s['url'] ?? '');
     if ($u === '' || (string)($s['id'] ?? '') === '' || !preg_match('#^https?://#', $u)) { throw new RuntimeException('決済の画面の URL がありません'); }
     return $s;
@@ -2102,9 +2119,9 @@ function mind_page_buy(string $slug): void
     echo '<div class="wrap" style="max-width:720px"><p class="src" style="margin:0"><a href="' . h(mind_url($slug)) . '">' . h($b['title']) . '</a> ＞ 購入</p>'
         . '<h1>' . ($mine ? 'もう一度、この本を応援する' : 'この本を応援して購入する') . '</h1>';
     if ($mine) {
-        echo '<div class="panel"><p style="margin:0 0 8px;font-weight:800">これまでの応援（応援者 ' . h(mind_supporter_no((int)$r['id'])) . '・合計 ' . (int)array_sum(array_column($mine, 'qty')) . '口）</p><ul style="margin:0;padding-left:1.2em">';
+        echo '<div class="panel"><p style="margin:0 0 8px;font-weight:800">これまでの応援（' . h(mind_owner_tag((int)$r['id'])) . '・合計 ' . (int)array_sum(array_column($mine, 'qty')) . '口）</p><ul style="margin:0;padding-left:1.2em">';
         foreach ($mine as $pp) {
-            echo '<li>' . h(mind_date_ja((string)$pp['created_at'])) . '　' . h($pp['version_label']) . '　' . (int)$pp['qty'] . '口　<a href="' . h(mind_url('cert/' . $pp['cert_token'])) . '">応援証明書</a></li>';
+            echo '<li>' . h(mind_date_ja((string)$pp['created_at'])) . '　' . h($pp['version_label']) . '　' . (int)$pp['qty'] . '口' . (($cl = mind_copies_label(mind_purchase_copies((int)$pp['id']))) !== '' ? '（' . h($cl) . '）' : '') . '　<a href="' . h(mind_url('cert/' . $pp['cert_token'])) . '">' . mind_cert_word() . '</a></li>';
         }
         echo '</ul>';
         $fl = mind_full_price_line($mine[0]);
@@ -2116,16 +2133,19 @@ function mind_page_buy(string $slug): void
         . ($v ? '<p style="margin:0 0 6px"><span class="ver">' . h($v['label']) . '</span></p>' : '')
         . '<p style="margin:0 0 6px">' . mind_price_html($b) . '</p>'
         . '<p style="margin:0 0 6px">' . h(mind_forever_text($v)) . '読むリンクは、購入のあとの画面とメールでお知らせします。</p>'
-        . '<p style="margin:0">購入は、この本を書き上げるための応援です。何口でも、何回でも応援できます。応援のたびに、どの版のときに、いつ、何口応援したかを示す「応援証明書」をお出しします。</p></div>';
+        . '<p style="margin:0">購入は、この本を書き上げるための応援です。何口でも、何回でも応援できます。' . (mind_edition() > 0
+            ? 'この本の電子書籍は限定' . mind_edition() . '冊で、1口が1冊です。1冊ごとに番号の付いた「デジタル所有証明書」をお出しします。</p><p class="src" style="margin:6px 0 0">' . h(mind_edition_note()) . '</p></div>'
+            : '応援のたびに、どの版のときに、いつ、何口応援したかを示す「応援証明書」をお出しします。</p></div>');
     if (!$mine) { echo mind_feature_html($slug); }
     echo mind_benefits_html($b, $v, 'h2', $mine ? '購入した方ができること' : '購入（応援）すると、できること');
     $left = mind_left_at_price($b);
     if ($left === 0) {
-        echo '<h2>お申し込み</h2><div class="panel"><p style="margin:0">この価格（先行応援価格）での応援は終了しました。次の価格での応援は準備中です。</p></div></div>';
+        echo '<h2>お申し込み</h2><div class="panel"><p style="margin:0">' . (mind_edition_sold_out($b) ? h(mind_edition_error(0)) . 'この本の電子書籍の販売は終わりました。購入した方は、これまでどおり読めます。' : 'この価格（先行応援価格）での応援は終了しました。次の価格での応援は準備中です。') . '</p></div></div>';
         mind_foot();
         return;
     }
     $qmax = $left === null ? MIND_QTY_MAX : min(MIND_QTY_MAX, $left);
+    if (($edl = mind_edition_left($b)) !== null && $edl <= MIND_EDITION_HOLD_AT) { $qmax = min($qmax, $edl); }
     echo '<h2>お申し込み</h2>';
     if ($err !== '') { echo '<div class="alert">' . h($err) . '</div>'; }
     echo '<form class="f panel" method="post" action="' . h(mind_url('buy/' . $slug)) . '">'
@@ -2133,9 +2153,9 @@ function mind_page_buy(string $slug): void
         . '<label>会社名（任意）<input type="text" name="company" maxlength="120" autocomplete="organization" value="' . h($f['company']) . '"></label>'
         . '<label>メールアドレス（必須）<input type="email" name="email" required maxlength="200" autocomplete="email" value="' . h($f['email']) . '"></label>'
         . '<label>口数（1口 ' . number_format((int)$b['price_yen']) . '円・税込）<input type="number" name="qty" min="1" max="' . $qmax . '" step="1" required value="' . min((int)$qty, $qmax) . '" style="max-width:9em"></label>'
-        . '<label>応援証明書に載せるお名前（任意・空ならお名前）<input type="text" name="cert_name" maxlength="40" value="' . h($f['cert_name']) . '"></label>'
+        . '<label>' . mind_cert_word() . 'に載せるお名前（任意・空ならお名前）<input type="text" name="cert_name" maxlength="40" value="' . h($f['cert_name']) . '"></label>'
         . mind_gc_buy_field($gcIn)
-        . '<p class="src" style="margin:12px 0 0">画面と印刷には、お名前・会社名が透かしで入ります。応援証明書は、そのリンクを知っている人が見られます（会社名とメールアドレスは載りません）。</p>'
+        . '<p class="src" style="margin:12px 0 0">画面と印刷には、お名前・会社名が透かしで入ります。' . mind_cert_word() . 'は、そのリンクを知っている人が見られます（会社名とメールアドレスは載りません）。</p>'
         . '<p style="margin:14px 0 0"><button class="btn buy" type="submit">カードで支払う（合計 <span id="mdtot">' . number_format((int)$b['price_yen'] * min((int)$qty, $qmax)) . '</span>円・税込）</button></p>'
         . '<p class="src" style="margin:10px 0 0">デジタルの中身のため、購入後の返品はできません。</p>'
         . '<p class="src" style="margin:4px 0 0"><a href="' . h(MIND_LEGAL_URL) . '">特定商取引法に基づく表示</a></p>'
@@ -2231,6 +2251,10 @@ function mind_purchase_record(string $slug, string $sid, array $o): array
         $db->prepare('INSERT INTO purchases (session_id,reader_id,book_slug,amount,email,payment_intent,created_at,qty,version,version_label,cert_token,cert_name) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
            ->execute([$sid, (int)$r['id'], $slug, $amount, $email, (string)$o['payment_ref'], mind_now(),
                       $qty, (string)($vr['version'] ?? ''), (string)($vr['label'] ?? ''), bin2hex(random_bytes(16)), mb_substr($certName !== '' ? $certName : $name, 0, 40)]);
+        if (mind_edition() > 0) {   // 1冊ごとの番号を付け、決済中の押さえを外す（inc/edition.php）
+            mind_edition_issue($db, (array)$find());
+            $db->prepare('DELETE FROM edition_holds WHERE session_id=?')->execute([$sid]);
+        }
         $db->exec('COMMIT');
     } catch (Throwable $e) {
         $db->exec('ROLLBACK');
@@ -2253,14 +2277,14 @@ function mind_purchase_mail(array $r, ?array $p = null, bool $first = true): boo
     $to = (string)$r['email'];
     if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) { return false; }
     $b = mind_book((string)$r['book_slug']);
-    $subj = '【ご購入】『' . $b['title'] . '』を読むリンクと応援証明書（' . MIND_NAME . '）';
+    $subj = '【ご購入】『' . $b['title'] . '』を読むリンクと' . mind_cert_word() . '（' . MIND_NAME . '）';
     $body = h2t(mind_reader_who($r)) . "\n\n"
         . "『" . $b['title'] . "』をご購入（応援）いただき、ありがとうございます。\n"
         . ($first ? "下のリンクから、サイト上でお読みいただけます。\n\n" : "読むリンクは、これまでと同じです。\n\n")
         . mind_reader_url($r) . "\n\n"
         . "完全版（1.0版）が出たあとも、そのあとの改訂版も、追加の料金なしで、この URL でずっと読めます。\n"
         . "読むページの下から、電子書籍のファイル（EPUB）もダウンロードできます。Kindle などの読書アプリでも読めます。\n\n"
-        . ($p ? "今回の応援証明書（" . $p['version_label'] . "・" . (int)$p['qty'] . "口・応援者 " . mind_supporter_no((int)$r['id']) . "）\n"
+        . ($p ? "今回の" . mind_cert_word() . "（" . $p['version_label'] . "・" . (int)$p['qty'] . "口・" . mind_purchase_tag($p) . "）\n"
                . mind_abs('cert/' . $p['cert_token']) . "\n\n" : '')
         . "--\n" . MIND_NAME . "（" . MIND_OPERATOR . "）\n" . MIND_MAIL_FROM . "\n";
     return mind_send_mail($to, $subj, $body, MIND_NAME, MIND_MAIL_FROM, MIND_MAIL_BCC);
@@ -2559,10 +2583,12 @@ function mind_cert_info(array $p): array
     ];
 }
 /** /mind/cert/<証明書の番号（32桁）> */
-function mind_page_cert(string $tok): void
+function mind_page_cert(string $tok, ?int $no = null): void
 {
     $p = mind_cert_by_token($tok);
-    if (!$p) { mind_nocache(); mind_deny(404, 'ページが見つかりません', 'この応援証明書は見つかりません。'); return; }
+    if (!$p) { mind_nocache(); mind_deny(404, 'ページが見つかりません', 'この証明書は見つかりません。'); return; }
+    if ($cs = mind_purchase_copies((int)$p['id'])) { mind_page_own($p, $cs, $no); return; }   // 番号の付いた購入（inc/edition.php）
+    if ($no !== null) { mind_nocache(); mind_deny(404, 'ページが見つかりません', 'この証明書は見つかりません。'); return; }
     $i = mind_cert_info($p);
     $u = mind_abs('cert/' . $tok);
     $ttl = '『' . $i['title'] . '』応援証明書（応援者 ' . $i['no'] . '）';
@@ -2647,17 +2673,21 @@ function mind_cert_png(array $p): string
     return $bin;
 }
 /** /mind/cert/<番号>.png（一度作ったら data/certs/ に取っておく。中身はその応援の時点で決まっていて変わらない） */
-function mind_page_cert_png(string $tok): void
+function mind_page_cert_png(string $tok, ?int $no = null): void
 {
     $p = mind_cert_by_token($tok);
     if (!$p) { mind_nocache(); http_response_code(404); header('Content-Type: text/plain; charset=utf-8'); echo 'not found'; return; }
+    $cs = mind_purchase_copies((int)$p['id']);
+    $c = null;
+    foreach ($cs as $x) { if ($no === null || (int)$x['no'] === $no) { $c = $x; break; } }
+    if (!$c && $no !== null) { mind_nocache(); http_response_code(404); header('Content-Type: text/plain; charset=utf-8'); echo 'not found'; return; }
     $dir = MIND_DATA . '/certs';
-    $file = $dir . '/' . $tok . '.png';
+    $file = $dir . '/' . $tok . ($c ? '-own-' . (int)$c['no'] : '') . '.png';   // 番号の付いた証明書は、前の応援証明書の画像と名前を分ける
     if (is_file($file)) {
         $bin = (string)file_get_contents($file);
     } else {
         if (!is_dir($dir)) { @mkdir($dir, 0755, true); }
-        $bin = mind_cert_png($p);
+        $bin = $c ? mind_own_png($p, $c) : mind_cert_png($p);
         if (@file_put_contents($file . '.tmp', $bin) !== false) { @rename($file . '.tmp', $file); }
     }
     header('Content-Type: image/png');
@@ -2695,15 +2725,16 @@ function mind_page_done(string $slug): void
     $st->execute([(string)($_GET['session_id'] ?? '')]);
     if ($p = $st->fetch()) {
         $cu = mind_url('cert/' . $p['cert_token']);
-        echo '<h2>応援証明書</h2><div class="panel"><p style="margin:0 0 10px">' . h($p['version_label']) . 'のときに、' . (int)$p['qty'] . '口応援していただきました。応援者の番号は <b>' . h(mind_supporter_no((int)$r['id'])) . '</b> です。</p>'
+        echo '<h2>' . mind_cert_word() . '</h2><div class="panel"><p style="margin:0 0 10px">' . h($p['version_label']) . 'のときに、' . (int)$p['qty'] . '口応援していただきました。あなたの番号は <b>' . h(mind_purchase_tag($p)) . '</b> です。</p>'
             . (($fl = mind_full_price_line($p)) !== '' ? '<p style="margin:0 0 10px;font-weight:700">' . h($fl) . '</p>' : '')
-            . '<a href="' . h($cu) . '"><img src="' . h($cu . '.png') . '" alt="応援証明書" style="display:block;width:100%;height:auto;border-radius:8px;border:1px solid #d9e2e8"></a>'
-            . '<p style="margin:12px 0 0"><a class="btn" href="' . h($cu) . '">応援証明書を開く・共有する</a></p></div>';
+            . '<a href="' . h($cu) . '"><img src="' . h($cu . '.png') . '" alt="' . mind_cert_word() . '" style="display:block;width:100%;height:auto;border-radius:8px;border:1px solid #d9e2e8"></a>'
+            . '<p style="margin:12px 0 0"><a class="btn" href="' . h($cu) . '">' . mind_cert_word() . 'を開く・共有する</a></p></div>';
     }
     echo '</div>';
     mind_foot();
 }
 
+require_once __DIR__ . '/edition.php'; // 限定◯冊とデジタル所有証明書
 require_once __DIR__ . '/mcp.php';   // 購入した人の AI の入口（/mind/mcp/<鍵>）
 require_once __DIR__ . '/agent.php'; // AI が本を選んで買う入口（/mind/mcp・/mind/x402/<slug>）
 require_once __DIR__ . '/review.php';   // 購入した人の評価（星とレビュー）

@@ -19,7 +19,7 @@ REPO = Path(__file__).resolve().parent.parent
 ROOT = "/web/exbridge_jp/exdirect"
 MIND = ROOT + "/mind"
 URL = "https://www.exdirect.net/mind/"
-FILES = [".htaccess", "index.php", "ogp.png", "inc/.htaccess", "inc/lib.php", "inc/admin.php", "inc/mcp.php", "inc/agent.php", "inc/review.php", "inc/help.php", "inc/epub.php", "inc/demo.php", "inc/referral.php", "inc/giftcard.php", "inc/press.php", "inc/press.json", "inc/series.php", "inc/series.json", "img/series/shinjigyou.png", "inc/kapp_apps.json", "inc/fonts/NotoSansJP-Regular.otf", "inc/fonts/NotoSansJP-Bold.otf", "inc/fonts/OFL.txt", "img/kurage-mind.webp"]
+FILES = [".htaccess", "index.php", "ogp.png", "inc/.htaccess", "inc/lib.php", "inc/admin.php", "inc/edition.php", "inc/mcp.php", "inc/agent.php", "inc/review.php", "inc/help.php", "inc/epub.php", "inc/demo.php", "inc/referral.php", "inc/giftcard.php", "inc/press.php", "inc/press.json", "inc/series.php", "inc/series.json", "img/series/shinjigyou.png", "inc/kapp_apps.json", "inc/fonts/NotoSansJP-Regular.otf", "inc/fonts/NotoSansJP-Bold.otf", "inc/fonts/OFL.txt", "img/kurage-mind.webp"]
 # 本ごとの売り・よくある質問・関連記事（inc/books/<slug>.json・2026-12-15）。git に入っているものだけ置く
 # Kurage 出版の紹介ページの挿絵（img/press/*.jpg・2026-12-24）
 FILES += sorted("img/press/" + p.name for p in (REPO / "mind" / "img" / "press").iterdir() if p.suffix in (".jpg", ".png"))
@@ -44,7 +44,7 @@ for fn in FILES:
     if fn.startswith("inc/books/"):
         try: _json.loads(local[fn].decode("utf-8"))
         except Exception as e: sys.exit(f"{fn}: JSON が壊れている（{e}）")
-for fn in ("index.php", "inc/lib.php", "inc/admin.php", "inc/mcp.php", "inc/agent.php", "inc/review.php", "inc/help.php", "inc/epub.php", "inc/demo.php", "inc/referral.php", "inc/giftcard.php", "inc/press.php", "inc/series.php"):
+for fn in ("index.php", "inc/lib.php", "inc/admin.php", "inc/edition.php", "inc/mcp.php", "inc/agent.php", "inc/review.php", "inc/help.php", "inc/epub.php", "inc/demo.php", "inc/referral.php", "inc/giftcard.php", "inc/press.php", "inc/series.php"):
     r = subprocess.run(["php", "-l", str(REPO / "mind" / fn)], capture_output=True, text=True)
     if r.returncode != 0:
         sys.exit(f"php -l で止める: {fn}\n{r.stdout}{r.stderr}")

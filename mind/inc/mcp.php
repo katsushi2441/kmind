@@ -62,6 +62,7 @@ function mind_mcp_key(array $r): ?string
     $st = mind_db()->prepare('SELECT mcp_key FROM readers WHERE id=?');
     $st->execute([(int)$r['id']]);
     $k = (string)($st->fetchColumn() ?: '');
+    $st->closeCursor();   // 読みかけのまま書くと、同時に開かれたとき database is locked になる
     if ($k === '') {
         $k = bin2hex(random_bytes(20));
         mind_db()->prepare('UPDATE readers SET mcp_key=? WHERE id=? AND (mcp_key IS NULL OR mcp_key=\'\')')->execute([$k, (int)$r['id']]);
@@ -218,7 +219,7 @@ function mind_mcp_call(string $name, array $args, array $r, array $b, array $v):
                 . "出版: " . mind_publisher_label() . "（" . MIND_NAME . "）\n"
                 . "いまの版: " . $v['label'] . ((int)$v['is_draft'] === 1 ? '（下書き。書き進めて完全版 1.0版 にしていく）' : '') . "\n"
                 . "これまでの版: " . implode('、', $vs) . "\n"
-                . "読んでいる人: " . mind_reader_who($r) . ($r['kind'] === 'purchase' ? "（応援者 " . mind_supporter_no((int)$r['id']) . "）" : "（招待）") . "\n"
+                . "読んでいる人: " . mind_reader_who($r) . ($r['kind'] === 'purchase' ? "（" . mind_owner_tag((int)$r['id']) . "）" : "（招待）") . "\n"
                 . ($b['description'] !== '' ? "\n紹介:\n" . $b['description'] . "\n" : '')
                 . "\n本の紹介ページ: " . mind_abs($slug);
         case 'table_of_contents':

@@ -50,6 +50,7 @@ define('MIND_API_TOKEN', '');
 // define('MIND_AUTHOR_HTML', '');   // '' で著者紹介を出さない（HTML を入れればそれを出す）
 
 // AI の入口（MCP）の1日の上限
+// define('MIND_EDITION', 100);   // 電子書籍を本ごとに売る冊数の上限（1冊ごとに番号の付いた所有証明書を出す）。0 で上限なし
 // define('MIND_MCP_DAY_CALLS', 400);
 // define('MIND_MCP_DAY_CHARS', 400000);
 

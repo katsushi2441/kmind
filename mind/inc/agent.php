@@ -7,7 +7,7 @@ declare(strict_types=1);
  *                         カードで払うときは、AI が注文の情報を入れた決済画面の URL を作り、人がその画面でカードで払う。
  *   /mind/x402/<slug>    AI が JPYC（Polygon）で払う口（x402）。払う前は 402 で支払いの条件を返し、
  *                         支払いの署名（PAYMENT-SIGNATURE / X-PAYMENT）が付いていれば、facilitator に確かめて送ってもらい、
- *                         取引ハッシュで購入を作って、読むリンク・本の AI の入口・応援証明書を返す。
+ *                         取引ハッシュで購入を作って、読むリンク・本の AI の入口・証明書を返す。
  *
  * - 暗号の計算と送金はしない（秘密鍵をこのサーバーに置かない）。facilitator（Kurage JPYC Pay の facilitator.mjs・0.3）を呼ぶ。
  * - 支払いのキーは「払う人の住所＋nonce」。facilitator に送る前に x402_orders に控え、送ったあとに落ちても、
@@ -87,7 +87,8 @@ function mind_agent_price_line(array $b): string
     $left = mind_left_at_price($b);
     if (mind_book_preparing($b)) { return '税込 ' . number_format((int)$b['price_yen']) . '円（1口）・いまは準備中で購入できません'; }
     return '税込 ' . number_format((int)$b['price_yen']) . '円（1口）'
-        . ($left === null ? '' : ($left === 0 ? '・この価格での応援は終了' : '・先行応援価格 残り' . $left . '本'));
+        . ($left === null ? '' : ($left === 0 ? '・' . (mind_edition_sold_out($b) ? '限定' . mind_edition() . '冊が完売し、販売は終了' : 'この価格での応援は終了') : '・先行応援価格 残り' . $left . '本'))
+        . (mind_edition() > 0 && !mind_edition_sold_out($b) ? '・電子書籍は限定' . mind_edition() . '冊' : '');
 }
 function mind_agent_books(): array
 {
@@ -111,8 +112,8 @@ function mind_agent_tools(): array
         'name' => ['type' => 'string', 'description' => '購入する人のお名前（80字まで。読むページと印刷に透かしで入る）'],
         'email' => ['type' => 'string', 'description' => '読むリンクを送るメールアドレス'],
         'company' => ['type' => 'string', 'description' => '会社名（任意・120字まで）'],
-        'qty' => ['type' => 'integer', 'description' => '口数（既定 1。1口で1冊分の応援）'],
-        'cert_name' => ['type' => 'string', 'description' => '応援証明書に載せるお名前（任意・40字まで。空ならお名前）'],
+        'qty' => ['type' => 'integer', 'description' => '口数（既定 1。1口＝1冊）'],
+        'cert_name' => ['type' => 'string', 'description' => mind_cert_word() . 'に載せるお名前（任意・40字まで。空ならお名前）'],
     ];
     return [
         ['name' => 'list_books', 'title' => '本の一覧',
@@ -174,6 +175,7 @@ function mind_agent_call(string $name, array $args): string
             $slug = (string)$b['slug'];
             $qty = max(1, (int)($args['qty'] ?? 1));
             $yen = (int)$b['price_yen'] * $qty;
+            if (mind_edition_sold_out($b)) { return '『' . $b['title'] . '』は、' . mind_edition_error(0) . 'この本の電子書籍の販売は終わりました。'; }
             $o = '『' . $b['title'] . '』' . $qty . '口：合計 税込 ' . number_format($yen) . "円\n"
                 . "払う前に、書名・口数・金額・お名前・メールアドレスを利用者に見せて、払ってよいか確かめてください。\n\n";
             if (mind_x402_on()) {
@@ -181,7 +183,7 @@ function mind_agent_call(string $name, array $args): string
                     . '・POST ' . mind_x402_url($slug) . "\n"
                     . '・本文（JSON）: {"name": "お名前", "email": "メール", "company": "会社名（任意）", "qty": ' . $qty . ', "cert_name": "証明書の名前（任意）"}' . "\n"
                     . '・最初は 402 が返り、支払いの条件（Polygon の JPYC ' . number_format($yen) . ' JPYC、1 JPYC＝1円、EIP-3009 の transferWithAuthorization、domain は name "JPY Coin"・version "1"）が入っています。' . "\n"
-                    . "・x402 に対応した財布（クライアント）で署名して、同じ本文で PAYMENT-SIGNATURE（または X-PAYMENT）ヘッダーを付けて送り直すと、決済して、読むリンク・この本の AI の入口（MCP）・応援証明書の URL が返ります。メールにも届きます。\n"
+                    . "・x402 に対応した財布（クライアント）で署名して、同じ本文で PAYMENT-SIGNATURE（または X-PAYMENT）ヘッダーを付けて送り直すと、決済して、読むリンク・この本の AI の入口（MCP）・" . mind_cert_word() . "の URL が返ります。メールにも届きます。\n"
                     . "・ガス代は当社が持ちます（買う人は JPYC だけ持っていればよい）。\n"
                     . '・JPYC の住所（Polygon）: ' . MIND_X402_ASSET . "\n\n";
             } else {
@@ -204,11 +206,13 @@ function mind_agent_call(string $name, array $args): string
             mind_agent_log('card', (string)$b['slug'], (string)$qty, true);
             try {
                 $u = mind_card_checkout_url($b, $f, $qty, null, 'mcp');
+            } catch (DomainException $e) {   // 残りの冊数が足りない
+                throw new InvalidArgumentException($e->getMessage());
             } catch (Throwable $e) {
                 error_log('mind agent card: ' . $e->getMessage());
                 throw new InvalidArgumentException('決済の画面を作れませんでした。時間をおいてもう一度お試しください。');
             }
-            return 'カードで払う画面を作りました。この URL を利用者に渡してください（24時間有効）。' . "\n" . $u . "\n\n"
+            return 'カードで払う画面を作りました。この URL を利用者に渡してください（' . (mind_edition() > 0 ? '30分' : '24時間') . '有効）。' . "\n" . $u . "\n\n"
                 . '『' . $b['title'] . '』' . $qty . '口・合計 税込 ' . number_format((int)$b['price_yen'] * $qty) . '円・' . $f['name'] . '様（' . $f['email'] . "）\n"
                 . '払い終わると、読むリンクと、この本の AI の入口（MCP）がメールで届きます。';
     }
@@ -404,6 +408,7 @@ function mind_page_x402(string $slug): void
         return;
     }
     if ($m === 'GET') {   // 条件を見るだけ（1口）
+        if (mind_edition_sold_out($b)) { mind_x402_json(410, ['error' => mind_edition_error(0)]); return; }
         mind_x402_402($b, 1, '', ['order_body' => ['name' => 'お名前（必須）', 'email' => 'メール（必須）', 'company' => '会社名（任意）', 'qty' => 1, 'cert_name' => '証明書の名前（任意）'],
                                   'method' => 'POST']);
         return;
@@ -450,7 +455,9 @@ function mind_page_x402(string $slug): void
         $o = mind_x402_order($payer, $nonce);
     }
     $body = ['paymentPayload' => $pay, 'paymentRequirements' => $req];
+    $hold = 0;
     try {
+        $hold = mind_edition_hold($b, $qty, (string)$f['email'], 300);   // 送金の前に残りの冊数を押さえる（inc/edition.php）
         $s = mind_x402_fac('POST', '/settle', $body);
         $tx = (string)($s['transaction'] ?? '');
         if (empty($s['success']) && ($s['errorReason'] ?? '') === 'nonce_already_used') {
@@ -466,12 +473,19 @@ function mind_page_x402(string $slug): void
             return;
         }
         $out = mind_x402_grant($b, $o, $tx, $payer);
+    } catch (DomainException $e) {   // 残りの冊数が足りない（まだ送金していない）
+        mind_agent_log('x402', $slug, 'edition', false);
+        mind_x402_json(409, ['error' => $e->getMessage()]);
+        return;
     } catch (Throwable $e) {
         error_log('mind x402: ' . $e->getMessage());
         mind_db()->prepare('UPDATE x402_orders SET last_error=?, updated_at=? WHERE id=?')->execute([mb_substr($e->getMessage(), 0, 200), mind_now(), (int)$o['id']]);
         mind_agent_log('x402', $slug, 'error', false);
         mind_x402_json(502, ['error' => '支払いの確認の途中で止まりました。同じ本文・同じ支払いの署名で、もう一度送ってください（二重には払われません）。']);
+        $hold = 0;   // 払われているかもしれないので、時間が過ぎるまで押さえたままにする
         return;
+    } finally {
+        mind_edition_release($hold);
     }
     mind_agent_log('x402', $slug, 'granted', true);
     mind_x402_json(200, $out, ['PAYMENT-RESPONSE' => base64_encode((string)json_encode(['success' => true, 'transaction' => $tx, 'network' => MIND_X402_NETWORK, 'payer' => $payer])),

@@ -81,6 +81,10 @@ class H(BaseHTTPRequestHandler):
                 if sid in SESS and SESS[sid]["status"] == "open":
                     SESS[sid]["status"] = "expired"
             return self.send(200, {"ok": True})
+        if p == "/fac/settle":   # JPYC の facilitator の偽物（いつも送れたことにする）
+            with LOCK:
+                LOG.append({"method": "POST", "path": p})
+            return self.send(200, {"success": True, "transaction": "0x" + secrets.token_hex(32)})
         if p == "/v1/checkout/sessions":
             ok = self.auth()
             form = dict(urllib.parse.parse_qsl(body, keep_blank_values=True))

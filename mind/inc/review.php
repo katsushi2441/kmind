@@ -7,7 +7,7 @@
  *     （kvcart の商品の評価と同じ考え方）。
  *   - 紹介ページは、公開した評価が1件以上あるときだけ「購入した方の評価」と、構造化データ Book の
  *     aggregateRating・review を出す。0件なら何も出さない。
- *   - 出すのは表示名（ニックネーム。空なら「応援者 No.◯◯◯◯」）・星・題・本文・日付だけ。お名前・会社・メールは出さない。
+ *   - 出すのは表示名（ニックネーム。空なら「所有者 No.◯◯◯」）・星・題・本文・日付だけ。お名前・会社・メールは出さない。
  *   - 読むページには script を置かない決まりなので、星はラジオボタンで選ぶ。
  */
 if (!defined('MIND_BOOT')) { http_response_code(404); exit; }
@@ -67,7 +67,7 @@ function mind_stars(float $n): string
 function mind_review_name(array $rv): string
 {
     $n = trim((string)$rv['nickname']);
-    return $n !== '' ? $n : '応援者 ' . mind_supporter_no((int)$rv['reader_id']);
+    return $n !== '' ? $n : mind_owner_tag((int)$rv['reader_id']);
 }
 
 /** 読むページのハブに出す欄（購入した人だけ）。script なし */
@@ -99,7 +99,7 @@ function mind_review_form_html(array $b, array $v, array $r): string
         . '<input type="text" name="title" maxlength="' . MIND_REVIEW_TITLE_MAX . '" value="' . h($rv['title'] ?? '') . '" style="' . $inp . '">'
         . '<p style="margin:10px 0 4px;font-weight:700">本文（' . MIND_REVIEW_BODY_MIN . '〜' . MIND_REVIEW_BODY_MAX . '字）</p>'
         . '<textarea name="body" required minlength="' . MIND_REVIEW_BODY_MIN . '" maxlength="' . MIND_REVIEW_BODY_MAX . '" rows="6" style="' . $inp . '">' . h($rv['body'] ?? '') . '</textarea>'
-        . '<p style="margin:10px 0 4px;font-weight:700">表示名（' . MIND_REVIEW_NICK_MAX . '字まで・空なら「応援者 ' . h(mind_supporter_no((int)$r['id'])) . '」）</p>'
+        . '<p style="margin:10px 0 4px;font-weight:700">表示名（' . MIND_REVIEW_NICK_MAX . '字まで・空なら「' . h(mind_owner_tag((int)$r['id'])) . '」）</p>'
         . '<input type="text" name="nickname" maxlength="' . MIND_REVIEW_NICK_MAX . '" value="' . h($rv['nickname'] ?? '') . '" style="' . $inp . '">'
         . '<p style="margin:12px 0 0"><button class="btn" type="submit">' . ($rv ? '書き直して送る' : '評価を送る') . '</button></p>'
         . '<p class="src" style="margin:8px 0 0">いま読んでいる版（' . h($v['label']) . '）への評価として記録します。</p>'

@@ -11,13 +11,13 @@
   3. 確かめる（下の check の名前のとおり）
   4. 起こしたプロセスを PID で止める
 """
-import concurrent.futures, datetime, glob, hashlib, http.client, json, os, re, secrets, shutil, sqlite3, subprocess, sys, tempfile, time
+import base64, concurrent.futures, datetime, glob, hashlib, http.client, json, os, re, secrets, shutil, sqlite3, subprocess, sys, tempfile, time
 import email, email.header, email.policy, struct
 import urllib.parse
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-OUT = REPO / "outputs"
+OUT = Path(os.environ.get("MIND_TEST_OUT") or REPO / "outputs")   # 並べて動かすときは置き場所とポートの始まりを分ける
 TR = OUT / "testroot"
 TD = OUT / "test"
 SHOTS = OUT / "shots"
@@ -45,7 +45,7 @@ def check(name, ok, extra=""):
 def free_ports(n):
     used = subprocess.run(["ss", "-ltn"], capture_output=True, text=True).stdout
     out = []
-    for p in range(18300, 18500):   # 試験の間だけ使う一時のポート（18300 番台が埋まっていたら 18400 番台）
+    for p in range(int(os.environ.get("MIND_TEST_PORT", "18300")), 18500):   # 試験の間だけ使う一時のポート（18300 番台が埋まっていたら 18400 番台）
         if f":{p} " not in used:
             out.append(p)
             if len(out) == n:
@@ -158,7 +158,7 @@ orig_img = (DATA / "books" / SLUG / "0.1" / "images" / "cover.jpg").read_bytes()
 
 # ---------------------------------------------------------------- サーバーを起こす
 procs.append(subprocess.Popen([PY, str(REPO / "tests/fake_stripe.py"), str(SP), KV_KEY], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True))
-PHP_ARGS = ["php", "-d", f"sendmail_path=tee -a {MAIL} >/dev/null", "-d", "display_errors=0", "-d", f"error_log={TD / 'php_error.log'}"]
+PHP_ARGS = ["php", "-d", f"sendmail_path=tee -a {MAIL} >/dev/null", "-d", "display_errors=0", "-d", "opcache.enable=0", "-d", f"error_log={TD / 'php_error.log'}"]
 procs.append(subprocess.Popen(PHP_ARGS + ["-S", f"127.0.0.1:{PP}", "-t", str(TR), str(REPO / "tests/router.php")],
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True))
 print(f"偽の Stripe :{SP}（PID {procs[0].pid}）・php -S :{PP}（PID {procs[1].pid}）")
@@ -422,7 +422,7 @@ try:
     # ---------------------------------------------------------------- 購入
     st, _, h = get(f"/mind/buy/{SLUG}", cookie)
     check("購入の画面: 招待の人の情報が入っている", st == 200 and f'value="{NM}"' in h and f'value="{CO}"' in h and f'value="{EM}"' in h)
-    check("購入の画面: 購入するとできること（ずっと読める・EPUB・MCP・証明書・評価）", all(w in h for w in ["購入（応援）すると、できること", "ずっと読める", "電子書籍のアプリで読める（EPUB）", "AI と一緒に読める（MCP）", "応援証明書がもらえる", "星とレビューを書ける"]))
+    check("購入の画面: 購入するとできること（ずっと読める・EPUB・MCP・証明書・評価）", all(w in h for w in ["購入（応援）すると、できること", "ずっと読める", "電子書籍のアプリで読める（EPUB）", "AI と一緒に読める（MCP）", "限定100冊・番号の付いた所有証明書", "星とレビューを書ける"]))
     check("購入の画面: 価格（税込）・返品の文・特商法のリンク", "3,000円" in h and "税込" in h and "デジタルの中身のため、購入後の返品はできません。" in h
           and 'href="https://www.exdirect.net/info"' in h)
     check("購入の画面は noindex", "noindex" in h)
@@ -497,21 +497,21 @@ try:
     check("形の違う session_id では作られない", st == 402)
     check("ここまでの購入は2件だけ", q1("SELECT COUNT(*) FROM purchases") == 2)
 
-    # ---------------------------------------------------------------- 応援証明書・何口でも・何回でも
+    # ---------------------------------------------------------------- デジタル所有証明書・何口でも・何回でも
     c1 = db().execute("SELECT * FROM purchases WHERE session_id=?", (sid1,)).fetchone()
     check("購入の記録に口数・版・証明書の番号・証明書の名前", c1 is not None and c1["qty"] == 1 and c1["version"] == "0.1" and c1["version_label"] == "下書き 0.1版"
           and re.fullmatch(r"[a-f0-9]{32}", c1["cert_token"] or "") is not None and c1["cert_name"] == NM)
     ct1 = c1["cert_token"] if c1 else ""
     st, _, h = get(f"/mind/buy/{SLUG}/done?session_id={sid1}")
-    check("購入のあとの画面に応援証明書（画像・番号 No.0001）", f"/mind/cert/{ct1}.png" in h and "No.0001" in h)
+    check("購入のあとの画面にデジタル所有証明書（画像・番号 No.001）", f"/mind/cert/{ct1}.png" in h and "No.001（限定100冊）" in h)
     st, hd, png = req("GET", f"/mind/cert/{ct1}.png")
     wh = struct.unpack(">II", png[16:24]) if png[:8] == b"\x89PNG\r\n\x1a\n" else (0, 0)
     (TD / "cert1.png").write_bytes(png)
     check("証明書の画像は PNG 1200×630", st == 200 and (hget(hd, "Content-Type") or [""])[0].startswith("image/png") and wh == (1200, 630), f"HTTP {st} {wh}")
-    check("証明書の画像は一度作ったら取っておく", (TR / "mind" / "data" / "certs" / f"{ct1}.png").exists())
+    check("証明書の画像は一度作ったら取っておく", (TR / "mind" / "data" / "certs" / f"{ct1}-own-1.png").exists())
     st, _, h = get(f"/mind/cert/{ct1}")
-    check("証明書のページ: OGP の大きい画像・noindex・番号・名前・版", st == 200 and f'og:image" content="{ORIGIN}/mind/cert/{ct1}.png"' in h and "summary_large_image" in h
-          and "noindex" in h and "No.0001" in h and NM in h and "下書き 0.1版" in h, f"HTTP {st}")
+    check("証明書のページ: OGP の大きい画像・noindex・番号・名前・版", st == 200 and f'og:image" content="{ORIGIN}/mind/cert/{ct1}/1.png"' in h and "summary_large_image" in h
+          and "noindex" in h and "No.001" in h and "限定100冊" in h and "株式や、お金を受け取る権利もありません" in h and "NFT" not in h and NM in h and "下書き 0.1版" in h, f"HTTP {st}")
     check("証明書のページに会社名・メールは出ない", CO not in h and EM not in h)
     check("証明書のページ: X で共有・コピー（【システム名】と URL）", "x.com/intent/post" in h and "【X-Direct Kurage Mind】" in h and "文とリンクをコピー" in h)
     st, _, _ = req("GET", "/mind/cert/" + "0" * 32)
@@ -519,7 +519,7 @@ try:
     check("購入メールに証明書の URL", f"{ORIGIN}/mind/cert/{ct1}" in (mails()[0].get_payload(decode=True).decode("utf-8") if mails() else ""))
     pcookie = f"mind_k_ai_kiban={pur}"
     st, _, h = get(f"/mind/buy/{SLUG}", pcookie)
-    check("買った人の購入画面: これまでの応援と番号・もう一度応援する", st == 200 and "これまでの応援" in h and "No.0001" in h and "もう一度、この本を応援する" in h and f"/mind/cert/{ct1}" in h)
+    check("買った人の購入画面: これまでの応援と番号・もう一度応援する", st == 200 and "これまでの応援" in h and "所有者 No.001" in h and "もう一度、この本を応援する" in h and f"/mind/cert/{ct1}" in h)
     n_log = len(stripe_log())
     for bad in ("0", "101", "x"):
         st, _, b = req("POST", f"/mind/buy/{SLUG}", body={"name": NM, "company": CO, "email": EM, "qty": bad}, headers={"Cookie": pcookie})
@@ -535,22 +535,22 @@ try:
     c4 = db().execute("SELECT * FROM purchases WHERE session_id=?", (sid4,)).fetchone()
     check("2回目: 読む権利は増えず同じリンク・9,000円・3口", st == 200 and pur in h and c4 is not None and c4["reader_id"] == prow["id"] and c4["amount"] == 9000 and c4["qty"] == 3
           and q1("SELECT COUNT(*) FROM readers WHERE kind='purchase' AND email=?", EM) == 1, f"HTTP {st}")
-    check("2回目: 応援者の番号は No.0001 のまま・証明書は別の番号", "No.0001" in h and c4 is not None and c4["cert_token"] != ct1 and f"/mind/cert/{c4['cert_token']}.png" in h)
+    check("2回目: 3口なので番号は No.003〜No.005・証明書は別の番号", "No.003〜No.005（限定100冊）" in h and c4 is not None and c4["cert_token"] != ct1 and f"/mind/cert/{c4['cert_token']}.png" in h)
     st, _, h = get(f"/mind/cert/{c4['cert_token']}")
-    check("2回目の証明書: 3口・この時点の合計 4口・証明書の名前", "3口（この時点の合計 4口）" in h and "応援 ニックネーム" in h)
+    check("2回目の証明書: 1冊に1枚（3枚）・証明書の名前", all(f"/mind/cert/{c4['cert_token']}/{n}.png" in h for n in (3, 4, 5)) and "応援 ニックネーム" in h)
     st, _, h = get(f"/mind/cert/{ct1}")
-    check("1回目の証明書は変わらない（1口・合計 1口）", "1口（この時点の合計 1口）" in h)
+    check("1回目の証明書は変わらない（No.001 だけ）", "No.001" in h and "No.003" not in h)
     check("証明書のページに完全版の価格は出さない（売り出すまで）", "完全版の価格" not in h and "99,000" not in h)
     st, _, h = get(f"/mind/buy/{SLUG}", pcookie)
     check("購入画面にも完全版の価格は出さない", "完全版の価格" not in h and "99,000" not in h)
     body4 = mails()[-1].get_payload(decode=True).decode("utf-8") if len(mails()) > n_mail else ""
     check("2回目のメール: 読むリンクは同じ・新しい証明書の URL", len(mails()) == n_mail + 1 and "読むリンクは、これまでと同じです" in body4 and c4["cert_token"] in body4)
     rk = db().execute("SELECT id FROM readers WHERE email='rokuro@example.invalid'").fetchone()
-    check("2人目に応援した人は No.0002", st == 200 and rk is not None and re.search(r"No\.0002", get(f"/mind/cert/{q1('SELECT cert_token FROM purchases WHERE session_id=?', sid2)}")[2]) is not None)
+    check("2人目に応援した人は No.002", st == 200 and rk is not None and re.search(r"No\.002", get(f"/mind/cert/{q1('SELECT cert_token FROM purchases WHERE session_id=?', sid2)}")[2]) is not None)
     (TD / "cert4.png").write_bytes(req("GET", f"/mind/cert/{c4['cert_token']}.png")[2])
     shot("cert", f"/mind/cert/{ct1}")
     st, _, h = get(read_url(SLUG, pur))
-    check("読むページの上に「応援者 No.0001」と、もう一口", "応援者 No.0001" in h and "もう一口応援する" in h)
+    check("読むページの上に「所有者 No.001」と、もう一口", "所有者 No.001" in h and "もう一口応援する" in h)
 
     st, _, h = get(read_url(SLUG, pur))
     pur_id = prow["id"] if prow else 0
@@ -607,7 +607,7 @@ try:
     api({"action": "mcp", "token": itok, "on": True})   # 1.0 のあとは下書きが読めないので使えないことを、あとで確かめる
     # 招待の人にも、管理で印を付ければ EPUB（下書きのあいだ）
     st, _, h = get(read_url(SLUG, itok))
-    check("購入のメリット: 招待の人の読むページに「購入（応援）すると、できること」", 'id="merit"' in h and "電子書籍のアプリで読める（EPUB）" in h and "AI と一緒に読める（MCP）" in h and "応援証明書がもらえる" in h)
+    check("購入のメリット: 招待の人の読むページに「購入（応援）すると、できること」", 'id="merit"' in h and "電子書籍のアプリで読める（EPUB）" in h and "AI と一緒に読める（MCP）" in h and "限定100冊・番号の付いた所有証明書" in h)
     check("EPUB: 招待の人には、印が無ければボタンを出さない・403", "/mind/epub/" not in h and req("GET", f"/mind/epub/{SLUG}?k={itok}")[0] == 403)
     st, j = api({"action": "epub", "token": itok, "on": True})
     check("EPUB: API で招待の人に許す", st == 200 and j.get("ok") and j.get("epub_ok") is True and (j.get("epub_url") or "").endswith(f"/mind/epub/{SLUG}?k={itok}"), str(j)[:120])
@@ -1043,8 +1043,8 @@ try:
     st, hd, h = get("/mind/help")
     check("ご利用案内: 200・noindex なし・canonical・FAQ の構造化データ", st == 200 and "noindex" not in h and f'rel="canonical" href="{ORIGIN}/mind/help"' in h
           and '"@type":"FAQPage"' in h and not any("noindex" in v for v in hget(hd, "X-Robots-Tag")), f"HTTP {st}")
-    check("ご利用案内: 購入するとできること（EPUB・MCP・証明書）と証明書の節", 'id="merit"' in h and 'id="cert"' in h and 'id="epub"' in h and "応援者の番号" in h)
-    check("ご利用案内: 応援（購入）・応援証明書・AI と一緒に読む（MCP）・評価・ChatGPT/Claude", all(w in h for w in ["応援（購入）の流れ", "応援証明書", "AI と一緒に読む（MCP）", "星とレビューで評価する", "ChatGPT", "Claude"]))
+    check("ご利用案内: 購入するとできること（EPUB・MCP・証明書）と証明書の節", 'id="merit"' in h and 'id="cert"' in h and 'id="epub"' in h and "No.001／100" in h and "限定100冊とは何ですか" in h)
+    check("ご利用案内: 応援（購入）・デジタル所有証明書・AI と一緒に読む（MCP）・評価・ChatGPT/Claude", all(w in h for w in ["応援（購入）の流れ", "デジタル所有証明書", "AI と一緒に読む（MCP）", "星とレビューで評価する", "ChatGPT", "Claude"]))
     check("ご利用案内: 見出しの下に X 共有とコピー・ヘッダーのロゴ・フッター", "x.com/intent/post" in h and "紹介文とリンクをコピー" in h and 'class="logo"' in h and 'class="mf2"' in h)
     check("ご利用案内: 完全版の価格は出さない・「無料」を売りにしない", "99,000" not in h and "無料" not in h)
     st, _, h = get(f"/mind/{SLUG}")
@@ -1096,7 +1096,7 @@ try:
           and q1("SELECT status FROM reviews WHERE reader_id=?", pur_id) == "pending" and "購入した方の評価" not in h)
     req("POST", "/mind/admin", body={"csrf": acsrf, "do": "rv_approve", "id": str(rid)}, headers={"Cookie": acook})
     st, _, h = get(f"/mind/{SLUG}")
-    check("評価: 表示名が空なら「応援者 No.0001」", "応援者 No.0001" in h.split("購入した方の評価")[1] and "★★★★★" in h)
+    check("評価: 表示名が空なら「所有者 No.001」", "所有者 No.001" in h.split("購入した方の評価")[1] and "★★★★★" in h)
     req("POST", "/mind/admin", body={"csrf": acsrf, "do": "rv_hide", "id": str(rid)}, headers={"Cookie": acook})
     st, _, h = get(f"/mind/{SLUG}")
     check("評価: 載せないにすると消える", "購入した方の評価" not in h and "aggregateRating" not in h)
@@ -1202,7 +1202,7 @@ try:
           and pg is not None and pg["amount"] == 1000 and pg["qty"] == 1 and pg["payment_intent"] == f"giftcard:{g1['id']}" and q1("SELECT COUNT(*) FROM purchases") == n_pur + 1, f"HTTP {st} {loc[:80]}")
     check("ギフト券だけで購入: 残高が減る（3,300→2,300）", gc_left(code1) == 2300)
     st, _, h = get(loc[len(ORIGIN):])
-    check("ギフト券だけで購入: 完了の画面に読むリンクと応援証明書", st == 200 and f"/mind/read/{SLUG2}?k=" in h and "応援証明書" in h, f"HTTP {st}")
+    check("ギフト券だけで購入: 完了の画面に読むリンクとデジタル所有証明書", st == 200 and f"/mind/read/{SLUG2}?k=" in h and "デジタル所有証明書" in h, f"HTTP {st}")
     check("ギフト券だけで購入: 購入メールが1通", len(mails()) == n_mail + 1 and mails()[-1]["To"] == "ukeru@example.invalid")
     st, _, h = get(f"/mind/giftcard/{code1}")
     check("残高のページ: 使った記録が出る", "残高 2,300円" in h and "試験の別の本" in h and "1,000円" in h)
@@ -1310,6 +1310,126 @@ try:
     shot("giftcard-balance", f"/mind/giftcard/{code1}")
     shot("giftcard-done", f"/mind/giftcard/done?session_id={gsid}")
     shot("buy-giftcard", f"/mind/buy/{SLUG2}", cookie_tok=("mind_gc", code1))
+
+
+    # ---------------------------------------------------------------- 限定100冊（inc/edition.php・2026-12-29）
+    def copies(slug):
+        return [x["no"] for x in db().execute("SELECT no FROM copies WHERE book_slug=? ORDER BY no", (slug,)).fetchall()]
+    def sold(slug):
+        return q1("SELECT COALESCE(SUM(qty),0) FROM purchases WHERE book_slug=?", slug)
+    def buy(qty, email, slug=SLUG2):
+        st, hd, b = req("POST", f"/mind/buy/{slug}", body={"name": "限定 買子", "company": "", "email": email, "qty": str(qty)})
+        loc = (hget(hd, "Location") or [""])[0]
+        return (loc.rsplit("/", 1)[-1] if "/pay/" in loc else ""), b.decode()
+    def done(sid, slug=SLUG2):
+        return get(f"/mind/buy/{slug}/done?session_id={sid}")
+    def late(sid):   # 押さえの時間が過ぎたことにする
+        with db() as c:
+            c.execute("UPDATE edition_holds SET expires_at=1 WHERE session_id=?", (sid,))
+    check("限定: ここまでの購入に、本ごとに 1 からの続き番号（重なり・抜けなし）", all(copies(s) == list(range(1, sold(s) + 1)) for s in (SLUG, SLUG2)) and sold(SLUG2) > 0, f"{sold(SLUG)}冊・{sold(SLUG2)}冊")
+    st, _, h = get(f"/mind/{SLUG2}")
+    check("限定: 紹介ページに「限定100冊」・残りの冊数は出さない", 'class="mlimit ed">限定100冊</span>' in h)
+
+    # 同時に払っても番号が重ならない
+    sids = [buy(1, f"douji{i}@example.invalid")[0] for i in range(6)]
+    check("限定: 決済の画面は30分ほどで閉じる・押さえが残る", all(sids) and q1("SELECT COUNT(*) FROM edition_holds WHERE session_id IN (%s)" % ",".join("?" * 6), *sids) == 6
+          and 1800 <= int(stripe_log()[-1]["form"]["expires_at"]) - time.time() <= 1870)
+    for x in sids:
+        stripe_paid(x)
+    stop(procs[1]); wsrv = php_server(workers=4)
+    with concurrent.futures.ThreadPoolExecutor(8) as ex:
+        rs = list(ex.map(done, sids + sids))
+    stop(wsrv); procs[1] = php_server()
+    check("限定: 6人が同時に払っても（完了の画面を2回ずつ開いても）番号は続き・重ならない・押さえは外れる", all(x[0] == 200 for x in rs) and copies(SLUG2) == list(range(1, sold(SLUG2) + 1))
+          and q1("SELECT COUNT(*) FROM edition_holds WHERE session_id IN (%s)" % ",".join("?" * 6), *sids) == 0, f"{sold(SLUG2)}冊")
+
+    # 前からあった購入に、買った順の番号を付け直しても同じになる
+    was = [tuple(x) for x in db().execute("SELECT book_slug,no,purchase_id,reader_id FROM copies ORDER BY book_slug,no").fetchall()]
+    with db() as c:
+        c.execute("DELETE FROM copies")
+    get("/mind/")
+    check("限定: この機能より前の購入にも、買った順に番号が付く", [tuple(x) for x in db().execute("SELECT book_slug,no,purchase_id,reader_id FROM copies ORDER BY book_slug,no").fetchall()] == was and len(was) > 10)
+
+    # 残り2冊まで売る
+    with db() as c:
+        c.execute("DELETE FROM edition_holds")   # ここまでの試験で開いたままの決済の押さえ
+    n = 98 - sold(SLUG2)
+    s98, _ = buy(n, "matome@example.invalid"); stripe_paid(s98); st, _, h = done(s98)
+    check("限定: まとめて買った人に冊数分の番号", st == 200 and f"No.{98 - n + 1:03d}〜No.098（限定100冊）" in h and copies(SLUG2) == list(range(1, 99)), f"HTTP {st}")
+    tk = q1("SELECT cert_token FROM purchases WHERE session_id=?", s98)
+    st, _, h = get(f"/mind/cert/{tk}/98")
+    check("限定: 1冊だけの証明書のページ", st == 200 and f"/mind/cert/{tk}/98.png" in h and f"/mind/cert/{tk}/97.png" not in h and "No.098" in h)
+    png = req("GET", f"/mind/cert/{tk}/98.png")[2]
+    check("限定: 1冊だけの証明書の画像", png[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II", png[16:24]) == (1200, 630) and png != req("GET", f"/mind/cert/{tk}/97.png")[2])
+    check("限定: 自分の購入に無い番号の証明書は 404", req("GET", f"/mind/cert/{tk}/1")[0] == 404 and req("GET", f"/mind/cert/{tk}/1.png")[0] == 404)
+    st, _, h = get(f"/mind/{SLUG2}")
+    check("限定: 残りが少なくなったら残りの冊数を出す", "限定100冊・残り2冊" in h)
+    n_log = len(stripe_log())
+    sx, b = buy(3, "oosugi@example.invalid")
+    check("限定: 残りより多い口数は Stripe を呼ばない", sx == "" and "残りは2冊です" in b and len(stripe_log()) == n_log)
+
+    # 決済中の人の分を押さえる
+    sa, _ = buy(2, "a-san@example.invalid")
+    n_log = len([x for x in stripe_log() if x["method"] == "POST" and x["path"] == "/v1/checkout/sessions"])
+    sb, b = buy(1, "b-san@example.invalid")
+    check("限定: 残りを全部押さえている人がいる間は、ほかの人の決済の画面を開かない", sa != "" and sb == "" and "お支払いの手続き中" in b
+          and len([x for x in stripe_log() if x["method"] == "POST" and x["path"] == "/v1/checkout/sessions"]) == n_log)
+    code_l = gc_make(5000)
+    st, _, b = gc_buy(code_l, 1, "b-san@example.invalid")
+    check("限定: ギフト券でも同じ・残高は減らない", st == 200 and "お支払いの手続き中" in b.decode() and gc_left(code_l) == 5000, f"HTTP {st}")
+    sa2, _ = buy(1, "a-san@example.invalid")
+    check("限定: 同じ人がやり直すと、前の画面を閉じて新しく開ける", sa2 not in ("", sa) and q1("SELECT COUNT(*) FROM edition_holds WHERE session_id=?", sa) == 0
+          and json.loads(req("GET", f"/v1/checkout/sessions/{sa}", headers={"Authorization": f"Bearer {KV_KEY}"}, port=SP)[2])["status"] == "expired")
+    sb, _ = buy(1, "b-san@example.invalid")
+    stripe_paid(sb); late(sb)   # b さんは払ったが、完了の画面に戻ってこなかった
+    sc, b = buy(1, "c-san@example.invalid")
+    check("限定: 払って戻ってこなかった人の分は、購入として記録してから数える", sb != "" and sc == "" and q1("SELECT COUNT(*) FROM purchases WHERE session_id=?", sb) == 1 and copies(SLUG2) == list(range(1, 100)))
+    late(sa2); req("POST", f"/_ctl/expire/{sa2}", body="", port=SP)
+    sc, _ = buy(1, "c-san@example.invalid")
+    check("限定: 払わずに閉じた人の分は、ほかの人が買える", sc != "")
+
+    # AI の口（JPYC）: 送金の前に止まる・送れる
+    with open(TR / "mind" / "config.php", "a", encoding="utf-8") as fp:
+        fp.write(f"define('MIND_X402_FACILITATOR', 'http://127.0.0.1:{SP}/fac');\ndefine('MIND_X402_TOKEN', 'fac-test-0123456789-0123456789');\ndefine('MIND_X402_PAY_TO', '0x{'ab' * 20}');\n")
+    def x402(email, nonce, yen=1000):
+        a = {"from": "0x" + "cd" * 20, "to": "0x" + "ab" * 20, "value": str(yen) + "0" * 18, "nonce": "0x" + nonce * 32, "validAfter": "0", "validBefore": "9999999999"}
+        pay = base64.b64encode(json.dumps({"x402Version": 2, "payload": {"authorization": a, "signature": "0x00"}}).encode()).decode()
+        st, _, b = req("POST", f"/mind/x402/{SLUG2}", body=json.dumps({"name": "機械 買男", "email": email, "qty": 1}), headers={"Content-Type": "application/json", "PAYMENT-SIGNATURE": pay})
+        return st, json.loads(b)
+    fac = lambda: len([x for x in stripe_log() if x["path"] == "/fac/settle"])
+    st, j = x402("ai@example.invalid", "11")
+    check("限定: JPYC の口も、残りが押さえられている間は送金しない", st == 409 and "お支払いの手続き中" in j["error"] and fac() == 0, f"HTTP {st} {str(j)[:120]}")
+    late(sc); req("POST", f"/_ctl/expire/{sc}", body="", port=SP)
+    st, j = x402("ai@example.invalid", "22")
+    check("限定: JPYC で最後の1冊（No.100）", st == 200 and j.get("ok") is True and fac() == 1 and copies(SLUG2) == list(range(1, 101)) and q1("SELECT COUNT(*) FROM edition_holds WHERE book_slug=?", SLUG2) == 0, f"HTTP {st} {str(j)[:160]}")
+    st, _, h = get(j["certificate_url"][len(ORIGIN):]) if j.get("certificate_url") else (0, "", "")
+    check("限定: JPYC の購入にも番号の付いた証明書", st == 200 and "No.100" in h)
+
+    # 完売
+    price = q1("SELECT price_yen FROM books WHERE slug=?", SLUG2)
+    st, _, h = get(f"/mind/{SLUG2}")
+    check("限定: 完売したら紹介ページは完売・購入ボタンなし・SoldOut", st == 200 and "限定100冊・完売" in h and f'href="/mind/buy/{SLUG2}"' not in h and "schema.org/SoldOut" in h and "応援して購入していただくことが" not in h)
+    st, _, h = get(f"/mind/buy/{SLUG2}")
+    check("限定: 完売したら購入の画面にフォームを出さない", st == 200 and 'name="qty"' not in h and "すべて売り切れました" in h)
+    n_log = len(stripe_log())
+    sx, b = buy(1, "osoi@example.invalid")
+    st, j = x402("osoi@example.invalid", "33")
+    check("限定: 完売したらカードも JPYC も受けない（価格も上がらない）", sx == "" and st == 400 and len(stripe_log()) == n_log and q1("SELECT price_yen FROM books WHERE slug=?", SLUG2) == price, f"HTTP {st}")
+    check("限定: 完売した本の JPYC の条件は 410", req("GET", f"/mind/x402/{SLUG2}")[0] == 410)
+    rt = db().execute("SELECT r.token FROM readers r JOIN purchases p ON p.reader_id=r.id WHERE p.session_id=?", (sb,)).fetchone()[0]
+    st, _, h = get(read_url(SLUG2, rt))
+    check("限定: 完売しても、買った人は読める", st == 200 and "所有者 No.099" in h, f"HTTP {st}")
+    shot("own-cert", f"/mind/cert/{ct1}")
+    shot("own-soldout", f"/mind/{SLUG2}")
+    shot("own-book", f"/mind/{SLUG}")
+    shot("own-help", "/mind/help")
+
+    # 上限なしの店（MIND_EDITION=0）は、前の応援証明書のまま
+    cf = TR / "mind" / "config.php"; keep = cf.read_text(encoding="utf-8")
+    cf.write_text(keep + "define('MIND_EDITION', 0);\n", encoding="utf-8")
+    st, _, h = get(f"/mind/cert/{ct1}"); h2 = get(f"/mind/{SLUG2}")[2]; h3 = get("/mind/help")[2]
+    check("上限なしの店: 応援証明書・限定の表示なし・買える", st == 200 and "<h1>応援証明書</h1>" in h and "応援者 No.0001" in h and "限定100冊" not in h2 + h3 and f'href="/mind/buy/{SLUG2}"' in h2 and "所有証明書" not in h2 + h3)
+    cf.write_text(keep, encoding="utf-8")
 
     # ---------------------------------------------------------------- 管理画面の一覧と IP の印
     with db() as c:
