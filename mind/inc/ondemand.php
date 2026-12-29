@@ -1,28 +1,28 @@
 <?php
 /**
- * Kurage Mind On Demand — 読みたい本の応募と、売れたときのお礼（2026-12-30 ユーザー指示）。
+ * Kurage Mind On Demand — 作って欲しい本の依頼と、売れたときのお礼（2026-12-30 ユーザー指示）。
  *
- *   /mind/ondemand                 説明・応募のフォーム・採用した題の一覧・決まり（検索に出す）
- *   /mind/ondemand/me/<鍵>         応募した人のページ（応募の状態・売れた冊数・お礼の残高・受け取り）。noindex
+ *   /mind/ondemand                 説明・依頼のフォーム・採用した題の一覧・決まり（検索に出す）
+ *   /mind/ondemand/me/<鍵>         依頼した人のページ（依頼の状態・売れた冊数・お礼の残高・受け取り）。noindex
  *
  * 決まり（2026-12-30 ユーザー決定）
- *   - 応募に費用はかからない。作るかどうかは当社が決める（採用・見送り・先の応募に合流）
- *   - 採用して出した本が売れたら、応募した人に、売れた本の税別価格の MIND_OD_PERCENT %（1口ごと）をお礼として積む
- *     （応募した本人が買った分も数える）。積むのは、その本の限定の冊数が売り切れるまで（売り切れたら購入が無いので自然に止まる）
- *   - 本には応募した人の名前を出さない（「企画: ◯◯さん」の表示はしない）。原稿も著作物も受け取らない。お礼は、本を広めてもらうことへの販売促進のお礼
- *     （同日 ユーザー「ほんとは宣伝してもらって宣伝広告費にしたいくらい」）。応募した人のページに、公開した本ごとの X に貼る文（#PR 入り）を出す。
+ *   - 依頼に費用はかからない。作るかどうかは当社が決める（採用・見送り・先の依頼に合流）
+ *   - 採用して出した本が売れたら、依頼した人に、売れた本の税別価格の MIND_OD_PERCENT %（1口ごと）をお礼として積む
+ *     （依頼した本人が買った分も数える）。積むのは、その本の限定の冊数が売り切れるまで（売り切れたら購入が無いので自然に止まる）
+ *   - 本には依頼した人の名前を出さない（「企画: ◯◯さん」の表示はしない）。原稿も著作物も受け取らない。お礼は、本を広めてもらうことへの販売促進のお礼
+ *     （同日 ユーザー「ほんとは宣伝してもらって宣伝広告費にしたいくらい」）。依頼した人のページに、公開した本ごとの X に貼る文（#PR 入り）を出す。
  *     宣伝をしなかった人にも、売れればお礼は積む（宣伝したかを確かめる手間を作らない）
  *   - 受け取りは、ギフト券ならいつでも（残高の全額を1枚に）。銀行振込は残高が MIND_OD_BANK_MIN 円以上のとき
  *     （申し込み → 月末にしめて翌月に払う。振込先は払う前にメールで聞く。払ったら管理画面で「払った」にする）
  *   - 価格・値上げは、ほかの本と同じ仕組みのまま（この部品では価格に触らない）。決まりの文は「売れると価格が上がる場合があります」
  *     （同日 ユーザー「全体上げるとは限らない。状況見て設定変える」。「売れると価格が上がります」と言い切らない）
- *   - On Demand の本が、紹介パートナー（現金を選べる審査済みの人）の紹介リンクから売れたときは、応募した人と紹介した人で分け合う
+ *   - On Demand の本が、紹介パートナー（現金を選べる審査済みの人）の紹介リンクから売れたときは、依頼した人と紹介した人で分け合う
  *     （2026-12-30 ユーザー「25%づつにしようか」→「それでいいよ」）。紹介した人の現金は税別価格の MIND_OD_REF_PERCENT %（1口分・inc/referral.php）、
- *     応募した人のお礼は、5割からその額を引いた残り。合計は5割のまま。パートナーでない人の紹介（お礼は本）のときは、応募した人は5割のまま
+ *     依頼した人のお礼は、5割からその額を引いた残り。合計は5割のまま。パートナーでない人の紹介（お礼は本）のときは、依頼した人は5割のまま
  *
  * 表
- *   od_people    応募した人（メール1つに1行・ページの鍵）
- *   od_requests  応募（new 受付／accepted 制作中／published 公開／declined 見送り／merged 先の応募に合流）
+ *   od_people    依頼した人（メール1つに1行・ページの鍵）
+ *   od_requests  依頼（new 受付／accepted 制作中／published 公開／declined 見送り／merged 先の依頼に合流）
  *   od_credits   お礼（購入1件に1行・purchases.session_id で重ねない）
  *   od_payouts   受け取り（gift＝ギフト券・bank＝銀行振込。requested／paid／cancelled）
  */
@@ -32,12 +32,12 @@ if (!defined('MIND_OD_ON')) { define('MIND_OD_ON', true); }                     
 if (!defined('MIND_OD_NAME')) { define('MIND_OD_NAME', 'Kurage Mind On Demand'); }
 if (!defined('MIND_OD_CATCH')) { define('MIND_OD_CATCH', 'みんなで作る電子書籍、みんなで稼ぐ電子書籍。'); }
 if (!defined('MIND_OD_PERCENT')) { define('MIND_OD_PERCENT', 50); }                 // お礼の率（売れた本の1口の税別価格に対して）
-if (!defined('MIND_OD_REF_PERCENT')) { define('MIND_OD_REF_PERCENT', 25); }         // 紹介パートナーの紹介リンクから売れたときの、紹介した人の現金の率（応募した人の分から同じ額を引く）
+if (!defined('MIND_OD_REF_PERCENT')) { define('MIND_OD_REF_PERCENT', 25); }         // 紹介パートナーの紹介リンクから売れたときの、紹介した人の現金の率（依頼した人の分から同じ額を引く）
 if (!defined('MIND_OD_BANK_MIN')) { define('MIND_OD_BANK_MIN', 5000); }             // 銀行振込で受け取れる残高の下限
 if (!defined('MIND_OD_EXAMPLE_PRICE')) { define('MIND_OD_EXAMPLE_PRICE', 1100); }   // 説明に出す例の価格（税込）
 
-const MIND_OD_STATUS = ['new' => '受付', 'accepted' => '制作中', 'published' => '公開', 'declined' => '見送り', 'merged' => '先の応募に合流'];
-const MIND_OD_DAY_MAX = 5;   // 同じ IP・同じメールからの応募は1日にここまで
+const MIND_OD_STATUS = ['new' => '受付', 'accepted' => '制作中', 'published' => '公開', 'declined' => '見送り', 'merged' => '先の依頼に合流'];
+const MIND_OD_DAY_MAX = 5;   // 同じ IP・同じメールからの依頼は1日にここまで
 
 function mind_od_tables(): void
 {
@@ -52,11 +52,11 @@ function mind_od_tables(): void
     CREATE TABLE IF NOT EXISTS od_requests (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       email TEXT NOT NULL,                  -- od_people.email
-      title TEXT NOT NULL,                  -- 読みたい本（ひとことで）
+      title TEXT NOT NULL,                  -- 作って欲しい本（ひとことで）
       detail TEXT NOT NULL DEFAULT '',      -- 知りたいこと・だれ向けか
       status TEXT NOT NULL DEFAULT 'new',
       book_slug TEXT NOT NULL DEFAULT '',   -- 公開した本
-      reply TEXT NOT NULL DEFAULT '',       -- 応募した人への一言（見送りの理由など）
+      reply TEXT NOT NULL DEFAULT '',       -- 依頼した人への一言（見送りの理由など）
       ip TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL,
       decided_at TEXT
@@ -102,7 +102,7 @@ function mind_od_yen(int $unitIncl, int $qty = 1): int
     return intdiv(intdiv($unitIncl * 100 + 55, 110) * MIND_OD_PERCENT, 100) * max(1, $qty);
 }
 
-/** その本を応募した人の応募（公開にした応募のうち、いちばん先のもの）。On Demand の本でなければ null */
+/** その本を依頼した人の依頼（公開にした依頼のうち、いちばん先のもの）。On Demand の本でなければ null */
 function mind_od_request_of_book(string $slug): ?array
 {
     if (!MIND_OD_ON || $slug === '') { return null; }
@@ -154,7 +154,7 @@ function mind_od_sign(): string
 }
 
 /**
- * 購入を記録したあとに呼ぶ（lib.php の mind_purchase_record）。On Demand の本なら、応募した人にお礼を積んでメールで知らせる。
+ * 購入を記録したあとに呼ぶ（lib.php の mind_purchase_record）。On Demand の本なら、依頼した人にお礼を積んでメールで知らせる。
  * $p は purchases の行。戻り値は作った od_credits の行か null
  */
 function mind_od_credit(array $p): ?array
@@ -184,17 +184,17 @@ function mind_od_credit(array $p): ?array
         $b = mind_book((string)$p['book_slug']);
         $bal = mind_od_balance((string)$q['email']);
         $body = h2t((string)$person['name']) . " 様\n\n"
-            . "ご応募いただいた本『" . ($b['title'] ?? $p['book_slug']) . "』が、" . $qty . "冊 購入されました。\n"
+            . "ご依頼いただいた本『" . ($b['title'] ?? $p['book_slug']) . "』が、" . $qty . "冊 購入されました。\n"
             . ($refYen > 0 ? "紹介パートナーの紹介リンクからの購入のため、お礼は紹介した方と分け合います。\n" : '')
             . "お礼として " . number_format($yen) . "円 を積みました。いまの残高は " . number_format($bal['left']) . "円 です。\n\n"
             . "残高と受け取りは、あなたのページでご覧いただけます。\n" . mind_od_me_url($person) . "\n\n" . mind_od_sign();
-        $ok = mind_send_mail((string)$q['email'], '【' . MIND_OD_NAME . '】ご応募の本が購入されました', $body, MIND_NAME, MIND_MAIL_FROM, MIND_MAIL_BCC);
+        $ok = mind_send_mail((string)$q['email'], '【' . MIND_OD_NAME . '】ご依頼の本が購入されました', $body, MIND_NAME, MIND_MAIL_FROM, MIND_MAIL_BCC);
         mind_db()->prepare('UPDATE od_credits SET mail_ok=? WHERE id=?')->execute([$ok ? 1 : 0, (int)$c['id']]);
     }
     return $c;
 }
 
-/** 応募を受け付ける。戻り値 ['ok'=>bool,'err'=>string,'person'=>?array,'request'=>?array] */
+/** 依頼を受け付ける。戻り値 ['ok'=>bool,'err'=>string,'person'=>?array,'request'=>?array] */
 function mind_od_submit(array $f, string $ip): array
 {
     mind_od_tables();
@@ -202,16 +202,16 @@ function mind_od_submit(array $f, string $ip): array
     $email = strtolower(trim((string)($f['email'] ?? '')));
     $title = trim(preg_replace('/\s+/u', ' ', (string)($f['title'] ?? '')));
     $detail = trim(str_replace("\r", '', (string)($f['detail'] ?? '')));
-    if ($title === '' || mb_strlen($title) > 80) { return ['ok' => false, 'err' => '読みたい本を、ひとことで入れてください（80字まで）。']; }
+    if ($title === '' || mb_strlen($title) > 80) { return ['ok' => false, 'err' => '作って欲しい本を、ひとことで入れてください（80字まで）。']; }
     if (mb_strlen($detail) > 1000) { return ['ok' => false, 'err' => '知りたいことは1000字までにしてください。']; }
     if ($name === '' || mb_strlen($name) > 80) { return ['ok' => false, 'err' => 'お名前を入れてください（80字まで）。']; }
     if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 200) { return ['ok' => false, 'err' => 'メールアドレスを正しく入れてください。']; }
-    if (empty($f['agree'])) { return ['ok' => false, 'err' => '応募の決まりをお読みのうえ、同意の欄に印を付けてください。']; }
+    if (empty($f['agree'])) { return ['ok' => false, 'err' => '依頼の決まりをお読みのうえ、同意の欄に印を付けてください。']; }
     $db = mind_db();
     $since = date('Y-m-d H:i:s', time() - 86400);
     $st = $db->prepare('SELECT COUNT(*) FROM od_requests WHERE created_at>=? AND (ip=? OR email=?)');
     $st->execute([$since, $ip, $email]);
-    if ((int)$st->fetchColumn() >= MIND_OD_DAY_MAX) { return ['ok' => false, 'err' => 'ご応募が続いたため、いまは受け付けられません。時間をおいてお試しください。']; }
+    if ((int)$st->fetchColumn() >= MIND_OD_DAY_MAX) { return ['ok' => false, 'err' => 'ご依頼が続いたため、いまは受け付けられません。時間をおいてお試しください。']; }
     $person = mind_od_person($email);
     if (!$person) {
         $db->prepare('INSERT OR IGNORE INTO od_people (email,token,name,created_at) VALUES (?,?,?,?)')->execute([$email, mind_new_token(), $name, mind_now()]);
@@ -222,17 +222,17 @@ function mind_od_submit(array $f, string $ip): array
     $st->execute([(int)$db->lastInsertId()]);
     $q = $st->fetch();
     $body = h2t((string)$person['name']) . " 様\n\n"
-        . MIND_OD_NAME . " にご応募いただき、ありがとうございます。次の内容で受け付けました。\n\n"
-        . "■ 読みたい本\n" . $title . "\n" . ($detail !== '' ? "\n■ 知りたいこと\n" . $detail . "\n" : '') . "\n"
+        . MIND_OD_NAME . " にご依頼いただき、ありがとうございます。次の内容で受け付けました。\n\n"
+        . "■ 作って欲しい本\n" . $title . "\n" . ($detail !== '' ? "\n■ 知りたいこと\n" . $detail . "\n" : '') . "\n"
         . "作るかどうかは、当社で確かめてからメールでお知らせします。採用した本が売れると、売れた本の税別価格の" . MIND_OD_PERCENT . "%をお礼としてお渡しします。\n\n"
-        . "応募の状態と、お礼の残高は、あなたのページでご覧いただけます（このページは、あなたお一人のためのものです）。\n" . mind_od_me_url($person) . "\n\n" . mind_od_sign();
-    mind_send_mail($email, '【' . MIND_OD_NAME . '】ご応募を受け付けました', $body, MIND_NAME, MIND_MAIL_FROM, MIND_MAIL_BCC);
+        . "依頼の状態と、お礼の残高は、あなたのページでご覧いただけます（このページは、あなたお一人のためのものです）。\n" . mind_od_me_url($person) . "\n\n" . mind_od_sign();
+    mind_send_mail($email, '【' . MIND_OD_NAME . '】ご依頼を受け付けました', $body, MIND_NAME, MIND_MAIL_FROM, MIND_MAIL_BCC);
     return ['ok' => true, 'err' => '', 'person' => $person, 'request' => $q];
 }
 
 /**
- * 応募の状態を変える（管理画面・道具）。published は本の slug が要る。mail が真なら応募した人に知らせる。
- * 同じ本には、公開の応募を1つだけ（お礼を2人に積まない）
+ * 依頼の状態を変える（管理画面・道具）。published は本の slug が要る。mail が真なら依頼した人に知らせる。
+ * 同じ本には、公開の依頼を1つだけ（お礼を2人に積まない）
  */
 function mind_od_set(int $id, string $status, string $slug = '', string $reply = '', bool $mail = true): array
 {
@@ -241,7 +241,7 @@ function mind_od_set(int $id, string $status, string $slug = '', string $reply =
     $st = mind_db()->prepare('SELECT * FROM od_requests WHERE id=?');
     $st->execute([$id]);
     $q = $st->fetch();
-    if (!$q) { throw new InvalidArgumentException('応募 #' . $id . ' がありません'); }
+    if (!$q) { throw new InvalidArgumentException('依頼 #' . $id . ' がありません'); }
     $slug = strtolower(trim($slug));
     $reply = trim(str_replace("\r", '', $reply));
     $b = null;
@@ -249,7 +249,7 @@ function mind_od_set(int $id, string $status, string $slug = '', string $reply =
         $b = $slug !== '' ? mind_book($slug) : null;
         if (!$b) { throw new InvalidArgumentException('公開にするには、出した本の slug が要ります（' . $slug . ' は本にありません）'); }
         $o = mind_od_request_of_book($slug);
-        if ($o && (int)$o['id'] !== $id) { throw new InvalidArgumentException('この本は、応募 #' . (int)$o['id'] . ' の本としてもう公開になっています'); }
+        if ($o && (int)$o['id'] !== $id) { throw new InvalidArgumentException('この本は、依頼 #' . (int)$o['id'] . ' の本としてもう公開になっています'); }
     } else {
         $slug = '';
     }
@@ -258,16 +258,16 @@ function mind_od_set(int $id, string $status, string $slug = '', string $reply =
     $person = mind_od_person((string)$q['email']);
     if ($mail && $person && $status !== 'new' && $status !== (string)$q['status']) {
         $line = [
-            'accepted' => "ご応募いただいた本を、作ることにしました。公開しましたら、あらためてお知らせします。",
-            'published' => "ご応募いただいた本を公開しました。\n\n『" . ($b['title'] ?? '') . "』\n" . mind_abs($slug) . "\n\nこの本が売れるたびに、税別価格の" . MIND_OD_PERCENT . "%をお礼として積みます（限定の冊数が売り切れるまで）。ご自身で購入された分も数えます。",
-            'declined' => "ご応募いただいた本は、今回は見送らせていただきます。",
-            'merged' => "ご応募いただいた本は、先にいただいた同じ題の応募と合わせて進めます（お礼は、先に応募された方にお渡しします）。",
+            'accepted' => "ご依頼いただいた本を、作ることにしました。公開しましたら、あらためてお知らせします。",
+            'published' => "ご依頼いただいた本を公開しました。\n\n『" . ($b['title'] ?? '') . "』\n" . mind_abs($slug) . "\n\nこの本が売れるたびに、税別価格の" . MIND_OD_PERCENT . "%をお礼として積みます（限定の冊数が売り切れるまで）。ご自身で購入された分も数えます。",
+            'declined' => "ご依頼いただいた本は、今回は見送らせていただきます。",
+            'merged' => "ご依頼いただいた本は、先にいただいた同じ題の依頼と合わせて進めます（お礼は、先に依頼された方にお渡しします）。",
         ][$status];
-        $body = h2t((string)$person['name']) . " 様\n\n" . MIND_OD_NAME . " にご応募いただいた件のお知らせです。\n\n■ 読みたい本\n" . (string)$q['title'] . "\n\n"
+        $body = h2t((string)$person['name']) . " 様\n\n" . MIND_OD_NAME . " にご依頼いただいた件のお知らせです。\n\n■ 作って欲しい本\n" . (string)$q['title'] . "\n\n"
             . $line . "\n" . ($reply !== '' ? "\n" . $reply . "\n" : '') . "\n"
             . ($status === 'published' ? "あなたのページに、X に貼れる紹介文（#PR 入り）を用意しました。この本を広めるときにお使いください。\n\n" : '')
             . "あなたのページ\n" . mind_od_me_url($person) . "\n\n" . mind_od_sign();
-        $mailOk = mind_send_mail((string)$q['email'], '【' . MIND_OD_NAME . '】ご応募の本について（' . MIND_OD_STATUS[$status] . '）', $body, MIND_NAME, MIND_MAIL_FROM, MIND_MAIL_BCC);
+        $mailOk = mind_send_mail((string)$q['email'], '【' . MIND_OD_NAME . '】ご依頼の本について（' . MIND_OD_STATUS[$status] . '）', $body, MIND_NAME, MIND_MAIL_FROM, MIND_MAIL_BCC);
     }
     $st->execute([$id]);
     return ['ok' => true, 'request' => $st->fetch(), 'mail' => $mailOk];
@@ -335,17 +335,17 @@ function mind_od_bank_text(): string
     return '銀行振込は、月末にしめて、翌月にお支払いします。振込先は、お支払いの前にメールでお伺いします。振込手数料は当社が負担します。';
 }
 
-/** 応募の決まり（説明のページと、応募した人のページで同じものを出す） */
+/** 依頼の決まり（説明のページと、依頼した人のページで同じものを出す） */
 function mind_od_terms(): array
 {
     $ex = (int)MIND_OD_EXAMPLE_PRICE;
     return [
-        '応募に費用はかかりません。お一人で、いくつでも応募できます。',
+        '依頼に費用はかかりません。お一人で、いくつでも依頼できます。',
         '作るかどうかは、当社が決めます。実際に動かして確かめられる題だけを本にします。実在の方についての本、ほかの方の著作物をもとにする本、医療・法律・投資の助言にあたる本は、お受けできません。',
-        '同じ題の応募が重なったときは、先に応募された方の応募として進めます。',
-        '本は ' . mind_imprint_name() . ' が書いて出版します。著作権は当社にあり、本に応募した方のお名前は出しません。',
+        '同じ題の依頼が重なったときは、先に依頼された方の依頼として進めます。',
+        '本は ' . mind_imprint_name() . ' が書いて出版します。著作権は当社にあり、本に依頼した方のお名前は出しません。',
         '本の価格は当社が決めます。売れると価格が上がる場合があります。',
-        'お礼は、売れた本の税別価格の' . MIND_OD_PERCENT . '%です（税込' . number_format($ex) . '円の本なら、1冊につき' . number_format(mind_od_yen($ex)) . '円）。応募した方がご自身で購入された分も数えます。',
+        'お礼は、売れた本の税別価格の' . MIND_OD_PERCENT . '%です（税込' . number_format($ex) . '円の本なら、1冊につき' . number_format(mind_od_yen($ex)) . '円）。依頼した方がご自身で購入された分も数えます。',
         '当社の紹介パートナーの紹介リンクから売れた分は、紹介した方と分け合うため、お礼は税別価格の' . (MIND_OD_PERCENT - MIND_OD_REF_PERCENT) . '%です。',
         'お礼を積むのは、その本の限定の冊数が売り切れるまでです。返金になった購入は数えません。',
         'お礼は、' . MIND_NAME . ' ギフト券ならいつでも受け取れます（ギフト券の有効期限は発行の日から' . (int)MIND_GC_MONTHS . 'か月）。銀行振込は、残高が' . number_format(MIND_OD_BANK_MIN) . '円以上になってから申し込めます。' . mind_od_bank_text(),
@@ -358,15 +358,15 @@ function mind_od_faq(): array
 {
     return [
         ['どんな本を頼めますか。', 'AI やソフトの使い方、仕事の進め方など、当社が実際に動かして確かめられる題です。たとえば「Claude Code で動画を編集する方法」「Skill で業務を自動で進める方法」のような本です。'],
-        ['費用はかかりますか。', '応募に費用はかかりません。本を読むときは、ほかの方と同じように購入します。'],
+        ['費用はかかりますか。', '依頼に費用はかかりません。本を読むときは、ほかの方と同じように購入します。'],
         ['お礼はいくらですか。', '売れた本の税別価格の' . MIND_OD_PERCENT . '%です。税込' . number_format((int)MIND_OD_EXAMPLE_PRICE) . '円の本なら、1冊につき' . number_format(mind_od_yen((int)MIND_OD_EXAMPLE_PRICE)) . '円です。当社の紹介パートナーの紹介リンクから売れた分は、紹介した方と分け合うため、税別価格の' . (MIND_OD_PERCENT - MIND_OD_REF_PERCENT) . '%です。'],
         ['自分で買ってもよいですか。', 'はい。応援の気持ち、読みたい気持ちからご自身で購入された分も、お礼に数えます。'],
-        ['応募したら、必ず本になりますか。', '作るかどうかは当社が決めます。結果は、応募のときのメールアドレスにお知らせします。'],
-        ['お礼はどう受け取りますか。', MIND_NAME . ' ギフト券ならいつでも、銀行振込は残高が' . number_format(MIND_OD_BANK_MIN) . '円以上になってから受け取れます。応募のあとに届く、あなたのページから選びます。'],
+        ['依頼したら、必ず本になりますか。', '作るかどうかは当社が決めます。結果は、依頼のときのメールアドレスにお知らせします。'],
+        ['お礼はどう受け取りますか。', MIND_NAME . ' ギフト券ならいつでも、銀行振込は残高が' . number_format(MIND_OD_BANK_MIN) . '円以上になってから受け取れます。依頼のあとに届く、あなたのページから選びます。'],
     ];
 }
 
-/** 採用した応募（制作中・公開）。一覧に出すのは題と状態だけ（応募した人の名前・メールは出さない） */
+/** 採用した依頼（制作中・公開）。一覧に出すのは題と状態だけ（依頼した人の名前・メールは出さない） */
 function mind_od_public_list(int $limit = 60): array
 {
     mind_od_tables();
@@ -437,7 +437,7 @@ function mind_page_ondemand(): void
     $ex = (int)MIND_OD_EXAMPLE_PRICE;
     $faq = mind_od_faq();
     $canon = mind_abs('ondemand');
-    $desc = '読みたい電子書籍を応募すると、' . mind_imprint_name() . ' が本にします。応募に費用はかからず、その本が売れると、税別価格の' . MIND_OD_PERCENT . '%を応募した方にお渡しします。';
+    $desc = '作って欲しい電子書籍を依頼すると、' . mind_imprint_name() . ' が本にします。依頼に費用はかからず、その本が売れると、税別価格の' . MIND_OD_PERCENT . '%を依頼した方にお渡しします。';
     $hero = mind_od_img('hero');
     $ogp = is_file(dirname(__DIR__) . '/img/ondemand/ogp.jpg') ? mind_abs('img/ondemand/ogp.jpg') . '?v=' . filemtime(dirname(__DIR__) . '/img/ondemand/ogp.jpg') : '';
     $opt = [
@@ -451,12 +451,12 @@ function mind_page_ondemand(): void
     ];
     if ($ogp !== '') { $opt['image'] = $ogp; }
     mind_head(MIND_OD_NAME . '｜' . MIND_OD_CATCH . '｜' . MIND_NAME, $opt);
-    $shareT = '【' . MIND_OD_NAME . '】' . MIND_OD_CATCH . "\n" . '読みたい本を応募すると、' . mind_imprint_name() . ' が電子書籍にします。その本が売れると、税別価格の' . MIND_OD_PERCENT . '%を応募した方へ。';
+    $shareT = '【' . MIND_OD_NAME . '】' . MIND_OD_CATCH . "\n" . '作って欲しい本を依頼すると、' . mind_imprint_name() . ' が電子書籍にします。その本が売れると、税別価格の' . MIND_OD_PERCENT . '%を依頼した方へ。';
     $parts = preg_split('/(?<=、)/u', MIND_OD_CATCH, 2);
     echo '<style>' . MIND_OD_CSS . '</style><div class="od">'
         . '<p class="src" style="margin:0"><a href="' . h(mind_url('')) . '">' . h(MIND_NAME) . '</a> ＞ ' . h(MIND_OD_NAME) . '</p>';
     if ($done) {
-        echo '<div class="note" id="done" style="margin-top:12px">ご応募を受け付けました。入力されたメールアドレスに、受け付けの内容と、あなたのページのリンクをお送りしました。</div>';
+        echo '<div class="note" id="done" style="margin-top:12px">ご依頼を受け付けました。入力されたメールアドレスに、受け付けの内容と、あなたのページのリンクをお送りしました。</div>';
         if (MIND_DEMO && !empty($done['person'])) {   // 見本: メールを送らないので、ページのリンクを画面に出す
             echo '<div class="panel"><p style="margin:0 0 8px">見本のため、メールは送らずに、あなたのページのリンクをここに出します。</p><p style="margin:0"><a class="btn" href="' . h(mind_od_me_url($done['person'])) . '">あなたのページを開く</a></p></div>';
         } else {
@@ -464,10 +464,10 @@ function mind_page_ondemand(): void
         }
         $f = ['title' => '', 'detail' => '', 'name' => '', 'email' => ''];
     }
-    echo '<header class="od-hero"><div><p class="od-kick">読みたい本を、応募する</p><h1>' . h(MIND_OD_NAME) . '</h1>'
+    echo '<header class="od-hero"><div><p class="od-kick">作って欲しい本を、依頼する</p><h1>' . h(MIND_OD_NAME) . '</h1>'
         . '<p class="od-catch">' . implode('', array_map(fn($x) => '<span>' . h($x) . '</span>', $parts ?: [MIND_OD_CATCH])) . '</p>'
-        . '<p class="od-lead">「こんな本がほしい」「こういう本を読みたい」を送ってください。' . h(mind_imprint_name()) . ' が、実際に動かして確かめたうえで電子書籍にします。その本が売れると、税別価格の' . MIND_OD_PERCENT . '%を、応募した方にお礼としてお渡しします。</p>'
-        . '<div class="od-cta"><a class="btn" href="#form">読みたい本を応募する</a><a class="sub" href="#terms">応募の決まりを見る</a></div>'
+        . '<p class="od-lead">「こんな本がほしい」「こういう本を読みたい」を送ってください。' . h(mind_imprint_name()) . ' が、実際に動かして確かめたうえで電子書籍にします。その本が売れると、税別価格の' . MIND_OD_PERCENT . '%を、依頼した方にお礼としてお渡しします。</p>'
+        . '<div class="od-cta"><a class="btn" href="#form">作って欲しい本を依頼する</a><a class="sub" href="#terms">依頼の決まりを見る</a></div>'
         . '<div class="mshare" style="margin-top:16px"><a target="_blank" rel="noopener" href="https://x.com/intent/post?text=' . rawurlencode($shareT) . '&amp;url=' . rawurlencode($canon) . '">X で共有</a>'
         . '<button type="button" class="mdcopy" data-t="' . h($shareT . "\n" . $canon) . '">紹介文と URL をコピー</button></div></div>'
         . ($hero !== '' ? '<div><img src="' . h($hero) . '" width="960" height="800" alt="クラゲが開いた本から光が広がり、輪になった人たちが本を手にして、光を隣の人へ渡している挿絵"></div>' : '')
@@ -475,21 +475,21 @@ function mind_page_ondemand(): void
         . '<script>(function(){document.querySelectorAll(\'.mdcopy\').forEach(function(b){if(b.dataset.on)return;b.dataset.on=1;b.addEventListener(\'click\',function(){navigator.clipboard.writeText(b.getAttribute(\'data-t\')).then(function(){b.textContent=\'コピーしました\';});});});})();</script>';
 
     echo '<section class="od-sec"><div class="od-3">'
-        . '<div class="od-card"><span class="no">1</span><h3>応募に費用はかかりません</h3><p>読みたい本を、ひとことで送るだけです。お一人で、いくつでも応募できます。</p></div>'
+        . '<div class="od-card"><span class="no">1</span><h3>依頼に費用はかかりません</h3><p>作って欲しい本を、ひとことで送るだけです。お一人で、いくつでも依頼できます。</p></div>'
         . '<div class="od-card"><span class="no">2</span><h3>動かして確かめてから書きます</h3><p>' . h(mind_imprint_name()) . ' が、AI やソフトを実際に動かし、確かめたことだけを本にします。</p></div>'
         . '<div class="od-card"><span class="no">3</span><h3>売れたら、お礼をお渡しします</h3><p>その本が売れるたびに、税別価格の' . MIND_OD_PERCENT . '%が、あなたのページに積まれます。</p></div>'
         . '</div></section>';
 
-    echo '<section class="od-sec"><div class="od-rate"><div class="n">' . MIND_OD_PERCENT . '<small>%</small></div><div><h2>売れた本の税別価格の' . MIND_OD_PERCENT . '%を、応募した方へ</h2>'
+    echo '<section class="od-sec"><div class="od-rate"><div class="n">' . MIND_OD_PERCENT . '<small>%</small></div><div><h2>売れた本の税別価格の' . MIND_OD_PERCENT . '%を、依頼した方へ</h2>'
         . '<p>税込' . number_format($ex) . '円の本なら、<b>1冊につき' . number_format(mind_od_yen($ex)) . '円</b>です。</p>'
         . '<p>応援の気持ち、読みたい気持ちから、<b>ご自身で購入された分も数えます</b>。</p>'
         . '<p>受け取りは、' . h(MIND_NAME) . ' ギフト券ならいつでも。銀行振込は、残高が' . number_format(MIND_OD_BANK_MIN) . '円以上になってから。</p></div></div></section>';
 
     $req = mind_od_img('request');
-    echo '<section class="od-sec"><p class="od-kick">進み方</p><h2>応募から、お礼を受け取るまで</h2><p class="od-sub">応募すると、あなたお一人のためのページのリンクがメールで届きます。応募の状態、売れた冊数、お礼の残高は、そのページで見られます。</p>'
+    echo '<section class="od-sec"><p class="od-kick">進み方</p><h2>依頼から、お礼を受け取るまで</h2><p class="od-sub">依頼すると、あなたお一人のためのページのリンクがメールで届きます。依頼の状態、売れた冊数、お礼の残高は、そのページで見られます。</p>'
         . '<div class="od-flow">' . ($req !== '' ? '<div><img src="' . h($req) . '" width="1200" height="800" loading="lazy" alt="読みたい本を書いたカードをポストに入れると、電子書籍になって出てくる挿絵"></div>' : '')
         . '<ol class="od-steps">'
-        . '<li><b>応募する</b><br>下のフォームから、読みたい本を応募します。</li>'
+        . '<li><b>依頼する</b><br>下のフォームから、作って欲しい本を依頼します。</li>'
         . '<li><b>結果が届く</b><br>当社が、作るかどうかを確かめて、メールでお知らせします。</li>'
         . '<li><b>本が公開される</b><br>採用した本を、' . h(MIND_NAME) . ' で下書きの版から公開します。</li>'
         . '<li><b>本を広める</b><br>公開されたら、あなたのページにある紹介文で、本を広めます。</li>'
@@ -522,21 +522,21 @@ function mind_page_ondemand(): void
         . ($shareImg !== '' ? '<div><img src="' . h($shareImg) . '" width="1200" height="800" loading="lazy" alt="本が売れると、光とコインが二手に分かれて、題を出した人と本を書くクラゲの両方に届く挿絵"></div>' : '')
         . '</div></section>';
 
-    echo '<section class="od-sec" id="form"><p class="od-kick">応募する</p><h2>読みたい本を応募する</h2><p class="od-sub">題はひとことで構いません。だれに向けた本か、どこでつまずいているかを書き添えていただくと、読みたい中身に近づきます。</p>';
+    echo '<section class="od-sec" id="form"><p class="od-kick">依頼する</p><h2>作って欲しい本を依頼する</h2><p class="od-sub">題はひとことで構いません。だれに向けた本か、どこでつまずいているかを書き添えていただくと、読みたい中身に近づきます。</p>';
     if ($err !== '') { echo '<div class="alert">' . h($err) . '</div>'; }
     echo '<div class="od-form"><form class="f" method="post" action="' . h(mind_url('ondemand')) . '#form">'
         . '<div style="position:absolute;left:-9999px" aria-hidden="true"><label>空けておいてください<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>'
-        . '<label style="margin-top:0">読みたい本（必須・ひとことで）<input type="text" name="title" required maxlength="80" placeholder="例: Claude Code で動画を編集する方法" value="' . h($f['title']) . '"></label>'
+        . '<label style="margin-top:0">作って欲しい本（必須・ひとことで）<input type="text" name="title" required maxlength="80" placeholder="例: Claude Code で動画を編集する方法" value="' . h($f['title']) . '"></label>'
         . '<label>知りたいこと・だれに向けた本か（任意）<textarea name="detail" rows="5" maxlength="1000" placeholder="例: Skill を使って、毎日の業務を自動で進めたい。プログラムは書けない事務の担当者向けに。">' . h($f['detail']) . '</textarea></label>'
         . '<label>お名前（必須）<input type="text" name="name" required maxlength="80" autocomplete="name" value="' . h($f['name']) . '"></label>'
         . '<label>メールアドレス（必須）<input type="email" name="email" required maxlength="200" autocomplete="email" value="' . h($f['email']) . '"></label>'
         . '<p class="src" style="margin:12px 0 0">お名前とメールアドレスは、結果のお知らせとお礼のお渡しに使います。本やこのページには出しません。</p>'
-        . '<label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px"><input type="checkbox" name="agree" value="1" required style="width:auto;margin-top:5px"><span><a href="#terms">応募の決まり</a>を読み、同意します。</span></label>'
-        . '<p style="margin:16px 0 0"><button class="btn" type="submit">この内容で応募する</button></p></form></div></section>';
+        . '<label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px"><input type="checkbox" name="agree" value="1" required style="width:auto;margin-top:5px"><span><a href="#terms">依頼の決まり</a>を読み、同意します。</span></label>'
+        . '<p style="margin:16px 0 0"><button class="btn" type="submit">この内容で依頼する</button></p></form></div></section>';
 
     $list = mind_od_public_list();
     if ($list) {
-        echo '<section class="od-sec" id="list"><p class="od-kick">応募から</p><h2>採用した本</h2><ul class="od-list">';
+        echo '<section class="od-sec" id="list"><p class="od-kick">依頼から</p><h2>採用した本</h2><ul class="od-list">';
         foreach ($list as $q) {
             $b = (string)$q['status'] === 'published' ? mind_book((string)$q['book_slug']) : null;
             echo '<li>' . ($b && mind_book_shown($b) ? '<a href="' . h(mind_url((string)$b['slug'])) . '">' . h($b['title']) . '</a><span class="st">公開中</span>'
@@ -545,16 +545,16 @@ function mind_page_ondemand(): void
         echo '</ul></section>';
     }
 
-    echo '<section class="od-sec" id="terms"><p class="od-kick">決まり</p><h2>応募の決まり</h2><div class="od-terms"><ol>';
+    echo '<section class="od-sec" id="terms"><p class="od-kick">決まり</p><h2>依頼の決まり</h2><div class="od-terms"><ol>';
     foreach (mind_od_terms() as $t) { echo '<li>' . h($t) . '</li>'; }
     echo '</ol></div></section><section class="od-sec od-faq" id="faq"><p class="od-kick">質問</p><h2>よくある質問</h2>';
     foreach ($faq as $q) { echo '<details><summary>' . h($q[0]) . '</summary><p>' . h($q[1]) . '</p></details>'; }
-    echo '</section><p style="margin:34px 0 0;text-align:center"><a class="btn" href="#form" style="font-size:17px;padding:14px 28px;border-radius:999px">読みたい本を応募する</a></p>'
+    echo '</section><p style="margin:34px 0 0;text-align:center"><a class="btn" href="#form" style="font-size:17px;padding:14px 28px;border-radius:999px">作って欲しい本を依頼する</a></p>'
         . '<p style="margin:16px 0 0;text-align:center"><a href="' . h(mind_url('')) . '">' . h(MIND_NAME) . ' の本の一覧を見る</a></p></div>';
     mind_foot();
 }
 
-/** /mind/ondemand/me/<鍵>（GET: 応募とお礼を見る・POST: 受け取る） */
+/** /mind/ondemand/me/<鍵>（GET: 依頼とお礼を見る・POST: 受け取る） */
 function mind_page_ondemand_me(string $tok): void
 {
     mind_nocache();
@@ -614,7 +614,7 @@ function mind_page_ondemand_me(string $tok): void
             . '<p class="src" style="margin:8px 0 0">売れると当社からお礼をお渡しする紹介なので、投稿には「#PR」を付けてください（上の文には入っています）。</p></div>';
     }
     echo '<script>(function(){document.querySelectorAll(\'.odcopy\').forEach(function(b){b.addEventListener(\'click\',function(){navigator.clipboard.writeText(b.getAttribute(\'data-t\')).then(function(){b.textContent=\'コピーしました\';});});});})();</script>';
-    echo '<h2>応募した本</h2><div class="scroll"><table class="t"><tr><th>応募の日</th><th>読みたい本</th><th>状態</th><th>売れた冊数</th><th>お礼</th></tr>';
+    echo '<h2>依頼した本</h2><div class="scroll"><table class="t"><tr><th>依頼の日</th><th>作って欲しい本</th><th>状態</th><th>売れた冊数</th><th>お礼</th></tr>';
     if (!$reqs) { echo '<tr><td colspan="5" class="src">まだありません。</td></tr>'; }
     foreach ($reqs as $q) {
         $n = 0; $y = 0;
@@ -647,9 +647,9 @@ function mind_page_ondemand_me(string $tok): void
         }
         echo '</table></div>';
     }
-    echo '<h2>応募の決まり</h2><div class="panel"><ol style="margin:0;padding-left:1.3em">';
+    echo '<h2>依頼の決まり</h2><div class="panel"><ol style="margin:0;padding-left:1.3em">';
     foreach (mind_od_terms() as $t) { echo '<li style="margin:0 0 6px">' . h($t) . '</li>'; }
-    echo '</ol></div><p style="margin:16px 0 0"><a class="btn gray" href="' . h(mind_url('ondemand')) . '#form">もう1冊、応募する</a></p></div>';
+    echo '</ol></div><p style="margin:16px 0 0"><a class="btn gray" href="' . h(mind_url('ondemand')) . '#form">もう1冊、依頼する</a></p></div>';
     mind_foot();
 }
 
@@ -661,7 +661,7 @@ function mind_od_admin_post(string $do): ?string
     $id = (int)($_POST['id'] ?? 0);
     if ($do === 'od_set') {
         $r = mind_od_set($id, (string)($_POST['status'] ?? ''), (string)($_POST['slug'] ?? ''), (string)($_POST['reply'] ?? ''), !empty($_POST['mail']));
-        return '応募 #' . $id . ' を「' . MIND_OD_STATUS[(string)$r['request']['status']] . '」にしました。' . ($r['mail'] === null ? '（メールは送っていません）' : ($r['mail'] ? '応募した人にメールで知らせました。' : 'メールは送れませんでした。'));
+        return '依頼 #' . $id . ' を「' . MIND_OD_STATUS[(string)$r['request']['status']] . '」にしました。' . ($r['mail'] === null ? '（メールは送っていません）' : ($r['mail'] ? '依頼した人にメールで知らせました。' : 'メールは送れませんでした。'));
     }
     if ($do === 'od_paid' || $do === 'od_cancel') {
         $st = mind_db()->prepare("UPDATE od_payouts SET state=?, paid_at=?, note=? WHERE id=? AND kind='bank' AND state='requested'");
@@ -676,16 +676,16 @@ function mind_od_admin_post(string $do): ?string
     return null;
 }
 
-/** 管理画面: 応募・振込の申し込み・積んだお礼 */
+/** 管理画面: 依頼・振込の申し込み・積んだお礼 */
 function mind_od_admin_html(string $csrfField): string
 {
     if (!MIND_OD_ON) { return ''; }
     mind_od_tables();
     $act = h(mind_url('admin')) . '#ondemand';
     $rs = mind_db()->query("SELECT q.*, p.name, p.token FROM od_requests q LEFT JOIN od_people p ON p.email=q.email ORDER BY CASE q.status WHEN 'new' THEN 0 WHEN 'accepted' THEN 1 ELSE 2 END, q.id DESC LIMIT 500")->fetchAll();
-    $o = '<h2 id="ondemand">' . h(MIND_OD_NAME) . '（応募とお礼）</h2>'
-        . '<p class="src" style="margin:0 0 8px">公開にするときは、出した本の slug を入れます。その本が売れるたびに、税別価格の' . MIND_OD_PERCENT . '%が応募した人に積まれます。「知らせる」に印があると、状態を変えたときに応募した人へメールを送ります。</p>'
-        . '<div class="scroll"><table class="t"><tr><th>#</th><th>応募</th><th>応募した人</th><th>読みたい本</th><th>状態を変える</th></tr>';
+    $o = '<h2 id="ondemand">' . h(MIND_OD_NAME) . '（依頼とお礼）</h2>'
+        . '<p class="src" style="margin:0 0 8px">公開にするときは、出した本の slug を入れます。その本が売れるたびに、税別価格の' . MIND_OD_PERCENT . '%が依頼した人に積まれます。「知らせる」に印があると、状態を変えたときに依頼した人へメールを送ります。</p>'
+        . '<div class="scroll"><table class="t"><tr><th>#</th><th>依頼</th><th>依頼した人</th><th>作って欲しい本</th><th>状態を変える</th></tr>';
     if (!$rs) { $o .= '<tr><td colspan="5" class="src">まだありません。</td></tr>'; }
     foreach ($rs as $q) {
         $sel = '';
@@ -697,14 +697,14 @@ function mind_od_admin_html(string $csrfField): string
             . '<td><form method="post" action="' . $act . '" style="display:grid;gap:4px;min-width:230px">' . $csrfField . '<input type="hidden" name="id" value="' . (int)$q['id'] . '">'
             . '<select name="status">' . $sel . '</select>'
             . '<input type="text" name="slug" placeholder="公開した本の slug" value="' . h($q['book_slug']) . '">'
-            . '<textarea name="reply" rows="2" placeholder="応募した人への一言（任意）">' . h($q['reply']) . '</textarea>'
+            . '<textarea name="reply" rows="2" placeholder="依頼した人への一言（任意）">' . h($q['reply']) . '</textarea>'
             . '<label style="font-size:13px"><input type="checkbox" name="mail" value="1" checked style="width:auto"> 知らせる</label>'
             . '<button class="btn gray" name="do" value="od_set">保存</button></form></td></tr>';
     }
     $o .= '</table></div>';
 
     $ps = mind_db()->query("SELECT * FROM od_payouts WHERE kind='bank' ORDER BY CASE state WHEN 'requested' THEN 0 ELSE 1 END, id DESC LIMIT 200")->fetchAll();
-    $o .= '<p style="margin:14px 0 6px;font-weight:700">銀行振込の申し込み</p><div class="scroll"><table class="t"><tr><th>#</th><th>申し込み</th><th>応募した人</th><th>金額</th><th>状態</th><th></th></tr>';
+    $o .= '<p style="margin:14px 0 6px;font-weight:700">銀行振込の申し込み</p><div class="scroll"><table class="t"><tr><th>#</th><th>申し込み</th><th>依頼した人</th><th>金額</th><th>状態</th><th></th></tr>';
     if (!$ps) { $o .= '<tr><td colspan="6" class="src">ありません。</td></tr>'; }
     foreach ($ps as $p) {
         $o .= '<tr><td>' . (int)$p['id'] . '</td><td class="src" style="white-space:nowrap">' . h(substr((string)$p['created_at'], 0, 16)) . '</td><td>' . h($p['email']) . '</td>'
@@ -722,7 +722,7 @@ function mind_od_admin_html(string $csrfField): string
     $sum = (int)mind_db()->query('SELECT COALESCE(SUM(yen),0) FROM od_credits WHERE void=0')->fetchColumn();
     $out = (int)mind_db()->query("SELECT COALESCE(SUM(yen),0) FROM od_payouts WHERE state<>'cancelled'")->fetchColumn();
     $o .= '<p style="margin:14px 0 6px;font-weight:700">積んだお礼（合計 ' . number_format($sum) . '円　／　まだ渡していない残高 ' . number_format($sum - $out) . '円）</p>'
-        . '<div class="scroll"><table class="t"><tr><th>#</th><th>日時</th><th>本</th><th>応募した人</th><th>冊数</th><th>お礼</th><th></th></tr>';
+        . '<div class="scroll"><table class="t"><tr><th>#</th><th>日時</th><th>本</th><th>依頼した人</th><th>冊数</th><th>お礼</th><th></th></tr>';
     if (!$cs) { $o .= '<tr><td colspan="7" class="src">まだありません。</td></tr>'; }
     foreach ($cs as $c) {
         $o .= '<tr><td>' . (int)$c['id'] . '</td><td class="src" style="white-space:nowrap">' . h(substr((string)$c['created_at'], 0, 16)) . '</td><td>' . h($c['book_slug']) . '</td><td>' . h($c['email']) . '</td>'

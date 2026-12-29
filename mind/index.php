@@ -10,8 +10,8 @@
  *   /mind/buy/<slug>/done          Checkout から戻る（支払い済みを確かめて読む権利を作る）
  *   /mind/gift/<鍵>                紹介で売れたときのお礼の本を選ぶ（inc/referral.php）
  *   /mind/giftcard                 ギフト券（買う・残高を見る・inc/giftcard.php）
- *   /mind/ondemand                 Kurage Mind On Demand（読みたい本の応募・inc/ondemand.php）
- *   /mind/ondemand/me/<鍵>         応募した人のページ（応募の状態・お礼の残高と受け取り）
+ *   /mind/ondemand                 Kurage Mind On Demand（作って欲しい本の依頼・inc/ondemand.php）
+ *   /mind/ondemand/me/<鍵>         依頼した人のページ（依頼の状態・お礼の残高と受け取り）
  *   /mind/shinjigyou               シリーズの本を業種から探す一覧（inc/series.php・slug は series.json）
  *   /mind/kurage-press             出版社（Kurage 出版）の紹介（inc/press.php・slug は press.json）
  *   /mind/epub/<slug>              購入した人に電子書籍のファイル（EPUB）を渡す

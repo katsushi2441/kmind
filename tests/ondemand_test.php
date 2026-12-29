@@ -42,20 +42,20 @@ mind_version_add('plain-book', '0.5', '下書き 0.5版', true);
 ck('お礼の額: 税込1,100円 → 500円', mind_od_yen(1100) === 500, (string)mind_od_yen(1100));
 ck('お礼の額: 税込1,400円の2口 → 1,272円', mind_od_yen(1400, 2) === 1272, (string)mind_od_yen(1400, 2));
 
-// ---- 応募 ----
+// ---- 依頼 ----
 $h = page('mind_page_ondemand');
 ck('説明のページ: 名前・コピー・フォーム・決まり', strpos($h, 'Kurage Mind On Demand') !== false && strpos($h, 'みんなで作る電子書籍、みんなで稼ぐ電子書籍。') !== false
     && strpos($h, 'name="title"') !== false && strpos($h, 'id="terms"') !== false && strpos($h, 'noindex') === false);
 ck('説明のページ: 5,000円以上・1冊につき500円', strpos($h, '5,000円以上') !== false && strpos($h, '1冊につき500円') !== false);
-$h = page('mind_page_ondemand', ['title' => 'Claude Code で動画を編集する方法', 'detail' => '字幕と切り出し', 'name' => '応募 花子', 'email' => 'Hanako@example.invalid']);
+$h = page('mind_page_ondemand', ['title' => 'Claude Code で動画を編集する方法', 'detail' => '字幕と切り出し', 'name' => '依頼 花子', 'email' => 'Hanako@example.invalid']);
 ck('同意の印が無いと受け付けない', strpos($h, '同意の欄に印') !== false && (int)mind_db()->query('SELECT COUNT(*) FROM od_requests')->fetchColumn() === 0);
 $h = page('mind_page_ondemand', ['title' => 'x', 'name' => 'n', 'email' => 'bad', 'agree' => '1']);
 ck('メールが正しくないと受け付けない', strpos($h, 'メールアドレスを正しく') !== false);
 $h = page('mind_page_ondemand', ['title' => 'ロボット', 'name' => 'bot', 'email' => 'bot@example.invalid', 'agree' => '1', 'website' => 'http://x']);
 ck('機械の書き込みは入れない', (int)mind_db()->query('SELECT COUNT(*) FROM od_requests')->fetchColumn() === 0);
-$h = page('mind_page_ondemand', ['title' => 'Claude Code で動画を編集する方法', 'detail' => '字幕と切り出し', 'name' => '応募 花子', 'email' => 'Hanako@example.invalid', 'agree' => '1']);
+$h = page('mind_page_ondemand', ['title' => 'Claude Code で動画を編集する方法', 'detail' => '字幕と切り出し', 'name' => '依頼 花子', 'email' => 'Hanako@example.invalid', 'agree' => '1']);
 $person = mind_od_person('hanako@example.invalid');
-ck('応募を受け付ける（メールは小文字で1人1行）', strpos($h, 'ご応募を受け付けました') !== false && $person && preg_match(MIND_TOKEN_RE, $person['token']) === 1);
+ck('依頼を受け付ける（メールは小文字で1人1行）', strpos($h, 'ご依頼を受け付けました') !== false && $person && preg_match(MIND_TOKEN_RE, $person['token']) === 1);
 $q1 = (int)mind_db()->query('SELECT id FROM od_requests')->fetchColumn();
 $h = page('mind_page_ondemand');
 ck('採用する前は、題を一覧に出さない', strpos($h, 'id="list"') === false && strpos($h, 'hanako') === false);
@@ -65,7 +65,7 @@ try { mind_od_set($q1, 'published', 'no-such-book'); $ok = false; } catch (Inval
 ck('本の無い slug では公開にできない', $ok);
 mind_od_set($q1, 'accepted');
 $h = page('mind_page_ondemand');
-ck('採用すると、題と「制作中」が一覧に出る（名前・メールは出ない）', strpos($h, 'id="list"') !== false && strpos($h, '制作中') !== false && strpos($h, '応募 花子') === false && stripos($h, 'hanako@') === false);
+ck('採用すると、題と「制作中」が一覧に出る（名前・メールは出ない）', strpos($h, 'id="list"') !== false && strpos($h, '制作中') !== false && strpos($h, '依頼 花子') === false && stripos($h, 'hanako@') === false);
 $r0 = buy('od-book', 'cs_test_before0001', 1100, 1, 'early@example.invalid');
 ck('公開にする前の購入には積まない', (int)mind_db()->query('SELECT COUNT(*) FROM od_credits')->fetchColumn() === 0);
 mind_od_set($q1, 'published', 'od-book');
@@ -73,7 +73,7 @@ ck('公開にすると本とつながる', (mind_od_request_of_book('od-book')['
 mind_od_submit(['title' => '同じ題', 'name' => '二番 目', 'email' => 'second@example.invalid', 'agree' => true], '203.0.113.10');
 $q2 = (int)mind_db()->query('SELECT MAX(id) FROM od_requests')->fetchColumn();
 try { mind_od_set($q2, 'published', 'od-book'); $ok = false; } catch (InvalidArgumentException $e) { $ok = true; }
-ck('同じ本を2人の応募の本にできない', $ok);
+ck('同じ本を2人の依頼の本にできない', $ok);
 mind_od_set($q2, 'merged');
 
 // ---- お礼を積む ----
@@ -86,7 +86,7 @@ ck('同じ購入で2回積まない', (int)mind_db()->query('SELECT COUNT(*) FRO
 $price2 = (int)mind_book('od-book')['price_yen'];
 buy('od-book', 'cs_test_self00000001', $price2 * 2, 2, 'hanako@example.invalid');
 $bal = mind_od_balance('hanako@example.invalid');
-ck('応募した本人が買った分も数える（2口）', $bal['earned'] === mind_od_yen($price) + mind_od_yen($price2, 2), json_encode($bal));
+ck('依頼した本人が買った分も数える（2口）', $bal['earned'] === mind_od_yen($price) + mind_od_yen($price2, 2), json_encode($bal));
 buy('plain-book', 'cs_test_plain0000001', 1100, 1, 'buyer2@example.invalid');
 ck('On Demand でない本には積まない', (int)mind_db()->query('SELECT COUNT(*) FROM od_credits')->fetchColumn() === 2);
 ck('決まりに、紹介パートナーから売れた分は25%と書いてある', strpos(implode('', mind_od_terms()), '紹介パートナーの紹介リンクから売れた分') !== false && strpos(implode('', mind_od_terms()), '25%') !== false);
@@ -102,18 +102,18 @@ $rp = (int)mind_book('od-book')['price_yen'];   // 次の購入の前の価格�
 $cr = mind_db()->query("SELECT * FROM od_credits WHERE session_id='cs_test_ref000000001'")->fetch();
 $u = (int)$cr['unit'];
 ck('紹介パートナーのリンクから売れた On Demand の本: 紹介した人に25%', $w && (int)$w['cash_yen'] === mind_ref_cash($u, 25) && mind_ref_percent('od-book') === 25, ($w['cash_yen'] ?? '?') . '円');
-ck('そのとき応募した人も25%（合計は50%のまま）', $cr && (int)$cr['ref_yen'] === (int)$w['cash_yen'] && (int)$cr['yen'] + (int)$cr['ref_yen'] === mind_od_yen($u), $cr['yen'] . '+' . $cr['ref_yen']);
+ck('そのとき依頼した人も25%（合計は50%のまま）', $cr && (int)$cr['ref_yen'] === (int)$w['cash_yen'] && (int)$cr['yen'] + (int)$cr['ref_yen'] === mind_od_yen($u), $cr['yen'] . '+' . $cr['ref_yen']);
 mind_db()->exec("DELETE FROM ref_partners");
 buy('od-book', 'cs_test_ref000000003', (int)mind_book('od-book')['price_yen'], 1, 'buyer4@example.invalid', $code);
 $w3 = mind_db()->query("SELECT * FROM referral_rewards WHERE session_id='cs_test_ref000000003'")->fetch();
 $c3 = mind_db()->query("SELECT * FROM od_credits WHERE session_id='cs_test_ref000000003'")->fetch();
-ck('パートナーでない人の紹介（お礼は本）なら、応募した人は50%のまま', $w3 && (int)$w3['cash_yen'] === 0 && (int)$c3['ref_yen'] === 0 && (int)$c3['yen'] === mind_od_yen((int)$c3['unit']));
+ck('パートナーでない人の紹介（お礼は本）なら、依頼した人は50%のまま', $w3 && (int)$w3['cash_yen'] === 0 && (int)$c3['ref_yen'] === 0 && (int)$c3['yen'] === mind_od_yen((int)$c3['unit']));
 mind_db()->prepare('INSERT INTO ref_partners (email,created_at) VALUES (?,?)')->execute(['early@example.invalid', mind_now()]);
 buy('plain-book', 'cs_test_ref000000002', 1100, 1, 'buyer3@example.invalid', $code);
 $w = mind_db()->query("SELECT * FROM referral_rewards WHERE session_id='cs_test_ref000000002'")->fetch();
 ck('ふつうの本の紹介の現金は、これまでどおり50%', $w && (int)$w['cash_yen'] === 500 && mind_ref_percent('plain-book') === 50, (string)($w['cash_yen'] ?? '?'));
 
-// ---- 応募した人のページと受け取り ----
+// ---- 依頼した人のページと受け取り ----
 $tok = (string)$person['token'];
 ck('鍵が違うページは 404 の文', strpos(page(fn() => mind_page_ondemand_me(str_repeat('0', 40))), '見つかりません') !== false);
 $bal = mind_od_balance('hanako@example.invalid');
@@ -154,13 +154,13 @@ ck('管理: 返金の分を数えない → 残高がその分へる', mind_od_b
 mind_od_admin_post('od_unvoid');
 ck('管理: ほかの do は扱わない', mind_od_admin_post('gc_revoke') === null);
 $h = mind_od_admin_html('');
-ck('管理の一覧: 応募・振込・お礼', strpos($h, 'id="ondemand"') !== false && strpos($h, 'hanako@example.invalid') !== false && strpos($h, '1/31 振込') !== false);
+ck('管理の一覧: 依頼・振込・お礼', strpos($h, 'id="ondemand"') !== false && strpos($h, 'hanako@example.invalid') !== false && strpos($h, '1/31 振込') !== false);
 $api = mind_api_dispatch(['action' => 'od_list']);
 ck('道具: od_list', $api['ok'] && count($api['requests']) === 2);
 $api = mind_api_dispatch(['action' => 'od_set', 'id' => $q2, 'status' => 'declined', 'reply' => '確かめられない題のため']);
 ck('道具: od_set', $api['ok'] && $api['request']['status'] === 'declined');
 
-// ---- 応募の数の上限 ----
+// ---- 依頼の数の上限 ----
 $last = ['ok' => true];
 for ($i = 0; $i < 6; $i++) { $last = mind_od_submit(['title' => "続けて $i", 'name' => '続 ける', 'email' => "flood$i@example.invalid", 'agree' => true], '203.0.113.77'); }
 ck('同じ IP から1日に6件目は受け付けない', !$last['ok']);

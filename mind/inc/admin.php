@@ -176,10 +176,10 @@ function mind_api_dispatch(array $in): array
             $mark = isset($in['mark']) && is_array($in['mark']) ? $in['mark'] : [];
             return mind_version_notify((string)($in['book'] ?? ''), (string)($in['version'] ?? ''), (string)($in['notes'] ?? ''),
                 (string)($in['who'] ?? 'purchase'), !empty($in['send']), $mark, (int)($in['limit'] ?? 20));
-        case 'od_list':   // On Demand の応募の一覧（inc/ondemand.php）
+        case 'od_list':   // On Demand の依頼の一覧（inc/ondemand.php）
             mind_od_tables();
             return ['ok' => true, 'requests' => mind_db()->query('SELECT id,email,title,detail,status,book_slug,reply,created_at,decided_at FROM od_requests ORDER BY id DESC LIMIT 500')->fetchAll()];
-        case 'od_set':    // 応募の状態を変える（status・公開なら book に slug・reply・mail が真で応募した人に知らせる）
+        case 'od_set':    // 依頼の状態を変える（status・公開なら book に slug・reply・mail が真で依頼した人に知らせる）
             return mind_od_set((int)($in['id'] ?? 0), (string)($in['status'] ?? ''), (string)($in['book'] ?? ''), (string)($in['reply'] ?? ''), !empty($in['mail']));
     }
     return ['ok' => false, 'error' => 'action は invite・book・status・sold・version・mcp・epub・notes・notify・od_list・od_set のどれか'];

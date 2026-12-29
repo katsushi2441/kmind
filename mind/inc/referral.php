@@ -88,8 +88,8 @@ function mind_ref_cash(int $unitIncl, int $percent = MIND_REF_CASH_PERCENT): int
 }
 
 /**
- * その本の現金のお礼の率。Kurage Mind On Demand の本は、応募した人と分け合うので半分（2026-12-30 ユーザー
- * 「アフィリエイトの人が売ったら、25%づつにしようか」。応募した人の分は inc/ondemand.php の mind_od_credit が同じ額を引く）
+ * その本の現金のお礼の率。Kurage Mind On Demand の本は、依頼した人と分け合うので半分（2026-12-30 ユーザー
+ * 「アフィリエイトの人が売ったら、25%づつにしようか」。依頼した人の分は inc/ondemand.php の mind_od_credit が同じ額を引く）
  */
 function mind_ref_percent(string $slug): int
 {
@@ -338,7 +338,7 @@ function mind_ref_panel_html(array $b, ?array $v, array $r): string
     $o = (mind_ref_is_partner((string)$r['email'])
         ? '<div class="panel mhub-ref"><p style="margin:0 0 6px;font-weight:800">この本を紹介する（紹介パートナー：売れたら、税別価格の' . MIND_REF_CASH_PERCENT . '%か、本を1冊）</p>'
         . '<p style="margin:0 0 8px">あなた専用の紹介リンクから誰かがこの本を購入すると、お礼として、売れた本の税別価格の' . MIND_REF_CASH_PERCENT . '%の現金か、売れた本の価格以下の ' . h(MIND_NAME) . ' の本を1冊の、どちらかをお選びいただけます。お知らせはメールで届きます。</p>'
-        . (MIND_OD_ON ? '<p class="src" style="margin:0 0 8px">' . h(MIND_OD_NAME) . ' の本（読みたい方の応募から作った本）は、応募した方と分け合うため、現金のお礼は税別価格の' . MIND_OD_REF_PERCENT . '%です。</p>' : '')
+        . (MIND_OD_ON ? '<p class="src" style="margin:0 0 8px">' . h(MIND_OD_NAME) . ' の本（読みたい方の依頼から作った本）は、依頼した方と分け合うため、現金のお礼は税別価格の' . MIND_OD_REF_PERCENT . '%です。</p>' : '')
         . '<p class="src" style="margin:0 0 8px">' . h(mind_ref_pay_text()) . '</p>'
         : '<div class="panel mhub-ref"><p style="margin:0 0 6px;font-weight:800">この本を紹介する（紹介で売れたら、本を1冊お贈りします）</p>'
         . '<p style="margin:0 0 8px">あなた専用の紹介リンクから誰かがこの本を購入すると、売れた本の価格以下の ' . h(MIND_NAME) . ' の本から、好きな1冊をお贈りします。お知らせはメールで届きます。</p>')
