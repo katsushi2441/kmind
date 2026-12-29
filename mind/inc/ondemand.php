@@ -653,7 +653,7 @@ function mind_page_ondemand_me(string $tok): void
     mind_foot();
 }
 
-/** 管理画面の POST（do=od_set／od_paid／od_cancel／od_void）。扱ったら結果の文を返す。扱わなければ null */
+/** 管理画面の POST（do=od_set／od_paid／od_cancel／od_void／od_unvoid）。扱ったら結果の文を返す。扱わなければ null */
 function mind_od_admin_post(string $do): ?string
 {
     if (strncmp($do, 'od_', 3) !== 0) { return null; }

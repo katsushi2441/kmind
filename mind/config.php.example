@@ -54,6 +54,14 @@ define('MIND_API_TOKEN', '');
 // define('MIND_MCP_DAY_CALLS', 400);
 // define('MIND_MCP_DAY_CHARS', 400000);
 
+// 読みたい本の応募（On Demand・/ondemand）。採用して出した本が売れると、応募した人のページにお礼が積まれる
+// define('MIND_OD_ON', true);             // false で出さない
+// define('MIND_OD_PERCENT', 50);          // お礼の率（1口の税別価格に対して）
+// define('MIND_OD_REF_PERCENT', 25);      // 紹介パートナーの紹介リンクから売れたときの、紹介した人の率（応募した人の分から引く）
+// define('MIND_OD_BANK_MIN', 5000);       // 銀行振込で受け取れる残高の下限
+// define('MIND_OD_SAMPLES', []);          // 声にこたえて作った本の例として応募のページに出す slug
+// 決まりの文（mind_od_terms）と振込の文（mind_od_bank_text）は inc/ondemand.php にある。自社の決まりに書き直す
+
 // AI が JPYC（Polygon）で払う口（x402・/mind/x402/<slug>）。3つとも入れたときだけ開く（空なら「準備中」）
 // define('MIND_X402_FACILITATOR', 'https://exbridge.ddns.net:8012/kmind-x402');   // Kurage JPYC Pay の facilitator.mjs
 // define('MIND_X402_TOKEN', '');      // facilitator の合言葉（x402/.env の KMIND_X402_TOKEN）
