@@ -40,10 +40,18 @@ for fn in FILES:
     local[fn] = b
     print(f"置くもの: mind/{fn} {len(b):,} バイト md5 {md5(b)[:10]}")
 import json as _json
+_order = {}
 for fn in FILES:
     if fn.startswith("inc/books/"):
-        try: _json.loads(local[fn].decode("utf-8"))
+        try: _j = _json.loads(local[fn].decode("utf-8"))
         except Exception as e: sys.exit(f"{fn}: JSON が壊れている（{e}）")
+        if _j.get("order") is not None:
+            _order.setdefault(_j["order"], []).append(fn[10:-5])
+# 一覧の順番（order）は1冊に1つ。2〜4 は固定（2026-12-29 ユーザー指示）
+for _n, _s in sorted(_order.items()):
+    if len(_s) > 1: sys.exit(f"一覧の順番 order {_n} が重なっている: {', '.join(_s)}")
+for _n, _s in {2: "mind-vision", 3: "seisan-kanri", 4: "qr-system"}.items():
+    if _order.get(_n) != [_s]: sys.exit(f"一覧の {_n} 番目は {_s} に固定（今は {_order.get(_n)}）")
 for fn in ("index.php", "inc/lib.php", "inc/admin.php", "inc/edition.php", "inc/mcp.php", "inc/agent.php", "inc/review.php", "inc/help.php", "inc/epub.php", "inc/demo.php", "inc/referral.php", "inc/giftcard.php", "inc/press.php", "inc/series.php"):
     r = subprocess.run(["php", "-l", str(REPO / "mind" / fn)], capture_output=True, text=True)
     if r.returncode != 0:

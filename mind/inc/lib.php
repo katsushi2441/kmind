@@ -587,6 +587,7 @@ function mind_bookmeta(string $slug): array
  * "group": "second" の本は、おすすめの次・"top" より前（2026-12-21 ユーザー指示「mind-vision この本をmindの掲載順の２番目にして」）。
  * "group": "last" の本は、"bottom" よりも下・一覧のいちばん最後に置く（2026-12-29 ユーザー指示「ガーシーの本は、一番下に下げて」）。
  * "order": 数 がある本は、おすすめのすぐ次に、数の小さい順で置く（group より先）。2 なら一覧の2番目（2026-12-26 ユーザー指示「２番目にmindビジョン、３番目に浜田さん、４番目に猪俣さんの本にして」）。
+ * 2=mind-vision・3=seisan-kanri・4=qr-system は固定（2026-12-29 ユーザー指示「生産管理３冊目、QRコードが４冊目で、固定してほしい」）。新しい本に付けるなら 5 から後ろ。同じ数が2冊にあると scripts/deploy.py が止まる。
  */
 function mind_sort_books(array $books): array
 {
