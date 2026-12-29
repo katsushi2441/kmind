@@ -470,7 +470,7 @@ function mind_page_ondemand(): void
         . '<div class="od-cta"><a class="btn" href="#form">読みたい本を応募する</a><a class="sub" href="#terms">応募の決まりを見る</a></div>'
         . '<div class="mshare" style="margin-top:16px"><a target="_blank" rel="noopener" href="https://x.com/intent/post?text=' . rawurlencode($shareT) . '&amp;url=' . rawurlencode($canon) . '">X で共有</a>'
         . '<button type="button" class="mdcopy" data-t="' . h($shareT . "\n" . $canon) . '">紹介文と URL をコピー</button></div></div>'
-        . ($hero !== '' ? '<div><img src="' . h($hero) . '" width="1200" height="800" alt="クラゲが開いた本から光が広がり、輪になった人たちが本を手にして、光を隣の人へ渡している挿絵"></div>' : '')
+        . ($hero !== '' ? '<div><img src="' . h($hero) . '" width="960" height="800" alt="クラゲが開いた本から光が広がり、輪になった人たちが本を手にして、光を隣の人へ渡している挿絵"></div>' : '')
         . '</header>'
         . '<script>(function(){document.querySelectorAll(\'.mdcopy\').forEach(function(b){if(b.dataset.on)return;b.dataset.on=1;b.addEventListener(\'click\',function(){navigator.clipboard.writeText(b.getAttribute(\'data-t\')).then(function(){b.textContent=\'コピーしました\';});});});})();</script>';
 
