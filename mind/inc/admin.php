@@ -176,8 +176,13 @@ function mind_api_dispatch(array $in): array
             $mark = isset($in['mark']) && is_array($in['mark']) ? $in['mark'] : [];
             return mind_version_notify((string)($in['book'] ?? ''), (string)($in['version'] ?? ''), (string)($in['notes'] ?? ''),
                 (string)($in['who'] ?? 'purchase'), !empty($in['send']), $mark, (int)($in['limit'] ?? 20));
+        case 'od_list':   // On Demand の応募の一覧（inc/ondemand.php）
+            mind_od_tables();
+            return ['ok' => true, 'requests' => mind_db()->query('SELECT id,email,title,detail,status,book_slug,reply,created_at,decided_at FROM od_requests ORDER BY id DESC LIMIT 500')->fetchAll()];
+        case 'od_set':    // 応募の状態を変える（status・公開なら book に slug・reply・mail が真で応募した人に知らせる）
+            return mind_od_set((int)($in['id'] ?? 0), (string)($in['status'] ?? ''), (string)($in['book'] ?? ''), (string)($in['reply'] ?? ''), !empty($in['mail']));
     }
-    return ['ok' => false, 'error' => 'action は invite・book・status・sold・version・mcp・epub・notes・notify のどれか'];
+    return ['ok' => false, 'error' => 'action は invite・book・status・sold・version・mcp・epub・notes・notify・od_list・od_set のどれか'];
 }
 
 /* ------------------------------------------------------------------
@@ -236,6 +241,8 @@ function mind_admin(): void
                     $r = mind_reader_create((string)$_POST['book'], 'invite', (string)$_POST['name'], (string)($_POST['company'] ?? ''),
                         (string)($_POST['email'] ?? ''), $days === '' ? null : (int)$days, (string)($_POST['note'] ?? ''));
                     $msg = '招待を作りました（' . mind_reader_no($r) . '）。URL: ' . mind_reader_url($r) . '　※メールは送っていません。';
+                } elseif (($odMsg = mind_od_admin_post($a)) !== null) {
+                    $msg = $odMsg;
                 } elseif (mind_gc_admin_post($a)) {
                     $msg = 'ギフト券 #' . (int)($_POST['id'] ?? 0) . ' を' . ($a === 'gc_revoke' ? '止めました' : '使えるようにしました') . '。';
                 } elseif ($a === 'rv_approve' || $a === 'rv_hide' || $a === 'rv_pending') {
@@ -290,7 +297,7 @@ function mind_admin(): void
     mind_head('管理画面｜' . MIND_NAME, ['noindex' => true]);
     echo '<div class="wrap" style="max-width:1200px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h1 style="margin:0">管理画面</h1>'
         . '<form method="post" action="' . h(mind_url('admin')) . '">' . mind_csrf_field() . '<button class="btn gray" name="do" value="logout">出る</button></form></div>'
-        . '<p class="src"><a href="#books">本と版</a>｜<a href="#readers">読む権利</a>｜<a href="#purchases">購入</a>｜<a href="#giftcards">ギフト券</a></p>';
+        . '<p class="src"><a href="#books">本と版</a>｜<a href="#readers">読む権利</a>｜<a href="#purchases">購入</a>｜<a href="#giftcards">ギフト券</a>｜<a href="#ondemand">On Demand</a></p>';
     if ($msg !== '') { echo '<div class="note" style="overflow-wrap:anywhere">' . h($msg) . '</div>'; }
     if ($err !== '') { echo '<div class="alert">' . h($err) . '</div>'; }
     if ($notice) {   // お知らせ: 宛先と文面を確かめる（ここではまだ送っていない）
@@ -413,6 +420,7 @@ function mind_admin(): void
 
     echo mind_ref_admin_html();
     echo mind_gc_admin_html(mind_csrf_field());
+    echo mind_od_admin_html(mind_csrf_field());
 
     // ---- 評価（購入した人の星とレビュー）----
     mind_review_tables();

@@ -1,0 +1,604 @@
+<?php
+/**
+ * Kurage Mind On Demand — 読みたい本の応募と、売れたときのお礼（2026-12-30 ユーザー指示）。
+ *
+ *   /mind/ondemand                 説明・応募のフォーム・採用した題の一覧・決まり（検索に出す）
+ *   /mind/ondemand/me/<鍵>         応募した人のページ（応募の状態・売れた冊数・お礼の残高・受け取り）。noindex
+ *
+ * 決まり（2026-12-30 ユーザー決定）
+ *   - 応募に費用はかからない。作るかどうかは当社が決める（採用・見送り・先の応募に合流）
+ *   - 採用して出した本が売れたら、応募した人に、売れた本の税別価格の MIND_OD_PERCENT %（1口ごと）をお礼として積む
+ *     （応募した本人が買った分も数える）。積むのは、その本の限定の冊数が売り切れるまで（売り切れたら購入が無いので自然に止まる）
+ *   - 本には応募した人の名前を出さない（「企画: ◯◯さん」の表示はしない）。著作権は出版社にあり、お礼は原稿料・著作権の使用料ではない
+ *   - 受け取りは、ギフト券ならいつでも（残高の全額を1枚に）。銀行振込は残高が MIND_OD_BANK_MIN 円以上のとき
+ *     （申し込み → 月末にしめて翌月に払う。振込先は払う前にメールで聞く。払ったら管理画面で「払った」にする）
+ *   - 価格・値上げ（売れたら上がる）は、ほかの本と同じ仕組みのまま（この部品では価格に触らない）
+ *   - On Demand の本が紹介リンクから売れたときの紹介のお礼は、本だけ（現金の5割と重ねると当社の取り分が残らないため。inc/referral.php）
+ *
+ * 表
+ *   od_people    応募した人（メール1つに1行・ページの鍵）
+ *   od_requests  応募（new 受付／accepted 制作中／published 公開／declined 見送り／merged 先の応募に合流）
+ *   od_credits   お礼（購入1件に1行・purchases.session_id で重ねない）
+ *   od_payouts   受け取り（gift＝ギフト券・bank＝銀行振込。requested／paid／cancelled）
+ */
+if (!defined('MIND_BOOT')) { http_response_code(404); exit; }
+
+if (!defined('MIND_OD_ON')) { define('MIND_OD_ON', true); }                         // false で On Demand を出さない
+if (!defined('MIND_OD_NAME')) { define('MIND_OD_NAME', 'Kurage Mind On Demand'); }
+if (!defined('MIND_OD_CATCH')) { define('MIND_OD_CATCH', 'みんなで作る電子書籍、みんなで稼ぐ電子書籍。'); }
+if (!defined('MIND_OD_PERCENT')) { define('MIND_OD_PERCENT', 50); }                 // お礼の率（売れた本の1口の税別価格に対して）
+if (!defined('MIND_OD_BANK_MIN')) { define('MIND_OD_BANK_MIN', 5000); }             // 銀行振込で受け取れる残高の下限
+if (!defined('MIND_OD_EXAMPLE_PRICE')) { define('MIND_OD_EXAMPLE_PRICE', 1100); }   // 説明に出す例の価格（税込）
+
+const MIND_OD_STATUS = ['new' => '受付', 'accepted' => '制作中', 'published' => '公開', 'declined' => '見送り', 'merged' => '先の応募に合流'];
+const MIND_OD_DAY_MAX = 5;   // 同じ IP・同じメールからの応募は1日にここまで
+
+function mind_od_tables(): void
+{
+    static $done = false;
+    if ($done) { return; }
+    mind_db()->exec("CREATE TABLE IF NOT EXISTS od_people (
+      email TEXT PRIMARY KEY,               -- 小文字のメール
+      token TEXT NOT NULL UNIQUE,           -- /mind/ondemand/me/<token>
+      name TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS od_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      email TEXT NOT NULL,                  -- od_people.email
+      title TEXT NOT NULL,                  -- 読みたい本（ひとことで）
+      detail TEXT NOT NULL DEFAULT '',      -- 知りたいこと・だれ向けか
+      status TEXT NOT NULL DEFAULT 'new',
+      book_slug TEXT NOT NULL DEFAULT '',   -- 公開した本
+      reply TEXT NOT NULL DEFAULT '',       -- 応募した人への一言（見送りの理由など）
+      ip TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      decided_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_od_req_email ON od_requests(email, id);
+    CREATE INDEX IF NOT EXISTS ix_od_req_book ON od_requests(book_slug);
+    CREATE TABLE IF NOT EXISTS od_credits (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      session_id TEXT NOT NULL UNIQUE,      -- 売れた購入（purchases.session_id）
+      request_id INTEGER NOT NULL,
+      email TEXT NOT NULL,
+      book_slug TEXT NOT NULL,
+      qty INTEGER NOT NULL,
+      unit INTEGER NOT NULL,                -- 1口の価格（税込）
+      yen INTEGER NOT NULL,                 -- お礼の額
+      void INTEGER NOT NULL DEFAULT 0,      -- 1 で数えない（返金になった購入など）
+      mail_ok INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_od_credits_email ON od_credits(email, id);
+    CREATE TABLE IF NOT EXISTS od_payouts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      email TEXT NOT NULL,
+      kind TEXT NOT NULL,                   -- gift／bank
+      yen INTEGER NOT NULL,
+      state TEXT NOT NULL,                  -- requested（振込の申し込み）／paid（渡した）／cancelled
+      code TEXT NOT NULL DEFAULT '',        -- ギフト券のコード
+      note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      paid_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_od_payouts_email ON od_payouts(email, id);");
+    $done = true;
+}
+
+/** お礼の額（1口の税込価格 → 税別価格の MIND_OD_PERCENT %・円未満は切り捨て）× 口数 */
+function mind_od_yen(int $unitIncl, int $qty = 1): int
+{
+    return intdiv(intdiv($unitIncl * 100 + 55, 110) * MIND_OD_PERCENT, 100) * max(1, $qty);
+}
+
+/** その本を応募した人の応募（公開にした応募のうち、いちばん先のもの）。On Demand の本でなければ null */
+function mind_od_request_of_book(string $slug): ?array
+{
+    if (!MIND_OD_ON || $slug === '') { return null; }
+    mind_od_tables();
+    $st = mind_db()->prepare("SELECT * FROM od_requests WHERE book_slug=? AND status='published' ORDER BY id LIMIT 1");
+    $st->execute([$slug]);
+    return $st->fetch() ?: null;
+}
+
+function mind_od_person(string $email): ?array
+{
+    mind_od_tables();
+    $st = mind_db()->prepare('SELECT * FROM od_people WHERE email=?');
+    $st->execute([strtolower(trim($email))]);
+    return $st->fetch() ?: null;
+}
+
+function mind_od_person_by_token(string $tok): ?array
+{
+    if (!preg_match(MIND_TOKEN_RE, $tok)) { return null; }
+    mind_od_tables();
+    $st = mind_db()->prepare('SELECT * FROM od_people WHERE token=?');
+    $st->execute([$tok]);
+    return $st->fetch() ?: null;
+}
+
+function mind_od_me_url(array $person): string
+{
+    return mind_abs('ondemand/me/' . $person['token']);
+}
+
+/** 残高（積んだお礼 − 受け取った分・申し込み中の分） */
+function mind_od_balance(string $email): array
+{
+    mind_od_tables();
+    $em = strtolower(trim($email));
+    $st = mind_db()->prepare('SELECT COALESCE(SUM(yen),0) FROM od_credits WHERE email=? AND void=0');
+    $st->execute([$em]);
+    $earned = (int)$st->fetchColumn();
+    $st = mind_db()->prepare("SELECT COALESCE(SUM(yen),0) FROM od_payouts WHERE email=? AND state<>'cancelled'");
+    $st->execute([$em]);
+    $out = (int)$st->fetchColumn();
+    return ['earned' => $earned, 'out' => $out, 'left' => $earned - $out];
+}
+
+function mind_od_sign(): string
+{
+    return "--\n" . MIND_OD_NAME . "（" . MIND_NAME . "・" . MIND_OPERATOR . "）\n" . MIND_MAIL_FROM . "\n";
+}
+
+/**
+ * 購入を記録したあとに呼ぶ（lib.php の mind_purchase_record）。On Demand の本なら、応募した人にお礼を積んでメールで知らせる。
+ * $p は purchases の行。戻り値は作った od_credits の行か null
+ */
+function mind_od_credit(array $p): ?array
+{
+    $q = mind_od_request_of_book((string)($p['book_slug'] ?? ''));
+    if (!$q) { return null; }
+    $qty = max(1, (int)($p['qty'] ?? 1));
+    $unit = intdiv((int)$p['amount'], $qty);
+    $yen = mind_od_yen($unit, $qty);
+    if ($yen <= 0) { return null; }
+    try {
+        mind_db()->prepare('INSERT INTO od_credits (session_id,request_id,email,book_slug,qty,unit,yen,created_at) VALUES (?,?,?,?,?,?,?,?)')
+            ->execute([(string)$p['session_id'], (int)$q['id'], (string)$q['email'], (string)$p['book_slug'], $qty, $unit, $yen, mind_now()]);
+    } catch (PDOException $e) {
+        return null;   // 同じ購入ではもう積んである
+    }
+    $st = mind_db()->prepare('SELECT * FROM od_credits WHERE session_id=?');
+    $st->execute([(string)$p['session_id']]);
+    $c = $st->fetch() ?: null;
+    $person = mind_od_person((string)$q['email']);
+    if ($c && $person) {
+        $b = mind_book((string)$p['book_slug']);
+        $bal = mind_od_balance((string)$q['email']);
+        $body = h2t((string)$person['name']) . " 様\n\n"
+            . "ご応募いただいた本『" . ($b['title'] ?? $p['book_slug']) . "』が、" . $qty . "冊 購入されました。\n"
+            . "お礼として " . number_format($yen) . "円 を積みました。いまの残高は " . number_format($bal['left']) . "円 です。\n\n"
+            . "残高と受け取りは、あなたのページでご覧いただけます。\n" . mind_od_me_url($person) . "\n\n" . mind_od_sign();
+        $ok = mind_send_mail((string)$q['email'], '【' . MIND_OD_NAME . '】ご応募の本が購入されました', $body, MIND_NAME, MIND_MAIL_FROM, MIND_MAIL_BCC);
+        mind_db()->prepare('UPDATE od_credits SET mail_ok=? WHERE id=?')->execute([$ok ? 1 : 0, (int)$c['id']]);
+    }
+    return $c;
+}
+
+/** 応募を受け付ける。戻り値 ['ok'=>bool,'err'=>string,'person'=>?array,'request'=>?array] */
+function mind_od_submit(array $f, string $ip): array
+{
+    mind_od_tables();
+    $name = trim(str_replace(["\r", "\n"], ' ', (string)($f['name'] ?? '')));
+    $email = strtolower(trim((string)($f['email'] ?? '')));
+    $title = trim(preg_replace('/\s+/u', ' ', (string)($f['title'] ?? '')));
+    $detail = trim(str_replace("\r", '', (string)($f['detail'] ?? '')));
+    if ($title === '' || mb_strlen($title) > 80) { return ['ok' => false, 'err' => '読みたい本を、ひとことで入れてください（80字まで）。']; }
+    if (mb_strlen($detail) > 1000) { return ['ok' => false, 'err' => '知りたいことは1000字までにしてください。']; }
+    if ($name === '' || mb_strlen($name) > 80) { return ['ok' => false, 'err' => 'お名前を入れてください（80字まで）。']; }
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 200) { return ['ok' => false, 'err' => 'メールアドレスを正しく入れてください。']; }
+    if (empty($f['agree'])) { return ['ok' => false, 'err' => '応募の決まりをお読みのうえ、同意の欄に印を付けてください。']; }
+    $db = mind_db();
+    $since = date('Y-m-d H:i:s', time() - 86400);
+    $st = $db->prepare('SELECT COUNT(*) FROM od_requests WHERE created_at>=? AND (ip=? OR email=?)');
+    $st->execute([$since, $ip, $email]);
+    if ((int)$st->fetchColumn() >= MIND_OD_DAY_MAX) { return ['ok' => false, 'err' => 'ご応募が続いたため、いまは受け付けられません。時間をおいてお試しください。']; }
+    $person = mind_od_person($email);
+    if (!$person) {
+        $db->prepare('INSERT OR IGNORE INTO od_people (email,token,name,created_at) VALUES (?,?,?,?)')->execute([$email, mind_new_token(), $name, mind_now()]);
+        $person = mind_od_person($email);
+    }
+    $db->prepare('INSERT INTO od_requests (email,title,detail,ip,created_at) VALUES (?,?,?,?,?)')->execute([$email, $title, $detail, $ip, mind_now()]);
+    $st = $db->prepare('SELECT * FROM od_requests WHERE id=?');
+    $st->execute([(int)$db->lastInsertId()]);
+    $q = $st->fetch();
+    $body = h2t((string)$person['name']) . " 様\n\n"
+        . MIND_OD_NAME . " にご応募いただき、ありがとうございます。次の内容で受け付けました。\n\n"
+        . "■ 読みたい本\n" . $title . "\n" . ($detail !== '' ? "\n■ 知りたいこと\n" . $detail . "\n" : '') . "\n"
+        . "作るかどうかは、当社で確かめてからメールでお知らせします。採用した本が売れると、売れた本の税別価格の" . MIND_OD_PERCENT . "%をお礼としてお渡しします。\n\n"
+        . "応募の状態と、お礼の残高は、あなたのページでご覧いただけます（このページは、あなたお一人のためのものです）。\n" . mind_od_me_url($person) . "\n\n" . mind_od_sign();
+    mind_send_mail($email, '【' . MIND_OD_NAME . '】ご応募を受け付けました', $body, MIND_NAME, MIND_MAIL_FROM, MIND_MAIL_BCC);
+    return ['ok' => true, 'err' => '', 'person' => $person, 'request' => $q];
+}
+
+/**
+ * 応募の状態を変える（管理画面・道具）。published は本の slug が要る。mail が真なら応募した人に知らせる。
+ * 同じ本には、公開の応募を1つだけ（お礼を2人に積まない）
+ */
+function mind_od_set(int $id, string $status, string $slug = '', string $reply = '', bool $mail = true): array
+{
+    mind_od_tables();
+    if (!isset(MIND_OD_STATUS[$status])) { throw new InvalidArgumentException('status は ' . implode('・', array_keys(MIND_OD_STATUS)) . ' のどれか'); }
+    $st = mind_db()->prepare('SELECT * FROM od_requests WHERE id=?');
+    $st->execute([$id]);
+    $q = $st->fetch();
+    if (!$q) { throw new InvalidArgumentException('応募 #' . $id . ' がありません'); }
+    $slug = strtolower(trim($slug));
+    $reply = trim(str_replace("\r", '', $reply));
+    $b = null;
+    if ($status === 'published') {
+        $b = $slug !== '' ? mind_book($slug) : null;
+        if (!$b) { throw new InvalidArgumentException('公開にするには、出した本の slug が要ります（' . $slug . ' は本にありません）'); }
+        $o = mind_od_request_of_book($slug);
+        if ($o && (int)$o['id'] !== $id) { throw new InvalidArgumentException('この本は、応募 #' . (int)$o['id'] . ' の本としてもう公開になっています'); }
+    } else {
+        $slug = '';
+    }
+    mind_db()->prepare('UPDATE od_requests SET status=?, book_slug=?, reply=?, decided_at=? WHERE id=?')->execute([$status, $slug, $reply, mind_now(), $id]);
+    $mailOk = null;
+    $person = mind_od_person((string)$q['email']);
+    if ($mail && $person && $status !== 'new' && $status !== (string)$q['status']) {
+        $line = [
+            'accepted' => "ご応募いただいた本を、作ることにしました。公開しましたら、あらためてお知らせします。",
+            'published' => "ご応募いただいた本を公開しました。\n\n『" . ($b['title'] ?? '') . "』\n" . mind_abs($slug) . "\n\nこの本が売れるたびに、税別価格の" . MIND_OD_PERCENT . "%をお礼として積みます（限定の冊数が売り切れるまで）。ご自身で購入された分も数えます。",
+            'declined' => "ご応募いただいた本は、今回は見送らせていただきます。",
+            'merged' => "ご応募いただいた本は、先にいただいた同じ題の応募と合わせて進めます（お礼は、先に応募された方にお渡しします）。",
+        ][$status];
+        $body = h2t((string)$person['name']) . " 様\n\n" . MIND_OD_NAME . " にご応募いただいた件のお知らせです。\n\n■ 読みたい本\n" . (string)$q['title'] . "\n\n"
+            . $line . "\n" . ($reply !== '' ? "\n" . $reply . "\n" : '') . "\n"
+            . ($status === 'published' && !MIND_DEMO ? "人に勧めるときは、ご自身が応募した本で、売れるとお礼を受け取ることが分かるように、「#PR」などを添えてください。\n\n" : '')
+            . "あなたのページ\n" . mind_od_me_url($person) . "\n\n" . mind_od_sign();
+        $mailOk = mind_send_mail((string)$q['email'], '【' . MIND_OD_NAME . '】ご応募の本について（' . MIND_OD_STATUS[$status] . '）', $body, MIND_NAME, MIND_MAIL_FROM, MIND_MAIL_BCC);
+    }
+    $st->execute([$id]);
+    return ['ok' => true, 'request' => $st->fetch(), 'mail' => $mailOk];
+}
+
+/** ギフト券で受け取る（残高の全額を1枚に）。戻り値 ['ok'=>bool,'err'=>string,'code'=>string,'yen'=>int] */
+function mind_od_take_gift(array $person): array
+{
+    if (!MIND_GC_ON) { return ['ok' => false, 'err' => 'いまはギフト券で受け取れません。', 'code' => '', 'yen' => 0]; }
+    mind_od_tables();
+    mind_gc_tables();
+    $db = mind_db();
+    $em = (string)$person['email'];
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        $yen = mind_od_balance($em)['left'];
+        if ($yen <= 0) { $db->exec('ROLLBACK'); return ['ok' => false, 'err' => '受け取れる残高がありません。', 'code' => '', 'yen' => 0]; }
+        $now = mind_now();
+        $db->prepare("INSERT INTO od_payouts (email,kind,yen,state,created_at,paid_at) VALUES (?,'gift',?,'paid',?,?)")->execute([$em, $yen, $now, $now]);
+        $pid = (int)$db->lastInsertId();
+        $code = mind_gc_new_code();
+        $db->prepare('INSERT INTO giftcards (code,session_id,amount,from_name,from_email,to_name,to_email,message,payment_intent,mail_ok,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+           ->execute([$code, 'od_payout_' . $pid, $yen, MIND_OD_NAME, MIND_MAIL_FROM, mb_substr((string)$person['name'], 0, 80), $em, MIND_OD_NAME . ' のお礼', '', 0, $now, mind_gc_expiry($now)]);
+        $db->prepare('UPDATE od_payouts SET code=? WHERE id=?')->execute([$code, $pid]);
+        $db->exec('COMMIT');
+    } catch (Throwable $e) {
+        $db->exec('ROLLBACK');
+        throw $e;
+    }
+    $c = mind_gc_by_code($code);
+    $body = h2t((string)$person['name']) . " 様\n\n" . MIND_OD_NAME . " のお礼 " . number_format($yen) . "円 を、" . MIND_NAME . " ギフト券でお渡しします。\n\n"
+        . ($c ? mind_gc_how_text($c) . "\n" : '') . mind_od_sign();
+    $ok = mind_send_mail($em, '【' . MIND_OD_NAME . '】お礼のギフト券 ' . number_format($yen) . '円分', $body, MIND_NAME, MIND_MAIL_FROM, MIND_MAIL_BCC);
+    $db->prepare('UPDATE giftcards SET mail_ok=? WHERE code=?')->execute([$ok ? 1 : 0, $code]);
+    return ['ok' => true, 'err' => '', 'code' => $code, 'yen' => $yen];
+}
+
+/** 銀行振込を申し込む（残高の全額。MIND_OD_BANK_MIN 円以上のとき） */
+function mind_od_take_bank(array $person): array
+{
+    mind_od_tables();
+    $db = mind_db();
+    $em = (string)$person['email'];
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        $yen = mind_od_balance($em)['left'];
+        if ($yen < MIND_OD_BANK_MIN) {
+            $db->exec('ROLLBACK');
+            return ['ok' => false, 'err' => '銀行振込は、残高が' . number_format(MIND_OD_BANK_MIN) . '円以上になってからお申し込みいただけます。', 'yen' => 0];
+        }
+        $db->prepare("INSERT INTO od_payouts (email,kind,yen,state,created_at) VALUES (?,'bank',?,'requested',?)")->execute([$em, $yen, mind_now()]);
+        $db->exec('COMMIT');
+    } catch (Throwable $e) {
+        $db->exec('ROLLBACK');
+        throw $e;
+    }
+    $body = h2t((string)$person['name']) . " 様\n\n" . MIND_OD_NAME . " のお礼 " . number_format($yen) . "円 について、銀行振込のお申し込みを受け付けました。\n\n"
+        . mind_od_bank_text() . "\n\n" . mind_od_sign();
+    mind_send_mail($em, '【' . MIND_OD_NAME . '】銀行振込のお申し込みを受け付けました（' . number_format($yen) . '円）', $body, MIND_NAME, MIND_MAIL_FROM, MIND_MAIL_BCC);
+    return ['ok' => true, 'err' => '', 'yen' => $yen];
+}
+
+function mind_od_bank_text(): string
+{
+    return '銀行振込は、月末にしめて、翌月にお支払いします。振込先は、お支払いの前にメールでお伺いします。振込手数料は当社が負担します。';
+}
+
+/** 応募の決まり（説明のページと、応募した人のページで同じものを出す） */
+function mind_od_terms(): array
+{
+    $ex = (int)MIND_OD_EXAMPLE_PRICE;
+    return [
+        '応募に費用はかかりません。お一人で、いくつでも応募できます。',
+        '作るかどうかは、当社が決めます。実際に動かして確かめられる題だけを本にします。実在の方についての本、ほかの方の著作物をもとにする本、医療・法律・投資の助言にあたる本は、お受けできません。',
+        '同じ題の応募が重なったときは、先に応募された方の応募として進めます。',
+        '本は ' . mind_imprint_name() . ' が書いて出版します。著作権は当社にあり、本に応募した方のお名前は出しません。',
+        '本の価格は当社が決めます。ほかの本と同じく、売れると価格が上がります。',
+        'お礼は、売れた本の税別価格の' . MIND_OD_PERCENT . '%です（税込' . number_format($ex) . '円の本なら、1冊につき' . number_format(mind_od_yen($ex)) . '円）。応募した方がご自身で購入された分も数えます。',
+        'お礼を積むのは、その本の限定の冊数が売り切れるまでです。返金になった購入は数えません。',
+        'お礼は、' . MIND_NAME . ' ギフト券ならいつでも受け取れます（ギフト券の有効期限は発行の日から' . (int)MIND_GC_MONTHS . 'か月）。銀行振込は、残高が' . number_format(MIND_OD_BANK_MIN) . '円以上になってから申し込めます。' . mind_od_bank_text(),
+        '応募した本を人に勧めるときは、売れるとお礼を受け取ることが分かるように、「#PR」などを添えてください。',
+        'お礼は、応募へのお礼としてお渡しするもので、原稿料・著作権の使用料ではありません。収入を約束するものではありません。',
+    ];
+}
+
+function mind_od_faq(): array
+{
+    return [
+        ['どんな本を頼めますか。', 'AI やソフトの使い方、仕事の進め方など、当社が実際に動かして確かめられる題です。たとえば「Claude Code で動画を編集する方法」「Skill で業務を自動で進める方法」のような本です。'],
+        ['費用はかかりますか。', '応募に費用はかかりません。本を読むときは、ほかの方と同じように購入します。'],
+        ['お礼はいくらですか。', '売れた本の税別価格の' . MIND_OD_PERCENT . '%です。税込' . number_format((int)MIND_OD_EXAMPLE_PRICE) . '円の本なら、1冊につき' . number_format(mind_od_yen((int)MIND_OD_EXAMPLE_PRICE)) . '円です。'],
+        ['自分で買ってもよいですか。', 'はい。応援の気持ち、読みたい気持ちからご自身で購入された分も、お礼に数えます。'],
+        ['応募したら、必ず本になりますか。', '作るかどうかは当社が決めます。結果は、応募のときのメールアドレスにお知らせします。'],
+        ['お礼はどう受け取りますか。', MIND_NAME . ' ギフト券ならいつでも、銀行振込は残高が' . number_format(MIND_OD_BANK_MIN) . '円以上になってから受け取れます。応募のあとに届く、あなたのページから選びます。'],
+    ];
+}
+
+/** 採用した応募（制作中・公開）。一覧に出すのは題と状態だけ（応募した人の名前・メールは出さない） */
+function mind_od_public_list(int $limit = 60): array
+{
+    mind_od_tables();
+    return mind_db()->query("SELECT id,title,status,book_slug,decided_at FROM od_requests WHERE status IN ('accepted','published') ORDER BY decided_at DESC, id DESC LIMIT " . (int)$limit)->fetchAll();
+}
+
+/** /mind/ondemand */
+function mind_page_ondemand(): void
+{
+    if (!MIND_OD_ON) { mind_nocache(); mind_deny(404, 'ページが見つかりません', 'このページは見つかりません。'); return; }
+    header('Cache-Control: private, no-store');
+    $f = ['title' => '', 'detail' => '', 'name' => '', 'email' => ''];
+    $err = ''; $done = null;
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+        foreach ($f as $k => $_) { $f[$k] = (string)($_POST[$k] ?? ''); }
+        if ((string)($_POST['website'] ?? '') !== '') {   // 機械の書き込み: 受け付けたことにして何もしない
+            $done = ['person' => null];
+        } else {
+            $res = mind_od_submit($f + ['agree' => !empty($_POST['agree'])], mind_client_ip());
+            if ($res['ok']) { $done = $res; } else { $err = $res['err']; }
+        }
+    }
+    $ex = (int)MIND_OD_EXAMPLE_PRICE;
+    $faq = mind_od_faq();
+    $desc = '読みたい電子書籍を応募すると、' . mind_imprint_name() . ' が本にします。応募に費用はかからず、その本が売れると、税別価格の' . MIND_OD_PERCENT . '%を応募した方にお渡しします。';
+    mind_head(MIND_OD_NAME . '｜' . MIND_OD_CATCH . '｜' . MIND_NAME, [
+        'desc' => $desc,
+        'canonical' => mind_abs('ondemand'),
+        'og_title' => MIND_OD_NAME . '｜' . MIND_OD_CATCH,
+        'jsonld' => [
+            mind_crumb_ld([[MIND_NAME, mind_abs('')], [MIND_OD_NAME, mind_abs('ondemand')]]),
+            ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => array_map(fn($q) => ['@type' => 'Question', 'name' => $q[0], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $q[1]]], $faq)],
+        ],
+    ]);
+    echo '<div class="wrap" style="max-width:820px"><p class="src" style="margin:0"><a href="' . h(mind_url('')) . '">' . h(MIND_NAME) . '</a> ＞ ' . h(MIND_OD_NAME) . '</p>'
+        . '<h1>' . h(MIND_OD_NAME) . '</h1>'
+        . '<p style="font-size:19px;font-weight:700;margin:0 0 14px">' . h(MIND_OD_CATCH) . '</p>';
+    if ($done) {
+        echo '<div class="note">ご応募を受け付けました。入力されたメールアドレスに、受け付けの内容と、あなたのページのリンクをお送りしました。</div>';
+        if (MIND_DEMO && !empty($done['person'])) {   // 見本: メールを送らないので、ページのリンクを画面に出す
+            echo '<div class="panel"><p style="margin:0 0 8px">見本のため、メールは送らずに、あなたのページのリンクをここに出します。</p><p style="margin:0"><a class="btn" href="' . h(mind_od_me_url($done['person'])) . '">あなたのページを開く</a></p></div>';
+        } else {
+            echo '<div class="panel"><p style="margin:0">数分たっても届かない場合は、迷惑メールのフォルダもご確認ください。差出人は ' . h(MIND_MAIL_FROM) . ' です。</p></div>';
+        }
+        $f = ['title' => '', 'detail' => '', 'name' => '', 'email' => ''];
+    }
+    echo '<div class="panel"><p style="margin:0 0 8px">「こんな本がほしい」「こういう本を読みたい」を送ってください。' . h(mind_imprint_name()) . ' が、実際に動かして確かめたうえで電子書籍にします。</p>'
+        . '<p style="margin:0 0 8px">応募に費用はかかりません。その本が売れると、売れた本の税別価格の' . MIND_OD_PERCENT . '%を、応募した方にお礼としてお渡しします。税込' . number_format($ex) . '円の本なら、1冊につき' . number_format(mind_od_yen($ex)) . '円です。</p>'
+        . '<p style="margin:0">応援の気持ち、読みたい気持ちから、ご自身で購入された分も数えます。</p></div>'
+        . '<h2>進み方</h2><div class="panel"><ol style="margin:0;padding-left:1.3em">'
+        . '<li>下のフォームから、読みたい本を応募します。</li>'
+        . '<li>当社が、作るかどうかを確かめて、メールでお知らせします。</li>'
+        . '<li>採用した本を、' . h(MIND_NAME) . ' で下書きの版から公開します。</li>'
+        . '<li>本が売れるたびに、お礼があなたのページに積まれます。</li>'
+        . '<li>お礼は、ギフト券か銀行振込で受け取ります。</li></ol></div>';
+
+    echo '<h2 id="form">読みたい本を応募する</h2>';
+    if ($err !== '') { echo '<div class="alert">' . h($err) . '</div>'; }
+    echo '<form class="f panel" method="post" action="' . h(mind_url('ondemand')) . '#form">'
+        . '<div style="position:absolute;left:-9999px" aria-hidden="true"><label>空けておいてください<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>'
+        . '<label>読みたい本（必須・ひとことで）<input type="text" name="title" required maxlength="80" placeholder="例: Claude Code で動画を編集する方法" value="' . h($f['title']) . '"></label>'
+        . '<label>知りたいこと・だれに向けた本か（任意）<textarea name="detail" rows="5" maxlength="1000">' . h($f['detail']) . '</textarea></label>'
+        . '<label>お名前（必須）<input type="text" name="name" required maxlength="80" autocomplete="name" value="' . h($f['name']) . '"></label>'
+        . '<label>メールアドレス（必須）<input type="email" name="email" required maxlength="200" autocomplete="email" value="' . h($f['email']) . '"></label>'
+        . '<p class="src" style="margin:12px 0 0">お名前とメールアドレスは、結果のお知らせとお礼のお渡しに使います。本やこのページには出しません。</p>'
+        . '<label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px"><input type="checkbox" name="agree" value="1" required style="width:auto;margin-top:5px"><span><a href="#terms">応募の決まり</a>を読み、同意します。</span></label>'
+        . '<p style="margin:14px 0 0"><button class="btn" type="submit">この内容で応募する</button></p></form>';
+
+    $list = mind_od_public_list();
+    if ($list) {
+        echo '<h2 id="list">採用した本</h2><div class="panel"><ul style="margin:0;padding-left:1.2em">';
+        foreach ($list as $q) {
+            $b = (string)$q['status'] === 'published' ? mind_book((string)$q['book_slug']) : null;
+            echo '<li>' . ($b && mind_book_shown($b) ? '<a href="' . h(mind_url((string)$b['slug'])) . '">' . h($b['title']) . '</a>　<span class="src">公開中</span>'
+                : h($q['title']) . '　<span class="src">制作中</span>') . '</li>';
+        }
+        echo '</ul></div>';
+    }
+
+    echo '<h2 id="terms">応募の決まり</h2><div class="panel"><ol style="margin:0;padding-left:1.3em">';
+    foreach (mind_od_terms() as $t) { echo '<li style="margin:0 0 6px">' . h($t) . '</li>'; }
+    echo '</ol></div><h2 id="faq">よくある質問</h2>';
+    foreach ($faq as $q) { echo '<div class="panel" style="margin:0 0 10px"><p style="margin:0 0 6px;font-weight:700">' . h($q[0]) . '</p><p style="margin:0">' . h($q[1]) . '</p></div>'; }
+    echo '<p style="margin:16px 0 0"><a href="' . h(mind_url('')) . '">' . h(MIND_NAME) . ' の本の一覧を見る</a></p></div>';
+    mind_foot();
+}
+
+/** /mind/ondemand/me/<鍵>（GET: 応募とお礼を見る・POST: 受け取る） */
+function mind_page_ondemand_me(string $tok): void
+{
+    mind_nocache();
+    $person = MIND_OD_ON ? mind_od_person_by_token($tok) : null;
+    if (!$person) { mind_deny(404, 'ページが見つかりません', 'このページは見つかりません。'); return; }
+    $em = (string)$person['email'];
+    $msg = ''; $err = ''; $code = '';
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+        $do = (string)($_POST['do'] ?? '');
+        if ($do === 'gift') {
+            $r = mind_od_take_gift($person);
+            if ($r['ok']) { $msg = number_format($r['yen']) . '円分のギフト券を発行しました。コードはメールでもお送りしました。'; $code = $r['code']; } else { $err = $r['err']; }
+        } elseif ($do === 'bank') {
+            $r = mind_od_take_bank($person);
+            if ($r['ok']) { $msg = number_format($r['yen']) . '円の銀行振込のお申し込みを受け付けました。'; } else { $err = $r['err']; }
+        }
+    }
+    $bal = mind_od_balance($em);
+    $st = mind_db()->prepare('SELECT * FROM od_requests WHERE email=? ORDER BY id DESC');
+    $st->execute([$em]);
+    $reqs = $st->fetchAll();
+    $st = mind_db()->prepare('SELECT * FROM od_credits WHERE email=? ORDER BY id DESC LIMIT 300');
+    $st->execute([$em]);
+    $credits = $st->fetchAll();
+    $st = mind_db()->prepare('SELECT * FROM od_payouts WHERE email=? ORDER BY id DESC LIMIT 100');
+    $st->execute([$em]);
+    $pays = $st->fetchAll();
+
+    mind_head('あなたのページ｜' . MIND_OD_NAME, ['noindex' => true]);
+    echo '<div class="wrap" style="max-width:820px"><p class="src" style="margin:0"><a href="' . h(mind_url('ondemand')) . '">' . h(MIND_OD_NAME) . '</a> ＞ あなたのページ</p>'
+        . '<h1>' . h((string)$person['name']) . ' 様のページ</h1>'
+        . '<p class="src" style="margin:0 0 12px">このページは、あなたお一人のためのものです。アドレスを人に渡さないでください。</p>';
+    if ($msg !== '') { echo '<div class="note">' . h($msg) . '</div>'; }
+    if ($err !== '') { echo '<div class="alert">' . h($err) . '</div>'; }
+    if ($code !== '' && ($c = mind_gc_by_code($code))) { echo mind_gc_code_html($c) . '<p style="margin:8px 0 14px"><a href="' . h(mind_url('giftcard/' . $code)) . '">ギフト券の残高のページを開く</a></p>'; }
+
+    echo '<h2>お礼の残高</h2><div class="panel"><p style="margin:0 0 6px;font-size:22px;font-weight:700">' . number_format($bal['left']) . '円</p>'
+        . '<p class="src" style="margin:0 0 12px">これまでに積んだお礼 ' . number_format($bal['earned']) . '円　／　受け取った・申し込んだ分 ' . number_format($bal['out']) . '円</p>';
+    if ($bal['left'] > 0) {
+        echo '<form method="post" action="' . h(mind_url('ondemand/me/' . $tok)) . '" style="display:flex;gap:10px;flex-wrap:wrap">';
+        if (MIND_GC_ON) { echo '<button class="btn" name="do" value="gift" onclick="return confirm(\'残高の全額をギフト券で受け取ります。よろしいですか。\')">ギフト券で受け取る（' . number_format($bal['left']) . '円）</button>'; }
+        if ($bal['left'] >= MIND_OD_BANK_MIN) { echo '<button class="btn gray" name="do" value="bank" onclick="return confirm(\'残高の全額の銀行振込を申し込みます。よろしいですか。\')">銀行振込を申し込む（' . number_format($bal['left']) . '円）</button>'; }
+        echo '</form>';
+    }
+    echo '<p class="src" style="margin:12px 0 0">' . h(MIND_NAME) . ' ギフト券ならいつでも受け取れます（有効期限は発行の日から' . (int)MIND_GC_MONTHS . 'か月）。銀行振込は、残高が' . number_format(MIND_OD_BANK_MIN) . '円以上になってから申し込めます。' . h(mind_od_bank_text()) . '</p></div>';
+
+    echo '<h2>応募した本</h2><div class="scroll"><table class="t"><tr><th>応募の日</th><th>読みたい本</th><th>状態</th><th>売れた冊数</th><th>お礼</th></tr>';
+    if (!$reqs) { echo '<tr><td colspan="5" class="src">まだありません。</td></tr>'; }
+    foreach ($reqs as $q) {
+        $n = 0; $y = 0;
+        foreach ($credits as $c) { if ((int)$c['request_id'] === (int)$q['id'] && (int)$c['void'] === 0) { $n += (int)$c['qty']; $y += (int)$c['yen']; } }
+        $b = (string)$q['status'] === 'published' ? mind_book((string)$q['book_slug']) : null;
+        echo '<tr><td class="src" style="white-space:nowrap">' . h(substr((string)$q['created_at'], 0, 10)) . '</td>'
+            . '<td>' . h($q['title']) . ($b ? '<br><a href="' . h(mind_url((string)$b['slug'])) . '">『' . h($b['title']) . '』</a>' : '')
+            . ((string)$q['reply'] !== '' ? '<br><span class="src">' . nl2br(h($q['reply'])) . '</span>' : '') . '</td>'
+            . '<td style="white-space:nowrap">' . h(MIND_OD_STATUS[(string)$q['status']] ?? (string)$q['status']) . '</td>'
+            . '<td style="white-space:nowrap">' . ($b ? $n . '冊' : '') . '</td><td style="white-space:nowrap">' . ($b ? number_format($y) . '円' : '') . '</td></tr>';
+    }
+    echo '</table></div>';
+
+    if ($credits) {
+        echo '<h2>積んだお礼</h2><div class="scroll"><table class="t"><tr><th>日時</th><th>本</th><th>冊数</th><th>お礼</th></tr>';
+        foreach ($credits as $c) {
+            $b = mind_book((string)$c['book_slug']);
+            echo '<tr><td class="src" style="white-space:nowrap">' . h(substr((string)$c['created_at'], 0, 16)) . '</td><td>' . h($b['title'] ?? $c['book_slug']) . '</td>'
+                . '<td>' . (int)$c['qty'] . '冊</td><td style="white-space:nowrap">' . ((int)$c['void'] === 1 ? '<span class="src">数えない（返金など）</span>' : number_format((int)$c['yen']) . '円') . '</td></tr>';
+        }
+        echo '</table></div>';
+    }
+    if ($pays) {
+        echo '<h2>受け取り</h2><div class="scroll"><table class="t"><tr><th>日時</th><th>受け取り方</th><th>金額</th><th>状態</th></tr>';
+        foreach ($pays as $p) {
+            $state = ['requested' => '申し込み中', 'paid' => (string)$p['kind'] === 'gift' ? '発行した' : '振り込んだ', 'cancelled' => '取り消し'][(string)$p['state']] ?? (string)$p['state'];
+            echo '<tr><td class="src" style="white-space:nowrap">' . h(substr((string)$p['created_at'], 0, 16)) . '</td>'
+                . '<td>' . ((string)$p['kind'] === 'gift' ? 'ギフト券' . ((string)$p['code'] !== '' ? '　<a href="' . h(mind_url('giftcard/' . $p['code'])) . '">' . h(mind_gc_fmt((string)$p['code'])) . '</a>' : '') : '銀行振込') . '</td>'
+                . '<td style="white-space:nowrap">' . number_format((int)$p['yen']) . '円</td><td>' . h($state) . '</td></tr>';
+        }
+        echo '</table></div>';
+    }
+    echo '<h2>応募の決まり</h2><div class="panel"><ol style="margin:0;padding-left:1.3em">';
+    foreach (mind_od_terms() as $t) { echo '<li style="margin:0 0 6px">' . h($t) . '</li>'; }
+    echo '</ol></div><p style="margin:16px 0 0"><a class="btn gray" href="' . h(mind_url('ondemand')) . '#form">もう1冊、応募する</a></p></div>';
+    mind_foot();
+}
+
+/** 管理画面の POST（do=od_set／od_paid／od_cancel／od_void）。扱ったら結果の文を返す。扱わなければ null */
+function mind_od_admin_post(string $do): ?string
+{
+    if (strncmp($do, 'od_', 3) !== 0) { return null; }
+    mind_od_tables();
+    $id = (int)($_POST['id'] ?? 0);
+    if ($do === 'od_set') {
+        $r = mind_od_set($id, (string)($_POST['status'] ?? ''), (string)($_POST['slug'] ?? ''), (string)($_POST['reply'] ?? ''), !empty($_POST['mail']));
+        return '応募 #' . $id . ' を「' . MIND_OD_STATUS[(string)$r['request']['status']] . '」にしました。' . ($r['mail'] === null ? '（メールは送っていません）' : ($r['mail'] ? '応募した人にメールで知らせました。' : 'メールは送れませんでした。'));
+    }
+    if ($do === 'od_paid' || $do === 'od_cancel') {
+        $st = mind_db()->prepare("UPDATE od_payouts SET state=?, paid_at=?, note=? WHERE id=? AND kind='bank' AND state='requested'");
+        $st->execute([$do === 'od_paid' ? 'paid' : 'cancelled', $do === 'od_paid' ? mind_now() : null, mb_substr(trim((string)($_POST['note'] ?? '')), 0, 200), $id]);
+        if ($st->rowCount() !== 1) { throw new InvalidArgumentException('振込の申し込み #' . $id . ' は、もう扱ってあります'); }
+        return '振込の申し込み #' . $id . ' を' . ($do === 'od_paid' ? '「払った」にしました。' : '取り消しました（残高に戻ります）。');
+    }
+    if ($do === 'od_void' || $do === 'od_unvoid') {
+        mind_db()->prepare('UPDATE od_credits SET void=? WHERE id=?')->execute([$do === 'od_void' ? 1 : 0, $id]);
+        return 'お礼 #' . $id . ' を' . ($do === 'od_void' ? '数えないようにしました。' : '数えるように戻しました。');
+    }
+    return null;
+}
+
+/** 管理画面: 応募・振込の申し込み・積んだお礼 */
+function mind_od_admin_html(string $csrfField): string
+{
+    if (!MIND_OD_ON) { return ''; }
+    mind_od_tables();
+    $act = h(mind_url('admin')) . '#ondemand';
+    $rs = mind_db()->query("SELECT q.*, p.name, p.token FROM od_requests q LEFT JOIN od_people p ON p.email=q.email ORDER BY CASE q.status WHEN 'new' THEN 0 WHEN 'accepted' THEN 1 ELSE 2 END, q.id DESC LIMIT 500")->fetchAll();
+    $o = '<h2 id="ondemand">' . h(MIND_OD_NAME) . '（応募とお礼）</h2>'
+        . '<p class="src" style="margin:0 0 8px">公開にするときは、出した本の slug を入れます。その本が売れるたびに、税別価格の' . MIND_OD_PERCENT . '%が応募した人に積まれます。「知らせる」に印があると、状態を変えたときに応募した人へメールを送ります。</p>'
+        . '<div class="scroll"><table class="t"><tr><th>#</th><th>応募</th><th>応募した人</th><th>読みたい本</th><th>状態を変える</th></tr>';
+    if (!$rs) { $o .= '<tr><td colspan="5" class="src">まだありません。</td></tr>'; }
+    foreach ($rs as $q) {
+        $sel = '';
+        foreach (MIND_OD_STATUS as $k => $t) { $sel .= '<option value="' . $k . '"' . ($k === (string)$q['status'] ? ' selected' : '') . '>' . h($t) . '</option>'; }
+        $o .= '<tr><td>' . (int)$q['id'] . '</td><td class="src" style="white-space:nowrap">' . h(substr((string)$q['created_at'], 0, 16)) . '</td>'
+            . '<td>' . h((string)$q['name']) . '<br><span style="font-size:12.5px">' . h($q['email']) . '</span>'
+            . ((string)($q['token'] ?? '') !== '' ? '<br><a class="src" href="' . h(mind_url('ondemand/me/' . $q['token'])) . '">その人のページ</a>' : '') . '</td>'
+            . '<td><b>' . h($q['title']) . '</b>' . ((string)$q['detail'] !== '' ? '<br><span style="font-size:13px">' . nl2br(h($q['detail'])) . '</span>' : '') . '</td>'
+            . '<td><form method="post" action="' . $act . '" style="display:grid;gap:4px;min-width:230px">' . $csrfField . '<input type="hidden" name="id" value="' . (int)$q['id'] . '">'
+            . '<select name="status">' . $sel . '</select>'
+            . '<input type="text" name="slug" placeholder="公開した本の slug" value="' . h($q['book_slug']) . '">'
+            . '<textarea name="reply" rows="2" placeholder="応募した人への一言（任意）">' . h($q['reply']) . '</textarea>'
+            . '<label style="font-size:13px"><input type="checkbox" name="mail" value="1" checked style="width:auto"> 知らせる</label>'
+            . '<button class="btn gray" name="do" value="od_set">保存</button></form></td></tr>';
+    }
+    $o .= '</table></div>';
+
+    $ps = mind_db()->query("SELECT * FROM od_payouts WHERE kind='bank' ORDER BY CASE state WHEN 'requested' THEN 0 ELSE 1 END, id DESC LIMIT 200")->fetchAll();
+    $o .= '<p style="margin:14px 0 6px;font-weight:700">銀行振込の申し込み</p><div class="scroll"><table class="t"><tr><th>#</th><th>申し込み</th><th>応募した人</th><th>金額</th><th>状態</th><th></th></tr>';
+    if (!$ps) { $o .= '<tr><td colspan="6" class="src">ありません。</td></tr>'; }
+    foreach ($ps as $p) {
+        $o .= '<tr><td>' . (int)$p['id'] . '</td><td class="src" style="white-space:nowrap">' . h(substr((string)$p['created_at'], 0, 16)) . '</td><td>' . h($p['email']) . '</td>'
+            . '<td style="white-space:nowrap">' . number_format((int)$p['yen']) . '円</td>'
+            . '<td>' . ((string)$p['state'] === 'requested' ? '<span class="warn">まだ払っていない</span>' : ((string)$p['state'] === 'paid' ? '払った ' . h(substr((string)$p['paid_at'], 0, 10)) : '取り消し') . ' ' . h($p['note'])) . '</td><td>';
+        if ((string)$p['state'] === 'requested') {
+            $o .= '<form method="post" action="' . $act . '" style="display:flex;gap:4px;flex-wrap:wrap">' . $csrfField . '<input type="hidden" name="id" value="' . (int)$p['id'] . '">'
+                . '<input type="text" name="note" placeholder="振込の日など" style="max-width:11em"><button class="btn gray" name="do" value="od_paid">払った</button><button class="btn gray" name="do" value="od_cancel">取り消す</button></form>';
+        }
+        $o .= '</td></tr>';
+    }
+    $o .= '</table></div>';
+
+    $cs = mind_db()->query('SELECT * FROM od_credits ORDER BY id DESC LIMIT 300')->fetchAll();
+    $sum = (int)mind_db()->query('SELECT COALESCE(SUM(yen),0) FROM od_credits WHERE void=0')->fetchColumn();
+    $out = (int)mind_db()->query("SELECT COALESCE(SUM(yen),0) FROM od_payouts WHERE state<>'cancelled'")->fetchColumn();
+    $o .= '<p style="margin:14px 0 6px;font-weight:700">積んだお礼（合計 ' . number_format($sum) . '円　／　まだ渡していない残高 ' . number_format($sum - $out) . '円）</p>'
+        . '<div class="scroll"><table class="t"><tr><th>#</th><th>日時</th><th>本</th><th>応募した人</th><th>冊数</th><th>お礼</th><th></th></tr>';
+    if (!$cs) { $o .= '<tr><td colspan="7" class="src">まだありません。</td></tr>'; }
+    foreach ($cs as $c) {
+        $o .= '<tr><td>' . (int)$c['id'] . '</td><td class="src" style="white-space:nowrap">' . h(substr((string)$c['created_at'], 0, 16)) . '</td><td>' . h($c['book_slug']) . '</td><td>' . h($c['email']) . '</td>'
+            . '<td>' . (int)$c['qty'] . '</td><td style="white-space:nowrap">' . number_format((int)$c['yen']) . '円' . ((int)$c['void'] === 1 ? '<br><span class="src">数えない</span>' : '') . '</td>'
+            . '<td><form method="post" action="' . $act . '">' . $csrfField . '<input type="hidden" name="id" value="' . (int)$c['id'] . '">'
+            . ((int)$c['void'] === 1 ? '<button class="btn gray" name="do" value="od_unvoid">数える</button>' : '<button class="btn gray" name="do" value="od_void">数えない（返金）</button>') . '</form></td></tr>';
+    }
+    return $o . '</table></div>';
+}

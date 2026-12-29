@@ -139,7 +139,7 @@ function mind_ref_credit(array $p, string $code, string $buyerEmail): ?array
     $tok = mind_new_token();
     try {
         mind_db()->prepare('INSERT INTO referral_rewards (session_id,referrer_id,email,sold_slug,max_price,cash_yen,token,created_at) VALUES (?,?,?,?,?,?,?,?)')
-            ->execute([(string)$p['session_id'], (int)$ref['id'], $em, (string)$p['book_slug'], $unit, mind_ref_is_partner($em) ? mind_ref_cash($unit) : 0, $tok, mind_now()]);
+            ->execute([(string)$p['session_id'], (int)$ref['id'], $em, (string)$p['book_slug'], $unit, (mind_ref_is_partner($em) && !mind_od_request_of_book((string)$p['book_slug'])) ? mind_ref_cash($unit) : 0, $tok, mind_now()]);   // On Demand の本は、応募した人に5割を渡すので、紹介のお礼は本だけ
     } catch (PDOException $e) {
         return null;   // 同じ購入ではもう作ってある
     }
