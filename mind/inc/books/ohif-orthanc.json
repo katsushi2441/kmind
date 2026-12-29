@@ -67,5 +67,9 @@
    "OHIF Viewer を日本語で導入（研究・教育用に、自社のサーバーに2日で）",
    "https://exbridge.jp/vibeblog/2026-12-06-ohif-nihongo-customize-2days.html"
   ]
- ]
+ ],
+ "seo": {
+  "title": "OHIF Viewer と Orthanc の使い方｜DICOMビューアを日本語で自社サーバーに（研究・教育用）",
+  "desc": "OHIF Viewer はブラウザで医療画像（DICOM）を見るビューア、Orthanc は画像をためるサーバーです。Docker Compose での導入と日本語の画面を解説した、研究・教育用の環境を作る本です。診断には使えません。"
+ }
 }

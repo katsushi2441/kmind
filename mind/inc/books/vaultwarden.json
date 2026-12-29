@@ -67,5 +67,9 @@
    "Vaultwarden を日本語で導入・カスタマイズ（御社の部署と退職時の手順に合わせて2日で）",
    "https://exbridge.jp/vibeblog/2026-12-06-vaultwarden-nihongo-customize-2days.html"
   ]
- ]
+ ],
+ "seo": {
+  "title": "Vaultwarden の使い方｜社内のパスワードを部署ごとに共有（Docker での導入・日本語・退職時の手順）",
+  "desc": "Vaultwarden は、Bitwarden 互換のパスワード管理を自社のサーバーで動かすオープンソースです。Dockerでの導入、部署ごとの共有の分け方、2段階認証、バックアップ、社員が退職するときの手順までを解説した本です。"
+ }
 }

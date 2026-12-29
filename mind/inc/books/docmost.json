@@ -67,5 +67,9 @@
    "Docmost を日本語で導入・カスタマイズ（社内 Wiki を御社の書き方に合わせて2日で）",
    "https://exbridge.jp/vibeblog/2026-12-06-docmost-nihongo-customize-2days.html"
   ]
- ]
+ ],
+ "seo": {
+  "title": "Docmost とは｜社内Wikiを自社サーバーで日本語で使う（導入・使い方・日本語検索の直し方）",
+  "desc": "Docmost は、手順書や議事録を置く社内Wikiのオープンソースです。画面は設定で日本語にできます。Dockerでの導入、日本語の検索で困るところの直し方、権限の設計、Notionからの移し方までを解説した本です。"
+ }
 }

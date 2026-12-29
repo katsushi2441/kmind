@@ -67,5 +67,9 @@
    "Baserow を日本語で導入・カスタマイズ（Excel の台帳を御社の要件に合わせて2日で）",
    "https://exbridge.jp/vibeblog/2026-12-06-baserow-nihongo-customize-2days.html"
   ]
- ]
+ ],
+ "seo": {
+  "title": "Baserow を日本語で使う方法｜Excel の台帳を社内のWebデータベースに（導入・運用）",
+  "desc": "Baserow 2.4.1 の言語の一覧に日本語はなく、そのままでは画面が英語です。日本語の訳を組み込む方法、Dockerでの導入、Excel の顧客・案件・備品の台帳の移し方、バックアップまでを解説した本です。"
+ }
 }

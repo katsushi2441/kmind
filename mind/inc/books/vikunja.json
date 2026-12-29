@@ -67,5 +67,9 @@
    "Vikunja を日本語で導入・カスタマイズ（2日で御社の回し方に合わせる）",
    "https://exbridge.jp/vibeblog/2026-12-06-vikunja-nihongo-customize-2days.html"
   ]
- ]
+ ],
+ "seo": {
+  "title": "Vikunja の使い方｜日本語の画面でタスク管理（Docker での導入・チーム・スマホ同期）",
+  "desc": "Vikunja は、自社のサーバーで動くタスク管理のオープンソースです。画面を日本語にする設定、Dockerでの導入、プロジェクトとチームの分け方、今のタスクの移し方、バックアップまでを日本語で解説した本です。"
+ }
 }

@@ -67,5 +67,9 @@
    "OCRmyPDF を日本語で導入・カスタマイズ（御社の書類に合わせて2日で）",
    "https://exbridge.jp/vibeblog/2026-12-06-ocrmypdf-nihongo-customize-2days.html"
   ]
- ]
+ ],
+ "seo": {
+  "title": "OCRmyPDF の使い方｜日本語のスキャンPDFを文字で検索できるPDFに（縦書き・FAX・請求書）",
+  "desc": "OCRmyPDF は、スキャンしたPDFを文字で検索できるPDFにするオープンソースです。日本語と縦書きの言語データの入れ方、書類の種類ごとの設定、フォルダに入れるだけで変換される仕組みまでを、実測の数字つきで解説した本です。"
+ }
 }

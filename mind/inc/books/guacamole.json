@@ -67,5 +67,9 @@
    "Apache Guacamole を日本語で導入・カスタマイズ（御社の要件に合わせて2日で）",
    "https://exbridge.jp/vibeblog/2026-12-06-guacamole-nihongo-customize-2days.html"
   ]
- ]
+ ],
+ "seo": {
+  "title": "Apache Guacamole とは｜ブラウザだけで社内のPCにつなぐ（VNC・RDP・SSH の導入と使い方）",
+  "desc": "Apache Guacamole は、ブラウザだけで社内のPCやサーバーに VNC・RDP・SSH でつなぐオープンソースです。Dockerでの導入、接続先の登録、権限と2段階認証、総当たり対策、録画の整理までを日本語で解説した本です。"
+ }
 }

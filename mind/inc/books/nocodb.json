@@ -67,5 +67,9 @@
    "NocoDB を日本語で導入・カスタマイズ（御社の台帳に合わせて2日で）",
    "https://exbridge.jp/vibeblog/2026-12-06-nocodb-nihongo-customize-2days.html"
   ]
- ]
+ ],
+ "seo": {
+  "title": "NocoDB を日本語で使う方法｜Excel の台帳を社内のWebデータベースに（Docker での導入・台帳の型）",
+  "desc": "NocoDB は日本語の訳が入っていますが、一部の画面に英語が残ります。残りを日本語にする方法、Dockerでの導入、Excel の顧客・案件・備品の台帳を崩さずに移す手順、バックアップまでを解説した本です。"
+ }
 }
