@@ -71,5 +71,9 @@
    "paperless-ngx を日本語で導入・カスタマイズ（紙と PDF の書類を、検索できる形で御社のサーバーに2日で）",
    "https://exbridge.jp/vibeblog/2026-12-06-paperless-ngx-nihongo-customize-2days.html"
   ]
- ]
+ ],
+ "seo": {
+  "title": "paperless-ngx の使い方｜日本語のOCR設定と、請求書・契約書を検索できる形で貯める導入手順",
+  "desc": "paperless-ngx は、紙とPDFの書類を検索できる形で貯めるオープンソースです。公式のイメージには日本語のOCRのデータが入っていないので、直す3か所の設定と、Dockerでの導入、分類、バックアップまでを日本語で解説した本です。"
+ }
 }

@@ -67,5 +67,9 @@
    "Claude Codeで、広聴AIの誤読の測定から開発者への報告までを1日で回した",
    "https://exbridge.jp/vibeblog/2026-10-08-claude-code-kouchou-ai-gidoku.html"
   ]
- ]
+ ],
+ "seo": {
+  "title": "広聴AIの使い方｜APIキーなし・GPUなしでも動く完全ローカルの導入（意見の分析とレポート）",
+  "desc": "広聴AIを OpenAI の API キーなしで、付属の ollama と gemma4:e4b で自社の機械の中だけで動かす本です。GPU なしの PC でも意見100件が約38分でレポートになりました。"
+ }
 }

@@ -67,5 +67,9 @@
    "Leantime を日本語で導入・カスタマイズ（御社の要件に合わせて2日で）",
    "https://exbridge.jp/vibeblog/2026-12-06-leantime-nihongo-customize-2days.html"
   ]
- ]
+ ],
+ "seo": {
+  "title": "Leantime の使い方｜日本語の画面で案件管理（Docker での導入・マイルストーン・タイムシート）",
+  "desc": "プロジェクト管理のオープンソース Leantime の使い方を日本語で解説した本です。Docker での導入、誤訳の直し方、マイルストーンで進み具合を見る設計、Trello・Asana から CSV で移すときの落とし穴まで書きました。"
+ }
 }

@@ -67,5 +67,9 @@
    "AnythingLLM を日本語で導入・カスタマイズ（社内文書に答えるAIを、御社のサーバーと文書に合わせて2日で）",
    "https://exbridge.jp/vibeblog/2026-12-06-anythingllm-nihongo-customize-2days.html"
   ]
- ]
+ ],
+ "seo": {
+  "title": "AnythingLLM の使い方｜日本語の社内文書に答えるAIを Ollama で（導入・埋め込みの設定）",
+  "desc": "AnythingLLM の既定の埋め込みは英語用で、日本語の35問中5問しか当たりませんでした。multilingual-e5 と区切り方を変えると35問すべてに当たります。Dockerでの導入とOllamaへのつなぎ方まで書いた本です。"
+ }
 }

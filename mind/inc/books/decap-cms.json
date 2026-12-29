@@ -71,5 +71,9 @@
    "Decap CMSを日本語で導入・カスタマイズ｜担当者が自分で更新できるサイトを2日で",
    "https://exbridge.jp/vibeblog/2026-12-06-decap-nihongo-customize-2days.html"
   ]
- ]
+ ],
+ "seo": {
+  "title": "Decap CMS の使い方｜日本語の管理画面で静的サイトを更新（GitHub Pages・導入・WordPress から移る）",
+  "desc": "Decap CMS は設定に1行足すと管理画面が日本語になります。GitHub Pages のサイトに更新画面を付け、GitHub ログインの中継を PHP 1枚で置き、担当者がお知らせや実績を自分で更新できるまでを解説した本です。"
+ }
 }
