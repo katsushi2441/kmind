@@ -23,6 +23,8 @@ FILES = [".htaccess", "index.php", "ogp.png", "inc/.htaccess", "inc/edition.php"
 # 本ごとの売り・よくある質問・関連記事（inc/books/<slug>.json・2026-12-15）。git に入っているものだけ置く
 # Kurage 出版の紹介ページの挿絵（img/press/*.jpg・2026-12-24）
 FILES += sorted("img/press/" + p.name for p in (REPO / "mind" / "img" / "press").iterdir() if p.suffix in (".jpg", ".png"))
+# Kurage Mind On Demand の挿絵（img/ondemand/*.jpg・2026-12-30）
+FILES += sorted("img/ondemand/" + p.name for p in (REPO / "mind" / "img" / "ondemand").glob("*.jpg"))
 FILES += sorted("inc/books/" + p.name for p in (REPO / "mind" / "inc" / "books").glob("*.json"))
 DATA_HTACCESS = b"# \xe6\x9c\xac\xe3\x81\xae\xe4\xb8\xad\xe8\xba\xab\xe3\x83\xbbDB \xe3\x81\xaf\xe5\xa4\x96\xe3\x81\x8b\xe3\x82\x89\xe8\xaa\xad\xe3\x81\xbe\xe3\x81\x9b\xe3\x81\xaa\xe3\x81\x84\nRequire all denied\n"
 

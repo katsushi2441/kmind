@@ -359,6 +359,51 @@ function mind_od_public_list(int $limit = 60): array
     return mind_db()->query("SELECT id,title,status,book_slug,decided_at FROM od_requests WHERE status IN ('accepted','published') ORDER BY decided_at DESC, id DESC LIMIT " . (int)$limit)->fetchAll();
 }
 
+/** 例として出す本（これまでに「こういう本がほしい」という声にこたえて作った本・2026-12-30 ユーザー指示） */
+if (!defined('MIND_OD_SAMPLES')) { define('MIND_OD_SAMPLES', ['claude-code-shigoto', 'copilot-mae', 'qr-system']); }
+
+/** 挿絵（mind/img/ondemand/<名前>.jpg・scripts/ondemand_illust_prompt.txt で作る）。ファイルが無ければ '' */
+function mind_od_img(string $name): string
+{
+    $f = dirname(__DIR__) . '/img/ondemand/' . $name . '.jpg';
+    return is_file($f) ? mind_url('img/ondemand/' . $name . '.jpg') . '?v=' . filemtime($f) : '';
+}
+
+// 2026-12-30 ユーザー「もっとページデザインのクオリティ上げてほしい」「電子書籍を通じて、AIによる力の恩恵をみんなで分かち合うイメージ」
+const MIND_OD_CSS = '.od{max-width:1040px;margin:0 auto;padding:18px 16px 40px}.od h2{font-size:24px;line-height:1.4;margin:0 0 6px;border:0;padding:0}'
+    . '.od-kick{margin:0 0 6px;font-size:12.5px;font-weight:800;letter-spacing:.14em;color:#0a9a8f}'
+    . '.od-hero{display:grid;grid-template-columns:1.05fr 1fr;gap:28px;align-items:center;margin:10px 0 0;padding:34px 34px;border-radius:22px;background:linear-gradient(135deg,#e9f7f5 0%,#fff 46%,#fff6dc 100%);border:1px solid #d7ebe8;overflow:hidden}'
+    . '.od-hero h1{margin:0 0 10px;font-size:19px;font-weight:800;color:#0f2a3a;letter-spacing:.02em}'
+    . '.od-catch{margin:0 0 16px;font-size:34px;line-height:1.35;font-weight:900;color:#0f2a3a}.od-catch span{display:block}.od-catch b{background:linear-gradient(transparent 62%,#ffe08a 62%);font-weight:900}'
+    . '.od-lead{margin:0 0 18px;font-size:16.5px;line-height:1.9;color:#243847}'
+    . '.od-cta{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.od-cta .btn{font-size:17px;padding:14px 26px;border-radius:999px;box-shadow:0 8px 20px rgba(10,154,143,.25)}.od-cta a.sub{font-weight:700}'
+    . '.od-hero img{width:100%;height:auto;display:block;border-radius:16px;box-shadow:0 14px 34px rgba(15,42,58,.14)}'
+    . '.od-sec{margin:46px 0 0}.od-sub{margin:0 0 18px;color:#45586a;line-height:1.9}'
+    . '.od-3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}'
+    . '.od-card{background:#fff;border:1px solid #e0e8ef;border-radius:16px;padding:20px 20px 18px;box-shadow:0 4px 14px rgba(15,42,58,.05)}'
+    . '.od-card .no{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:#0a9a8f;color:#fff;font-weight:800;font-size:15px;margin:0 0 10px}'
+    . '.od-card h3{margin:0 0 6px;font-size:17.5px;line-height:1.5;color:#0f2a3a}.od-card p{margin:0;font-size:14.5px;line-height:1.85;color:#3b4d5c}'
+    . '.od-rate{display:grid;grid-template-columns:auto 1fr;gap:26px;align-items:center;background:#0f2a3a;color:#fff;border-radius:22px;padding:30px 34px}'
+    . '.od-rate .n{font-size:76px;line-height:1;font-weight:900;color:#ffd35a;white-space:nowrap}.od-rate .n small{font-size:30px}'
+    . '.od-rate h2{color:#fff;font-size:22px;margin:0 0 8px}.od-rate p{margin:0 0 4px;line-height:1.85;color:#dbe7ee;font-size:15.5px}.od-rate p b{color:#fff}'
+    . '.od-flow{display:grid;grid-template-columns:1fr 1.1fr;gap:28px;align-items:center}.od-flow img,.od-share img{width:100%;height:auto;display:block;border-radius:16px;box-shadow:0 10px 26px rgba(15,42,58,.10)}'
+    . '.od-steps{list-style:none;margin:0;padding:0;counter-reset:s}.od-steps li{position:relative;counter-increment:s;padding:0 0 16px 50px;line-height:1.75;font-size:15.5px}'
+    . '.od-steps li:before{content:counter(s);position:absolute;left:0;top:-2px;width:34px;height:34px;border-radius:50%;background:#e4f5f3;color:#0a7d75;font-weight:800;display:flex;align-items:center;justify-content:center}'
+    . '.od-steps li:after{content:"";position:absolute;left:16px;top:34px;bottom:0;width:2px;background:#d5ebe8}.od-steps li:last-child{padding-bottom:0}.od-steps li:last-child:after{display:none}.od-steps b{color:#0f2a3a}'
+    . '.od-books{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}'
+    . '.od-book{display:flex;gap:14px;align-items:flex-start;background:#fff;border:1px solid #e0e8ef;border-radius:16px;padding:16px;text-decoration:none;color:inherit;box-shadow:0 4px 14px rgba(15,42,58,.05)}'
+    . '.od-book:hover{border-color:#0a9a8f}.od-book img{width:84px;height:auto;flex:0 0 auto;border-radius:6px;box-shadow:0 6px 16px rgba(15,42,58,.18)}'
+    . '.od-book .v{display:inline-block;margin:0 0 6px;padding:2px 9px;border-radius:999px;background:#fff3cf;color:#7a5600;font-size:12px;font-weight:800}'
+    . '.od-book .t{display:block;font-weight:800;line-height:1.55;font-size:15px;color:#0f2a3a}.od-book .m{display:block;margin-top:6px;font-size:13px;color:#0a7d75;font-weight:700}'
+    . '.od-share{display:grid;grid-template-columns:1.1fr 1fr;gap:28px;align-items:center}.od-share p{line-height:1.95;margin:0 0 10px}'
+    . '.od-form{background:#fff;border:2px solid #0a9a8f;border-radius:20px;padding:26px 26px 24px;box-shadow:0 12px 30px rgba(10,154,143,.12)}.od-form form.f{margin:0}.od-form .btn{font-size:17px;padding:14px 28px;border-radius:999px}'
+    . '.od-terms{background:#fff;border:1px solid #e0e8ef;border-radius:16px;padding:20px 22px}.od-terms ol{margin:0;padding-left:1.4em}.od-terms li{margin:0 0 7px;font-size:14.5px;line-height:1.85;color:#3b4d5c}'
+    . '.od-faq details{background:#fff;border:1px solid #e0e8ef;border-radius:14px;padding:14px 18px;margin:0 0 10px}.od-faq summary{font-weight:800;cursor:pointer;color:#0f2a3a;line-height:1.6}.od-faq details p{margin:10px 0 0;line-height:1.9;color:#3b4d5c}'
+    . '.od-list{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}.od-list li{background:#fff;border:1px solid #d7ebe8;border-radius:999px;padding:7px 14px;font-size:14.5px}'
+    . '.od-list .st{margin-left:8px;font-size:12px;font-weight:800;color:#0a7d75}'
+    . '@media (max-width:820px){.od-hero{grid-template-columns:1fr;padding:24px 20px}.od-catch{font-size:26px}.od-3,.od-books{grid-template-columns:1fr}.od-rate{grid-template-columns:1fr;padding:24px 22px;gap:12px}.od-rate .n{font-size:60px}'
+    . '.od-flow,.od-share{grid-template-columns:1fr}.od-form{padding:20px 16px}.od h2{font-size:21px}}';
+
 /** /mind/ondemand */
 function mind_page_ondemand(): void
 {
@@ -377,21 +422,27 @@ function mind_page_ondemand(): void
     }
     $ex = (int)MIND_OD_EXAMPLE_PRICE;
     $faq = mind_od_faq();
+    $canon = mind_abs('ondemand');
     $desc = '読みたい電子書籍を応募すると、' . mind_imprint_name() . ' が本にします。応募に費用はかからず、その本が売れると、税別価格の' . MIND_OD_PERCENT . '%を応募した方にお渡しします。';
-    mind_head(MIND_OD_NAME . '｜' . MIND_OD_CATCH . '｜' . MIND_NAME, [
+    $hero = mind_od_img('hero');
+    $ogp = is_file(dirname(__DIR__) . '/img/ondemand/ogp.jpg') ? mind_abs('img/ondemand/ogp.jpg') . '?v=' . filemtime(dirname(__DIR__) . '/img/ondemand/ogp.jpg') : '';
+    $opt = [
         'desc' => $desc,
-        'canonical' => mind_abs('ondemand'),
+        'canonical' => $canon,
         'og_title' => MIND_OD_NAME . '｜' . MIND_OD_CATCH,
         'jsonld' => [
-            mind_crumb_ld([[MIND_NAME, mind_abs('')], [MIND_OD_NAME, mind_abs('ondemand')]]),
+            mind_crumb_ld([[MIND_NAME, mind_abs('')], [MIND_OD_NAME, $canon]]),
             ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => array_map(fn($q) => ['@type' => 'Question', 'name' => $q[0], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $q[1]]], $faq)],
         ],
-    ]);
-    echo '<div class="wrap" style="max-width:820px"><p class="src" style="margin:0"><a href="' . h(mind_url('')) . '">' . h(MIND_NAME) . '</a> ＞ ' . h(MIND_OD_NAME) . '</p>'
-        . '<h1>' . h(MIND_OD_NAME) . '</h1>'
-        . '<p style="font-size:19px;font-weight:700;margin:0 0 14px">' . h(MIND_OD_CATCH) . '</p>';
+    ];
+    if ($ogp !== '') { $opt['image'] = $ogp; }
+    mind_head(MIND_OD_NAME . '｜' . MIND_OD_CATCH . '｜' . MIND_NAME, $opt);
+    $shareT = '【' . MIND_OD_NAME . '】' . MIND_OD_CATCH . "\n" . '読みたい本を応募すると、' . mind_imprint_name() . ' が電子書籍にします。その本が売れると、税別価格の' . MIND_OD_PERCENT . '%を応募した方へ。';
+    $parts = preg_split('/(?<=、)/u', MIND_OD_CATCH, 2);
+    echo '<style>' . MIND_OD_CSS . '</style><div class="od">'
+        . '<p class="src" style="margin:0"><a href="' . h(mind_url('')) . '">' . h(MIND_NAME) . '</a> ＞ ' . h(MIND_OD_NAME) . '</p>';
     if ($done) {
-        echo '<div class="note">ご応募を受け付けました。入力されたメールアドレスに、受け付けの内容と、あなたのページのリンクをお送りしました。</div>';
+        echo '<div class="note" id="done" style="margin-top:12px">ご応募を受け付けました。入力されたメールアドレスに、受け付けの内容と、あなたのページのリンクをお送りしました。</div>';
         if (MIND_DEMO && !empty($done['person'])) {   // 見本: メールを送らないので、ページのリンクを画面に出す
             echo '<div class="panel"><p style="margin:0 0 8px">見本のため、メールは送らずに、あなたのページのリンクをここに出します。</p><p style="margin:0"><a class="btn" href="' . h(mind_od_me_url($done['person'])) . '">あなたのページを開く</a></p></div>';
         } else {
@@ -399,45 +450,93 @@ function mind_page_ondemand(): void
         }
         $f = ['title' => '', 'detail' => '', 'name' => '', 'email' => ''];
     }
-    echo '<div class="panel"><p style="margin:0 0 8px">「こんな本がほしい」「こういう本を読みたい」を送ってください。' . h(mind_imprint_name()) . ' が、実際に動かして確かめたうえで電子書籍にします。</p>'
-        . '<p style="margin:0 0 8px">応募に費用はかかりません。その本が売れると、売れた本の税別価格の' . MIND_OD_PERCENT . '%を、応募した方にお礼としてお渡しします。税込' . number_format($ex) . '円の本なら、1冊につき' . number_format(mind_od_yen($ex)) . '円です。</p>'
-        . '<p style="margin:0">応援の気持ち、読みたい気持ちから、ご自身で購入された分も数えます。</p></div>'
-        . '<h2>進み方</h2><div class="panel"><ol style="margin:0;padding-left:1.3em">'
-        . '<li>下のフォームから、読みたい本を応募します。</li>'
-        . '<li>当社が、作るかどうかを確かめて、メールでお知らせします。</li>'
-        . '<li>採用した本を、' . h(MIND_NAME) . ' で下書きの版から公開します。</li>'
-        . '<li>公開されたら、あなたのページにある紹介文で、本を広めます。</li>'
-        . '<li>本が売れるたびに、お礼があなたのページに積まれます。</li>'
-        . '<li>お礼は、ギフト券か銀行振込で受け取ります。</li></ol></div>';
+    echo '<header class="od-hero"><div><p class="od-kick">読みたい本を、応募する</p><h1>' . h(MIND_OD_NAME) . '</h1>'
+        . '<p class="od-catch">' . implode('', array_map(fn($x) => '<span>' . h($x) . '</span>', $parts ?: [MIND_OD_CATCH])) . '</p>'
+        . '<p class="od-lead">「こんな本がほしい」「こういう本を読みたい」を送ってください。' . h(mind_imprint_name()) . ' が、実際に動かして確かめたうえで電子書籍にします。その本が売れると、税別価格の' . MIND_OD_PERCENT . '%を、応募した方にお礼としてお渡しします。</p>'
+        . '<div class="od-cta"><a class="btn" href="#form">読みたい本を応募する</a><a class="sub" href="#terms">応募の決まりを見る</a></div>'
+        . '<div class="mshare" style="margin-top:16px"><a target="_blank" rel="noopener" href="https://x.com/intent/post?text=' . rawurlencode($shareT) . '&amp;url=' . rawurlencode($canon) . '">X で共有</a>'
+        . '<button type="button" class="mdcopy" data-t="' . h($shareT . "\n" . $canon) . '">紹介文と URL をコピー</button></div></div>'
+        . ($hero !== '' ? '<div><img src="' . h($hero) . '" width="1200" height="800" alt="クラゲが開いた本から光が広がり、輪になった人たちが本を手にして、光を隣の人へ渡している挿絵"></div>' : '')
+        . '</header>'
+        . '<script>(function(){document.querySelectorAll(\'.mdcopy\').forEach(function(b){if(b.dataset.on)return;b.dataset.on=1;b.addEventListener(\'click\',function(){navigator.clipboard.writeText(b.getAttribute(\'data-t\')).then(function(){b.textContent=\'コピーしました\';});});});})();</script>';
 
-    echo '<h2 id="form">読みたい本を応募する</h2>';
+    echo '<section class="od-sec"><div class="od-3">'
+        . '<div class="od-card"><span class="no">1</span><h3>応募に費用はかかりません</h3><p>読みたい本を、ひとことで送るだけです。お一人で、いくつでも応募できます。</p></div>'
+        . '<div class="od-card"><span class="no">2</span><h3>動かして確かめてから書きます</h3><p>' . h(mind_imprint_name()) . ' が、AI やソフトを実際に動かし、確かめたことだけを本にします。</p></div>'
+        . '<div class="od-card"><span class="no">3</span><h3>売れたら、お礼をお渡しします</h3><p>その本が売れるたびに、税別価格の' . MIND_OD_PERCENT . '%が、あなたのページに積まれます。</p></div>'
+        . '</div></section>';
+
+    echo '<section class="od-sec"><div class="od-rate"><div class="n">' . MIND_OD_PERCENT . '<small>%</small></div><div><h2>売れた本の税別価格の' . MIND_OD_PERCENT . '%を、応募した方へ</h2>'
+        . '<p>税込' . number_format($ex) . '円の本なら、<b>1冊につき' . number_format(mind_od_yen($ex)) . '円</b>です。</p>'
+        . '<p>応援の気持ち、読みたい気持ちから、<b>ご自身で購入された分も数えます</b>。</p>'
+        . '<p>受け取りは、' . h(MIND_NAME) . ' ギフト券ならいつでも。銀行振込は、残高が' . number_format(MIND_OD_BANK_MIN) . '円以上になってから。</p></div></div></section>';
+
+    $req = mind_od_img('request');
+    echo '<section class="od-sec"><p class="od-kick">進み方</p><h2>応募から、お礼を受け取るまで</h2><p class="od-sub">応募すると、あなたお一人のためのページのリンクがメールで届きます。応募の状態、売れた冊数、お礼の残高は、そのページで見られます。</p>'
+        . '<div class="od-flow">' . ($req !== '' ? '<div><img src="' . h($req) . '" width="1200" height="800" loading="lazy" alt="読みたい本を書いたカードをポストに入れると、電子書籍になって出てくる挿絵"></div>' : '')
+        . '<ol class="od-steps">'
+        . '<li><b>応募する</b><br>下のフォームから、読みたい本を応募します。</li>'
+        . '<li><b>結果が届く</b><br>当社が、作るかどうかを確かめて、メールでお知らせします。</li>'
+        . '<li><b>本が公開される</b><br>採用した本を、' . h(MIND_NAME) . ' で下書きの版から公開します。</li>'
+        . '<li><b>本を広める</b><br>公開されたら、あなたのページにある紹介文で、本を広めます。</li>'
+        . '<li><b>お礼が積まれる</b><br>本が売れるたびに、お礼があなたのページに積まれます。</li>'
+        . '<li><b>受け取る</b><br>お礼は、ギフト券か銀行振込で受け取ります。</li></ol></div></section>';
+
+    $samples = [];
+    foreach (MIND_OD_SAMPLES as $sl) {
+        $b = mind_book((string)$sl);
+        if ($b && mind_book_shown($b)) { $samples[] = $b; }
+    }
+    if ($samples) {
+        echo '<section class="od-sec"><p class="od-kick">これまでの例</p><h2>「こういう本がほしい」の声から生まれた本</h2>'
+            . '<p class="od-sub">' . h(MIND_NAME) . ' には、いただいた声にこたえて作った本が、すでにあります。同じように、あなたの読みたい本を作ります。</p><div class="od-books">';
+        foreach ($samples as $b) {
+            $cover = mind_public_image_url((string)$b['slug'], 'cover.jpg');
+            $v = mind_latest((string)$b['slug']);
+            echo '<a class="od-book" href="' . h(mind_url((string)$b['slug'])) . '#ref=ondemand">'
+                . ($cover !== '' ? '<img src="' . h($cover) . '" width="960" height="1536" loading="lazy" alt="『' . h($b['title']) . '』の表紙">' : '')
+                . '<span>' . ($v ? '<span class="v">' . h($v['label']) . '</span>' : '') . '<span class="t">' . h($b['title']) . '</span><span class="m">本の紹介を見る</span></span></a>';
+        }
+        echo '</div></section>';
+    }
+
+    $shareImg = mind_od_img('share');
+    echo '<section class="od-sec"><div class="od-share"><div><p class="od-kick">考え方</p><h2>AI の力の恩恵を、みんなで分かち合う</h2>'
+        . '<p>AI を使えば、1冊の本を前よりずっと早く作れるようになりました。その力を、本を作る会社だけのものにしておく理由はありません。</p>'
+        . '<p>読みたい人が題を出し、当社が書き、読んだ人が広める。売れた分は、題を出した人と分け合う。電子書籍を通じて、AI の力の恩恵を、関わった人みんなで分かち合います。</p>'
+        . (mind_press() ? '<p style="margin:0"><a href="' . h(mind_url(mind_press()['slug'])) . '#ref=ondemand">' . h(MIND_IMPRINT) . ' の考え方を読む</a></p>' : '') . '</div>'
+        . ($shareImg !== '' ? '<div><img src="' . h($shareImg) . '" width="1200" height="800" loading="lazy" alt="本が売れると、光とコインが二手に分かれて、題を出した人と本を書くクラゲの両方に届く挿絵"></div>' : '')
+        . '</div></section>';
+
+    echo '<section class="od-sec" id="form"><p class="od-kick">応募する</p><h2>読みたい本を応募する</h2><p class="od-sub">題はひとことで構いません。だれに向けた本か、どこでつまずいているかを書き添えていただくと、読みたい中身に近づきます。</p>';
     if ($err !== '') { echo '<div class="alert">' . h($err) . '</div>'; }
-    echo '<form class="f panel" method="post" action="' . h(mind_url('ondemand')) . '#form">'
+    echo '<div class="od-form"><form class="f" method="post" action="' . h(mind_url('ondemand')) . '#form">'
         . '<div style="position:absolute;left:-9999px" aria-hidden="true"><label>空けておいてください<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>'
-        . '<label>読みたい本（必須・ひとことで）<input type="text" name="title" required maxlength="80" placeholder="例: Claude Code で動画を編集する方法" value="' . h($f['title']) . '"></label>'
-        . '<label>知りたいこと・だれに向けた本か（任意）<textarea name="detail" rows="5" maxlength="1000">' . h($f['detail']) . '</textarea></label>'
+        . '<label style="margin-top:0">読みたい本（必須・ひとことで）<input type="text" name="title" required maxlength="80" placeholder="例: Claude Code で動画を編集する方法" value="' . h($f['title']) . '"></label>'
+        . '<label>知りたいこと・だれに向けた本か（任意）<textarea name="detail" rows="5" maxlength="1000" placeholder="例: Skill を使って、毎日の業務を自動で進めたい。プログラムは書けない事務の担当者向けに。">' . h($f['detail']) . '</textarea></label>'
         . '<label>お名前（必須）<input type="text" name="name" required maxlength="80" autocomplete="name" value="' . h($f['name']) . '"></label>'
         . '<label>メールアドレス（必須）<input type="email" name="email" required maxlength="200" autocomplete="email" value="' . h($f['email']) . '"></label>'
         . '<p class="src" style="margin:12px 0 0">お名前とメールアドレスは、結果のお知らせとお礼のお渡しに使います。本やこのページには出しません。</p>'
         . '<label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px"><input type="checkbox" name="agree" value="1" required style="width:auto;margin-top:5px"><span><a href="#terms">応募の決まり</a>を読み、同意します。</span></label>'
-        . '<p style="margin:14px 0 0"><button class="btn" type="submit">この内容で応募する</button></p></form>';
+        . '<p style="margin:16px 0 0"><button class="btn" type="submit">この内容で応募する</button></p></form></div></section>';
 
     $list = mind_od_public_list();
     if ($list) {
-        echo '<h2 id="list">採用した本</h2><div class="panel"><ul style="margin:0;padding-left:1.2em">';
+        echo '<section class="od-sec" id="list"><p class="od-kick">応募から</p><h2>採用した本</h2><ul class="od-list">';
         foreach ($list as $q) {
             $b = (string)$q['status'] === 'published' ? mind_book((string)$q['book_slug']) : null;
-            echo '<li>' . ($b && mind_book_shown($b) ? '<a href="' . h(mind_url((string)$b['slug'])) . '">' . h($b['title']) . '</a>　<span class="src">公開中</span>'
-                : h($q['title']) . '　<span class="src">制作中</span>') . '</li>';
+            echo '<li>' . ($b && mind_book_shown($b) ? '<a href="' . h(mind_url((string)$b['slug'])) . '">' . h($b['title']) . '</a><span class="st">公開中</span>'
+                : h($q['title']) . '<span class="st">制作中</span>') . '</li>';
         }
-        echo '</ul></div>';
+        echo '</ul></section>';
     }
 
-    echo '<h2 id="terms">応募の決まり</h2><div class="panel"><ol style="margin:0;padding-left:1.3em">';
-    foreach (mind_od_terms() as $t) { echo '<li style="margin:0 0 6px">' . h($t) . '</li>'; }
-    echo '</ol></div><h2 id="faq">よくある質問</h2>';
-    foreach ($faq as $q) { echo '<div class="panel" style="margin:0 0 10px"><p style="margin:0 0 6px;font-weight:700">' . h($q[0]) . '</p><p style="margin:0">' . h($q[1]) . '</p></div>'; }
-    echo '<p style="margin:16px 0 0"><a href="' . h(mind_url('')) . '">' . h(MIND_NAME) . ' の本の一覧を見る</a></p></div>';
+    echo '<section class="od-sec" id="terms"><p class="od-kick">決まり</p><h2>応募の決まり</h2><div class="od-terms"><ol>';
+    foreach (mind_od_terms() as $t) { echo '<li>' . h($t) . '</li>'; }
+    echo '</ol></div></section><section class="od-sec od-faq" id="faq"><p class="od-kick">質問</p><h2>よくある質問</h2>';
+    foreach ($faq as $q) { echo '<details><summary>' . h($q[0]) . '</summary><p>' . h($q[1]) . '</p></details>'; }
+    echo '</section><p style="margin:34px 0 0;text-align:center"><a class="btn" href="#form" style="font-size:17px;padding:14px 28px;border-radius:999px">読みたい本を応募する</a></p>'
+        . '<p style="margin:16px 0 0;text-align:center"><a href="' . h(mind_url('')) . '">' . h(MIND_NAME) . ' の本の一覧を見る</a></p></div>';
     mind_foot();
 }
 
