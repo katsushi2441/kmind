@@ -158,6 +158,19 @@ try:
         check("ギフト券で購入した完了画面 200・読む URL", st == 200 and "/kmind/read/sample?k=" in b.decode(), st)
         st, _, b = req("GET", "/kmind/giftcard/" + cm.group(1).replace("-", ""), cookie=ck)
         check("残高のページに使った記録", st == 200 and "まだ使っていません" not in b.decode(), st)
+    # On Demand（読みたい本の応募）
+    st, _, b = req("GET", "/kmind/ondemand", cookie=ck)
+    h = b.decode()
+    check("On Demand のページ 200・応募のフォーム", st == 200 and 'name="title"' in h and "noindex" not in h, st)
+    st, _, b = req("POST", "/kmind/ondemand", body={"title": "見本の応募の本", "detail": "", "name": "見本 花子", "email": "od-demo@example.com", "agree": "1", "website": ""}, cookie=ck)
+    h = b.decode()
+    om = re.search(r'(/kmind/ondemand/me/[a-f0-9]{40})', h)
+    check("応募 → 見本ではページのリンクを画面に出す", st == 200 and bool(om), st)
+    if om:
+        st, _, b = req("GET", om.group(1), cookie=ck)
+        check("応募した人のページ 200・応募が載る", st == 200 and "見本の応募の本" in b.decode(), st)
+    st, _, b = req("GET", "/kmind/ondemand/me/" + "0" * 40, cookie=ck)
+    check("でたらめの鍵の応募した人のページは 404", st == 404, st)
     # 招待（管理画面）
     st, hd, b = req("GET", "/kmind/admin", cookie=ck)
     check("管理画面 200", st == 200, st)
