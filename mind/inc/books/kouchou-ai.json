@@ -71,5 +71,17 @@
  "seo": {
   "title": "広聴AIの使い方｜APIキーなし・GPUなしでも動く完全ローカルの導入（意見の分析とレポート）",
   "desc": "広聴AIを OpenAI の API キーなしで、付属の ollama と gemma4:e4b で自社の機械の中だけで動かす本です。GPU なしの PC でも意見100件が約38分でレポートになりました。"
- }
+ },
+ "blog": [
+  "https://exbridge.jp/vibeblog/2026-10-06-broad-listening-after-policy-tracking.html",
+  "https://exbridge.jp/vibeblog/2026-10-06-dd2030-digital-democracy-broad-listening.html",
+  "https://exbridge.jp/vibeblog/2026-10-07-team-mirai-kouchou-honbu-koe.html",
+  "https://exbridge.jp/vibeblog/2026-10-08-kouchou-ai-ronten-ai-map.html",
+  "https://exbridge.jp/vibeblog/2026-10-09-kouchou-ai-readme-korean.html",
+  "https://exbridge.jp/vibeblog/2026-10-10-broad-listening-consensus-tools-map.html",
+  "https://exbridge.jp/vibeblog/2026-10-11-tagawa-broad-listening-kikuai.html",
+  "https://exbridge.jp/vibeblog/2026-10-12-broad-listening-jichitai-chosa.html",
+  "https://exbridge.jp/vibeblog/2026-10-12-kouchou-ai-local-llm-cpu.html",
+  "https://exbridge.jp/vibeblog/2026-12-06-kouchou-ai-nihongo-customize-2days.html"
+ ]
 }
