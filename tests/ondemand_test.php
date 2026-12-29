@@ -109,6 +109,8 @@ $bal = mind_od_balance('hanako@example.invalid');
 $h = page(fn() => mind_page_ondemand_me($tok));
 ck('ページ: noindex・残高・ギフト券のボタン・振込のボタンは無い（5,000円未満）', strpos($h, 'noindex') !== false && strpos($h, number_format($bal['left']) . '円') !== false
     && strpos($h, 'value="gift"') !== false && strpos($h, 'value="bank"') === false, $bal['left'] . '円');
+ck('ページ: 公開した本の紹介文（#PR と本の URL）とコピーのボタン', strpos($h, '#PR 【') !== false && strpos($h, mind_abs('od-book')) !== false && strpos($h, 'odcopy') !== false && strpos($h, 'x.com/intent/post') !== false);
+ck('決まり: 販売促進のお礼と書いてある', strpos($h, '販売促進のお礼') !== false && strpos($h, '原稿料') === false);
 $r = mind_od_take_bank($person);
 ck('5,000円未満は振込を申し込めない', !$r['ok']);
 $h = page(fn() => mind_page_ondemand_me($tok), ['do' => 'gift']);

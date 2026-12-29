@@ -9,7 +9,9 @@
  *   - 応募に費用はかからない。作るかどうかは当社が決める（採用・見送り・先の応募に合流）
  *   - 採用して出した本が売れたら、応募した人に、売れた本の税別価格の MIND_OD_PERCENT %（1口ごと）をお礼として積む
  *     （応募した本人が買った分も数える）。積むのは、その本の限定の冊数が売り切れるまで（売り切れたら購入が無いので自然に止まる）
- *   - 本には応募した人の名前を出さない（「企画: ◯◯さん」の表示はしない）。著作権は出版社にあり、お礼は原稿料・著作権の使用料ではない
+ *   - 本には応募した人の名前を出さない（「企画: ◯◯さん」の表示はしない）。原稿も著作物も受け取らない。お礼は、本を広めてもらうことへの販売促進のお礼
+ *     （同日 ユーザー「ほんとは宣伝してもらって宣伝広告費にしたいくらい」）。応募した人のページに、公開した本ごとの X に貼る文（#PR 入り）を出す。
+ *     宣伝をしなかった人にも、売れればお礼は積む（宣伝したかを確かめる手間を作らない）
  *   - 受け取りは、ギフト券ならいつでも（残高の全額を1枚に）。銀行振込は残高が MIND_OD_BANK_MIN 円以上のとき
  *     （申し込み → 月末にしめて翌月に払う。振込先は払う前にメールで聞く。払ったら管理画面で「払った」にする）
  *   - 価格・値上げ（売れたら上がる）は、ほかの本と同じ仕組みのまま（この部品では価格に触らない）
@@ -249,7 +251,7 @@ function mind_od_set(int $id, string $status, string $slug = '', string $reply =
         ][$status];
         $body = h2t((string)$person['name']) . " 様\n\n" . MIND_OD_NAME . " にご応募いただいた件のお知らせです。\n\n■ 読みたい本\n" . (string)$q['title'] . "\n\n"
             . $line . "\n" . ($reply !== '' ? "\n" . $reply . "\n" : '') . "\n"
-            . ($status === 'published' && !MIND_DEMO ? "人に勧めるときは、ご自身が応募した本で、売れるとお礼を受け取ることが分かるように、「#PR」などを添えてください。\n\n" : '')
+            . ($status === 'published' ? "あなたのページに、X に貼れる紹介文（#PR 入り）を用意しました。この本を広めるときにお使いください。\n\n" : '')
             . "あなたのページ\n" . mind_od_me_url($person) . "\n\n" . mind_od_sign();
         $mailOk = mind_send_mail((string)$q['email'], '【' . MIND_OD_NAME . '】ご応募の本について（' . MIND_OD_STATUS[$status] . '）', $body, MIND_NAME, MIND_MAIL_FROM, MIND_MAIL_BCC);
     }
@@ -332,8 +334,8 @@ function mind_od_terms(): array
         'お礼は、売れた本の税別価格の' . MIND_OD_PERCENT . '%です（税込' . number_format($ex) . '円の本なら、1冊につき' . number_format(mind_od_yen($ex)) . '円）。応募した方がご自身で購入された分も数えます。',
         'お礼を積むのは、その本の限定の冊数が売り切れるまでです。返金になった購入は数えません。',
         'お礼は、' . MIND_NAME . ' ギフト券ならいつでも受け取れます（ギフト券の有効期限は発行の日から' . (int)MIND_GC_MONTHS . 'か月）。銀行振込は、残高が' . number_format(MIND_OD_BANK_MIN) . '円以上になってから申し込めます。' . mind_od_bank_text(),
-        '応募した本を人に勧めるときは、売れるとお礼を受け取ることが分かるように、「#PR」などを添えてください。',
-        'お礼は、応募へのお礼としてお渡しするもので、原稿料・著作権の使用料ではありません。収入を約束するものではありません。',
+        '公開された本は、あなたのページにある紹介文で広めてください。売れるとお礼を受け取ることが分かるように、投稿には「#PR」を付けます（紹介文には入っています）。',
+        'お礼は、本を広めていただくことへの販売促進のお礼です。原稿や著作物をいただくものではありません。収入を約束するものではありません。',
     ];
 }
 
@@ -403,6 +405,7 @@ function mind_page_ondemand(): void
         . '<li>下のフォームから、読みたい本を応募します。</li>'
         . '<li>当社が、作るかどうかを確かめて、メールでお知らせします。</li>'
         . '<li>採用した本を、' . h(MIND_NAME) . ' で下書きの版から公開します。</li>'
+        . '<li>公開されたら、あなたのページにある紹介文で、本を広めます。</li>'
         . '<li>本が売れるたびに、お礼があなたのページに積まれます。</li>'
         . '<li>お礼は、ギフト券か銀行振込で受け取ります。</li></ol></div>';
 
@@ -484,6 +487,19 @@ function mind_page_ondemand_me(string $tok): void
     }
     echo '<p class="src" style="margin:12px 0 0">' . h(MIND_NAME) . ' ギフト券ならいつでも受け取れます（有効期限は発行の日から' . (int)MIND_GC_MONTHS . 'か月）。銀行振込は、残高が' . number_format(MIND_OD_BANK_MIN) . '円以上になってから申し込めます。' . h(mind_od_bank_text()) . '</p></div>';
 
+    foreach ($reqs as $q) {   // 公開した本を広めるための文（お礼を受け取る紹介なので #PR を入れる）
+        $b = (string)$q['status'] === 'published' ? mind_book((string)$q['book_slug']) : null;
+        if (!$b || !mind_book_shown($b)) { continue; }
+        $url = mind_abs((string)$b['slug']);
+        $t = mind_share_text($b, mind_latest((string)$b['slug']), '#PR ');
+        echo '<h2>『' . h($b['title']) . '』を広める</h2><div class="panel">'
+            . '<p style="margin:0 0 4px" class="src">X に貼る文（そのまま使えます）</p>'
+            . '<textarea readonly rows="6" style="width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:8px 10px;border:1px solid #cfdbe3;border-radius:8px">' . h($t . "\n" . $url) . '</textarea>'
+            . '<p style="margin:8px 0 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><a class="btn" target="_blank" rel="noopener" href="https://x.com/intent/post?text=' . rawurlencode($t) . '&amp;url=' . rawurlencode($url) . '">X で紹介する</a>'
+            . '<button type="button" class="btn gray odcopy" data-t="' . h($t . "\n" . $url) . '">紹介文とリンクをコピー</button></p>'
+            . '<p class="src" style="margin:8px 0 0">売れると当社からお礼をお渡しする紹介なので、投稿には「#PR」を付けてください（上の文には入っています）。</p></div>';
+    }
+    echo '<script>(function(){document.querySelectorAll(\'.odcopy\').forEach(function(b){b.addEventListener(\'click\',function(){navigator.clipboard.writeText(b.getAttribute(\'data-t\')).then(function(){b.textContent=\'コピーしました\';});});});})();</script>';
     echo '<h2>応募した本</h2><div class="scroll"><table class="t"><tr><th>応募の日</th><th>読みたい本</th><th>状態</th><th>売れた冊数</th><th>お礼</th></tr>';
     if (!$reqs) { echo '<tr><td colspan="5" class="src">まだありません。</td></tr>'; }
     foreach ($reqs as $q) {
