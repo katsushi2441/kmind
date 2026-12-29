@@ -802,7 +802,7 @@ function mind_footer_html(string $ref = 'mind-foot'): string
         . $L('業務OSSカタログ', 'https://kurage.exbridge.jp/oss/') . '</ul></div>'
         . '<div><h3>X-Direct（通販）</h3><ul>'
         . $L('X-Direct（仕事に役立つアイテムを直送）', 'https://www.exdirect.net/') . $L('業務システム（買い切り）', 'https://www.exdirect.net/business-systems')
-        . $L('ブログ・選び方ガイド', 'https://www.exdirect.net/guide') . $L('ご利用案内', 'https://www.exdirect.net/help') . '</ul></div>'
+        . $L('ブログ・選び方ガイド', 'https://www.exdirect.net/guide') . $L('仕事で使えるAIへの頼み方', 'https://www.exdirect.net/business/prompt/') . $L('AIのよくある疑問', 'https://www.exdirect.net/business/q/') . $L('ご利用案内', 'https://www.exdirect.net/help') . '</ul></div>'
         . '</div>'
         . '<div class="mco"><b>株式会社エクスブリッジ</b>（EXBRIDGE, Inc.／法人番号 4180001056508）　愛知県名古屋市瑞穂区内浜町34-9 305　2004年4月設立　資本金1億250万円'
         . '　<a href="' . h(mind_ref('https://exbridge.jp/profile.html', $ref)) . '">会社概要</a>　<a href="' . h(mind_ref('https://exbridge.jp/contact.php', $ref)) . '">お問い合わせ</a>'
