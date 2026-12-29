@@ -82,9 +82,18 @@ function mind_ref_code(array $r): string
 }
 
 /** 現金のお礼の額（1口の税込価格 → 税別価格（消費税10%・円未満は四捨五入）の MIND_REF_CASH_PERCENT %・円未満は切り捨て） */
-function mind_ref_cash(int $unitIncl): int
+function mind_ref_cash(int $unitIncl, int $percent = MIND_REF_CASH_PERCENT): int
 {
-    return intdiv(intdiv($unitIncl * 100 + 55, 110) * MIND_REF_CASH_PERCENT, 100);
+    return intdiv(intdiv($unitIncl * 100 + 55, 110) * $percent, 100);
+}
+
+/**
+ * その本の現金のお礼の率。Kurage Mind On Demand の本は、応募した人と分け合うので半分（2026-12-30 ユーザー
+ * 「アフィリエイトの人が売ったら、25%づつにしようか」。応募した人の分は inc/ondemand.php の mind_od_credit が同じ額を引く）
+ */
+function mind_ref_percent(string $slug): int
+{
+    return mind_od_request_of_book($slug) ? MIND_OD_REF_PERCENT : MIND_REF_CASH_PERCENT;
 }
 
 /** 審査に通った紹介パートナーか（現金のお礼を選べる人） */
@@ -139,7 +148,7 @@ function mind_ref_credit(array $p, string $code, string $buyerEmail): ?array
     $tok = mind_new_token();
     try {
         mind_db()->prepare('INSERT INTO referral_rewards (session_id,referrer_id,email,sold_slug,max_price,cash_yen,token,created_at) VALUES (?,?,?,?,?,?,?,?)')
-            ->execute([(string)$p['session_id'], (int)$ref['id'], $em, (string)$p['book_slug'], $unit, (mind_ref_is_partner($em) && !mind_od_request_of_book((string)$p['book_slug'])) ? mind_ref_cash($unit) : 0, $tok, mind_now()]);   // On Demand の本は、応募した人に5割を渡すので、紹介のお礼は本だけ
+            ->execute([(string)$p['session_id'], (int)$ref['id'], $em, (string)$p['book_slug'], $unit, mind_ref_is_partner($em) ? mind_ref_cash($unit, mind_ref_percent((string)$p['book_slug'])) : 0, $tok, mind_now()]);
     } catch (PDOException $e) {
         return null;   // 同じ購入ではもう作ってある
     }
@@ -168,7 +177,7 @@ function mind_ref_reward_mail(array $ref, array $w): bool
         . "あなたの紹介リンクから、『" . ($b['title'] ?? $w['sold_slug']) . "』が購入されました。ご紹介いただき、ありがとうございます。\n\n"
         . ($cash > 0
             ? "お礼は、次のどちらかをお選びいただけます。下のページからお選びください。\n"
-              . "・現金 " . number_format($cash) . "円（売れた本の税別価格の" . MIND_REF_CASH_PERCENT . "%）\n"
+              . "・現金 " . number_format($cash) . "円（売れた本の税別価格の" . mind_ref_percent((string)$w['sold_slug']) . "%）\n"
               . "・" . MIND_NAME . " の本を1冊（" . number_format((int)$w['max_price']) . "円（税込）以下の本から）\n\n"
               . mind_ref_pay_text() . "\n\n"
             : "お礼に、" . MIND_NAME . " の本を1冊お贈りします。下のページから、" . number_format((int)$w['max_price']) . "円（税込）以下の本を1冊お選びください。選んだ本は、購入した方と同じく、ずっと読めます。\n\n")
@@ -268,7 +277,7 @@ function mind_page_gift(string $tok): void
     if ($err !== '') { echo '<div class="alert">' . h($err) . '</div>'; }
     if ($cash > 0 && $ref) {
         echo '<h2>現金で受け取る</h2><form method="post" action="' . h(mind_url('gift/' . $w['token'])) . '"><div class="panel">'
-            . '<p style="margin:0 0 8px"><b>' . h(number_format($cash)) . '円</b>（売れた本の税別価格の' . MIND_REF_CASH_PERCENT . '%）</p>'
+            . '<p style="margin:0 0 8px"><b>' . h(number_format($cash)) . '円</b>（売れた本の税別価格の' . mind_ref_percent((string)$w['sold_slug']) . '%）</p>'
             . '<p class="src" style="margin:0 0 10px">' . h(mind_ref_pay_text()) . '</p>'
             . '<input type="hidden" name="take" value="cash"><button class="btn buy" type="submit">現金で受け取る</button>'
             . '<p class="src" style="margin:8px 0 0">選んだあとは変えられません。</p></div></form><h2>本で受け取る</h2>';
@@ -329,6 +338,7 @@ function mind_ref_panel_html(array $b, ?array $v, array $r): string
     $o = (mind_ref_is_partner((string)$r['email'])
         ? '<div class="panel mhub-ref"><p style="margin:0 0 6px;font-weight:800">この本を紹介する（紹介パートナー：売れたら、税別価格の' . MIND_REF_CASH_PERCENT . '%か、本を1冊）</p>'
         . '<p style="margin:0 0 8px">あなた専用の紹介リンクから誰かがこの本を購入すると、お礼として、売れた本の税別価格の' . MIND_REF_CASH_PERCENT . '%の現金か、売れた本の価格以下の ' . h(MIND_NAME) . ' の本を1冊の、どちらかをお選びいただけます。お知らせはメールで届きます。</p>'
+        . (MIND_OD_ON ? '<p class="src" style="margin:0 0 8px">' . h(MIND_OD_NAME) . ' の本（読みたい方の応募から作った本）は、応募した方と分け合うため、現金のお礼は税別価格の' . MIND_OD_REF_PERCENT . '%です。</p>' : '')
         . '<p class="src" style="margin:0 0 8px">' . h(mind_ref_pay_text()) . '</p>'
         : '<div class="panel mhub-ref"><p style="margin:0 0 6px;font-weight:800">この本を紹介する（紹介で売れたら、本を1冊お贈りします）</p>'
         . '<p style="margin:0 0 8px">あなた専用の紹介リンクから誰かがこの本を購入すると、売れた本の価格以下の ' . h(MIND_NAME) . ' の本から、好きな1冊をお贈りします。お知らせはメールで届きます。</p>')

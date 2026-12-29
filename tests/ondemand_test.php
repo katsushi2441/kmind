@@ -89,6 +89,7 @@ $bal = mind_od_balance('hanako@example.invalid');
 ck('応募した本人が買った分も数える（2口）', $bal['earned'] === mind_od_yen($price) + mind_od_yen($price2, 2), json_encode($bal));
 buy('plain-book', 'cs_test_plain0000001', 1100, 1, 'buyer2@example.invalid');
 ck('On Demand でない本には積まない', (int)mind_db()->query('SELECT COUNT(*) FROM od_credits')->fetchColumn() === 2);
+ck('決まりに、紹介パートナーから売れた分は25%と書いてある', strpos(implode('', mind_od_terms()), '紹介パートナーの紹介リンクから売れた分') !== false && strpos(implode('', mind_od_terms()), '25%') !== false);
 
 // ---- 紹介のお礼と重ねない ----
 mind_ref_tables();
@@ -97,10 +98,20 @@ $code = mind_ref_code($refReader);
 mind_db()->prepare('INSERT INTO ref_partners (email,created_at) VALUES (?,?)')->execute(['early@example.invalid', mind_now()]);
 buy('od-book', 'cs_test_ref000000001', (int)mind_book('od-book')['price_yen'], 1, 'buyer3@example.invalid', $code);
 $w = mind_db()->query("SELECT * FROM referral_rewards WHERE session_id='cs_test_ref000000001'")->fetch();
-ck('On Demand の本の紹介のお礼は本だけ（現金 0円）', $w && (int)$w['cash_yen'] === 0);
+$rp = (int)mind_book('od-book')['price_yen'];   // 次の購入の前の価格ではないので、記録から数える
+$cr = mind_db()->query("SELECT * FROM od_credits WHERE session_id='cs_test_ref000000001'")->fetch();
+$u = (int)$cr['unit'];
+ck('紹介パートナーのリンクから売れた On Demand の本: 紹介した人に25%', $w && (int)$w['cash_yen'] === mind_ref_cash($u, 25) && mind_ref_percent('od-book') === 25, ($w['cash_yen'] ?? '?') . '円');
+ck('そのとき応募した人も25%（合計は50%のまま）', $cr && (int)$cr['ref_yen'] === (int)$w['cash_yen'] && (int)$cr['yen'] + (int)$cr['ref_yen'] === mind_od_yen($u), $cr['yen'] . '+' . $cr['ref_yen']);
+mind_db()->exec("DELETE FROM ref_partners");
+buy('od-book', 'cs_test_ref000000003', (int)mind_book('od-book')['price_yen'], 1, 'buyer4@example.invalid', $code);
+$w3 = mind_db()->query("SELECT * FROM referral_rewards WHERE session_id='cs_test_ref000000003'")->fetch();
+$c3 = mind_db()->query("SELECT * FROM od_credits WHERE session_id='cs_test_ref000000003'")->fetch();
+ck('パートナーでない人の紹介（お礼は本）なら、応募した人は50%のまま', $w3 && (int)$w3['cash_yen'] === 0 && (int)$c3['ref_yen'] === 0 && (int)$c3['yen'] === mind_od_yen((int)$c3['unit']));
+mind_db()->prepare('INSERT INTO ref_partners (email,created_at) VALUES (?,?)')->execute(['early@example.invalid', mind_now()]);
 buy('plain-book', 'cs_test_ref000000002', 1100, 1, 'buyer3@example.invalid', $code);
 $w = mind_db()->query("SELECT * FROM referral_rewards WHERE session_id='cs_test_ref000000002'")->fetch();
-ck('ふつうの本の紹介の現金は、これまでどおり', $w && (int)$w['cash_yen'] === 500, (string)($w['cash_yen'] ?? '?'));
+ck('ふつうの本の紹介の現金は、これまでどおり50%', $w && (int)$w['cash_yen'] === 500 && mind_ref_percent('plain-book') === 50, (string)($w['cash_yen'] ?? '?'));
 
 // ---- 応募した人のページと受け取り ----
 $tok = (string)$person['token'];

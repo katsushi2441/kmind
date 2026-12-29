@@ -16,7 +16,9 @@
  *     （申し込み → 月末にしめて翌月に払う。振込先は払う前にメールで聞く。払ったら管理画面で「払った」にする）
  *   - 価格・値上げは、ほかの本と同じ仕組みのまま（この部品では価格に触らない）。決まりの文は「売れると価格が上がる場合があります」
  *     （同日 ユーザー「全体上げるとは限らない。状況見て設定変える」。「売れると価格が上がります」と言い切らない）
- *   - On Demand の本が紹介リンクから売れたときの紹介のお礼は、本だけ（現金の5割と重ねると当社の取り分が残らないため。inc/referral.php）
+ *   - On Demand の本が、紹介パートナー（現金を選べる審査済みの人）の紹介リンクから売れたときは、応募した人と紹介した人で分け合う
+ *     （2026-12-30 ユーザー「25%づつにしようか」→「それでいいよ」）。紹介した人の現金は税別価格の MIND_OD_REF_PERCENT %（1口分・inc/referral.php）、
+ *     応募した人のお礼は、5割からその額を引いた残り。合計は5割のまま。パートナーでない人の紹介（お礼は本）のときは、応募した人は5割のまま
  *
  * 表
  *   od_people    応募した人（メール1つに1行・ページの鍵）
@@ -30,6 +32,7 @@ if (!defined('MIND_OD_ON')) { define('MIND_OD_ON', true); }                     
 if (!defined('MIND_OD_NAME')) { define('MIND_OD_NAME', 'Kurage Mind On Demand'); }
 if (!defined('MIND_OD_CATCH')) { define('MIND_OD_CATCH', 'みんなで作る電子書籍、みんなで稼ぐ電子書籍。'); }
 if (!defined('MIND_OD_PERCENT')) { define('MIND_OD_PERCENT', 50); }                 // お礼の率（売れた本の1口の税別価格に対して）
+if (!defined('MIND_OD_REF_PERCENT')) { define('MIND_OD_REF_PERCENT', 25); }         // 紹介パートナーの紹介リンクから売れたときの、紹介した人の現金の率（応募した人の分から同じ額を引く）
 if (!defined('MIND_OD_BANK_MIN')) { define('MIND_OD_BANK_MIN', 5000); }             // 銀行振込で受け取れる残高の下限
 if (!defined('MIND_OD_EXAMPLE_PRICE')) { define('MIND_OD_EXAMPLE_PRICE', 1100); }   // 説明に出す例の価格（税込）
 
@@ -70,6 +73,7 @@ function mind_od_tables(): void
       unit INTEGER NOT NULL,                -- 1口の価格（税込）
       yen INTEGER NOT NULL,                 -- お礼の額
       void INTEGER NOT NULL DEFAULT 0,      -- 1 で数えない（返金になった購入など）
+      ref_yen INTEGER NOT NULL DEFAULT 0,   -- 紹介パートナーに回した額（この分を引いて yen に入れてある）
       mail_ok INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL
     );
@@ -86,6 +90,9 @@ function mind_od_tables(): void
       paid_at TEXT
     );
     CREATE INDEX IF NOT EXISTS ix_od_payouts_email ON od_payouts(email, id);");
+    if (!in_array('ref_yen', array_column(mind_db()->query('PRAGMA table_info(od_credits)')->fetchAll(), 'name'), true)) {
+        mind_db()->exec('ALTER TABLE od_credits ADD COLUMN ref_yen INTEGER NOT NULL DEFAULT 0');
+    }
     $done = true;
 }
 
@@ -156,11 +163,16 @@ function mind_od_credit(array $p): ?array
     if (!$q) { return null; }
     $qty = max(1, (int)($p['qty'] ?? 1));
     $unit = intdiv((int)$p['amount'], $qty);
-    $yen = mind_od_yen($unit, $qty);
+    // 紹介パートナーの紹介リンクから売れた購入は、紹介した人の現金の分を引く（紹介のお礼は、この前に作ってある）
+    mind_ref_tables();
+    $st = mind_db()->prepare('SELECT cash_yen FROM referral_rewards WHERE session_id=?');
+    $st->execute([(string)$p['session_id']]);
+    $refYen = max(0, (int)$st->fetchColumn());
+    $yen = mind_od_yen($unit, $qty) - $refYen;
     if ($yen <= 0) { return null; }
     try {
-        mind_db()->prepare('INSERT INTO od_credits (session_id,request_id,email,book_slug,qty,unit,yen,created_at) VALUES (?,?,?,?,?,?,?,?)')
-            ->execute([(string)$p['session_id'], (int)$q['id'], (string)$q['email'], (string)$p['book_slug'], $qty, $unit, $yen, mind_now()]);
+        mind_db()->prepare('INSERT INTO od_credits (session_id,request_id,email,book_slug,qty,unit,yen,ref_yen,created_at) VALUES (?,?,?,?,?,?,?,?,?)')
+            ->execute([(string)$p['session_id'], (int)$q['id'], (string)$q['email'], (string)$p['book_slug'], $qty, $unit, $yen, $refYen, mind_now()]);
     } catch (PDOException $e) {
         return null;   // 同じ購入ではもう積んである
     }
@@ -173,6 +185,7 @@ function mind_od_credit(array $p): ?array
         $bal = mind_od_balance((string)$q['email']);
         $body = h2t((string)$person['name']) . " 様\n\n"
             . "ご応募いただいた本『" . ($b['title'] ?? $p['book_slug']) . "』が、" . $qty . "冊 購入されました。\n"
+            . ($refYen > 0 ? "紹介パートナーの紹介リンクからの購入のため、お礼は紹介した方と分け合います。\n" : '')
             . "お礼として " . number_format($yen) . "円 を積みました。いまの残高は " . number_format($bal['left']) . "円 です。\n\n"
             . "残高と受け取りは、あなたのページでご覧いただけます。\n" . mind_od_me_url($person) . "\n\n" . mind_od_sign();
         $ok = mind_send_mail((string)$q['email'], '【' . MIND_OD_NAME . '】ご応募の本が購入されました', $body, MIND_NAME, MIND_MAIL_FROM, MIND_MAIL_BCC);
@@ -333,6 +346,7 @@ function mind_od_terms(): array
         '本は ' . mind_imprint_name() . ' が書いて出版します。著作権は当社にあり、本に応募した方のお名前は出しません。',
         '本の価格は当社が決めます。売れると価格が上がる場合があります。',
         'お礼は、売れた本の税別価格の' . MIND_OD_PERCENT . '%です（税込' . number_format($ex) . '円の本なら、1冊につき' . number_format(mind_od_yen($ex)) . '円）。応募した方がご自身で購入された分も数えます。',
+        '当社の紹介パートナーの紹介リンクから売れた分は、紹介した方と分け合うため、お礼は税別価格の' . (MIND_OD_PERCENT - MIND_OD_REF_PERCENT) . '%です。',
         'お礼を積むのは、その本の限定の冊数が売り切れるまでです。返金になった購入は数えません。',
         'お礼は、' . MIND_NAME . ' ギフト券ならいつでも受け取れます（ギフト券の有効期限は発行の日から' . (int)MIND_GC_MONTHS . 'か月）。銀行振込は、残高が' . number_format(MIND_OD_BANK_MIN) . '円以上になってから申し込めます。' . mind_od_bank_text(),
         '公開された本は、あなたのページにある紹介文で広めてください。売れるとお礼を受け取ることが分かるように、投稿には「#PR」を付けます（紹介文には入っています）。',
@@ -345,7 +359,7 @@ function mind_od_faq(): array
     return [
         ['どんな本を頼めますか。', 'AI やソフトの使い方、仕事の進め方など、当社が実際に動かして確かめられる題です。たとえば「Claude Code で動画を編集する方法」「Skill で業務を自動で進める方法」のような本です。'],
         ['費用はかかりますか。', '応募に費用はかかりません。本を読むときは、ほかの方と同じように購入します。'],
-        ['お礼はいくらですか。', '売れた本の税別価格の' . MIND_OD_PERCENT . '%です。税込' . number_format((int)MIND_OD_EXAMPLE_PRICE) . '円の本なら、1冊につき' . number_format(mind_od_yen((int)MIND_OD_EXAMPLE_PRICE)) . '円です。'],
+        ['お礼はいくらですか。', '売れた本の税別価格の' . MIND_OD_PERCENT . '%です。税込' . number_format((int)MIND_OD_EXAMPLE_PRICE) . '円の本なら、1冊につき' . number_format(mind_od_yen((int)MIND_OD_EXAMPLE_PRICE)) . '円です。当社の紹介パートナーの紹介リンクから売れた分は、紹介した方と分け合うため、税別価格の' . (MIND_OD_PERCENT - MIND_OD_REF_PERCENT) . '%です。'],
         ['自分で買ってもよいですか。', 'はい。応援の気持ち、読みたい気持ちからご自身で購入された分も、お礼に数えます。'],
         ['応募したら、必ず本になりますか。', '作るかどうかは当社が決めます。結果は、応募のときのメールアドレスにお知らせします。'],
         ['お礼はどう受け取りますか。', MIND_NAME . ' ギフト券ならいつでも、銀行振込は残高が' . number_format(MIND_OD_BANK_MIN) . '円以上になってから受け取れます。応募のあとに届く、あなたのページから選びます。'],
@@ -619,7 +633,7 @@ function mind_page_ondemand_me(string $tok): void
         foreach ($credits as $c) {
             $b = mind_book((string)$c['book_slug']);
             echo '<tr><td class="src" style="white-space:nowrap">' . h(substr((string)$c['created_at'], 0, 16)) . '</td><td>' . h($b['title'] ?? $c['book_slug']) . '</td>'
-                . '<td>' . (int)$c['qty'] . '冊</td><td style="white-space:nowrap">' . ((int)$c['void'] === 1 ? '<span class="src">数えない（返金など）</span>' : number_format((int)$c['yen']) . '円') . '</td></tr>';
+                . '<td>' . (int)$c['qty'] . '冊</td><td style="white-space:nowrap">' . ((int)$c['void'] === 1 ? '<span class="src">数えない（返金など）</span>' : number_format((int)$c['yen']) . '円' . ((int)($c['ref_yen'] ?? 0) > 0 ? '<br><span class="src">紹介パートナーと分け合い</span>' : '')) . '</td></tr>';
         }
         echo '</table></div>';
     }
@@ -712,7 +726,7 @@ function mind_od_admin_html(string $csrfField): string
     if (!$cs) { $o .= '<tr><td colspan="7" class="src">まだありません。</td></tr>'; }
     foreach ($cs as $c) {
         $o .= '<tr><td>' . (int)$c['id'] . '</td><td class="src" style="white-space:nowrap">' . h(substr((string)$c['created_at'], 0, 16)) . '</td><td>' . h($c['book_slug']) . '</td><td>' . h($c['email']) . '</td>'
-            . '<td>' . (int)$c['qty'] . '</td><td style="white-space:nowrap">' . number_format((int)$c['yen']) . '円' . ((int)$c['void'] === 1 ? '<br><span class="src">数えない</span>' : '') . '</td>'
+            . '<td>' . (int)$c['qty'] . '</td><td style="white-space:nowrap">' . number_format((int)$c['yen']) . '円' . ((int)($c['ref_yen'] ?? 0) > 0 ? '<br><span class="src">紹介へ ' . number_format((int)$c['ref_yen']) . '円</span>' : '') . ((int)$c['void'] === 1 ? '<br><span class="src">数えない</span>' : '') . '</td>'
             . '<td><form method="post" action="' . $act . '">' . $csrfField . '<input type="hidden" name="id" value="' . (int)$c['id'] . '">'
             . ((int)$c['void'] === 1 ? '<button class="btn gray" name="do" value="od_unvoid">数える</button>' : '<button class="btn gray" name="do" value="od_void">数えない（返金）</button>') . '</form></td></tr>';
     }
