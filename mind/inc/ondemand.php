@@ -2,7 +2,7 @@
 /**
  * Kurage Mind On Demand — 作って欲しい本の依頼と、売れたときのお礼（2026-12-30 ユーザー指示）。
  *
- *   /mind/ondemand                 説明・依頼のフォーム・採用した題の一覧・決まり（検索に出す）
+ *   /mind/ondemand                 説明・依頼のフォーム・採用したテーマの一覧・決まり（検索に出す）
  *   /mind/ondemand/me/<鍵>         依頼した人のページ（依頼の状態・売れた冊数・お礼の残高・受け取り）。noindex
  *
  * 決まり（2026-12-30 ユーザー決定）
@@ -261,7 +261,7 @@ function mind_od_set(int $id, string $status, string $slug = '', string $reply =
             'accepted' => "ご依頼いただいた本を、作ることにしました。公開しましたら、あらためてお知らせします。",
             'published' => "ご依頼いただいた本を公開しました。\n\n『" . ($b['title'] ?? '') . "』\n" . mind_abs($slug) . "\n\nこの本が売れるたびに、税別価格の" . MIND_OD_PERCENT . "%をお礼として積みます（限定の冊数が売り切れるまで）。ご自身で購入された分も数えます。",
             'declined' => "ご依頼いただいた本は、今回は見送らせていただきます。",
-            'merged' => "ご依頼いただいた本は、先にいただいた同じ題の依頼と合わせて進めます（お礼は、先に依頼された方にお渡しします）。",
+            'merged' => "ご依頼いただいた本は、先にいただいた同じテーマの依頼と合わせて進めます（お礼は、先に依頼された方にお渡しします）。",
         ][$status];
         $body = h2t((string)$person['name']) . " 様\n\n" . MIND_OD_NAME . " にご依頼いただいた件のお知らせです。\n\n■ 作って欲しい本\n" . (string)$q['title'] . "\n\n"
             . $line . "\n" . ($reply !== '' ? "\n" . $reply . "\n" : '') . "\n"
@@ -341,8 +341,8 @@ function mind_od_terms(): array
     $ex = (int)MIND_OD_EXAMPLE_PRICE;
     return [
         '依頼に費用はかかりません。お一人で、いくつでも依頼できます。',
-        '作るかどうかは、当社が決めます。実際に動かして確かめられる題だけを本にします。実在の方についての本、ほかの方の著作物をもとにする本、医療・法律・投資の助言にあたる本は、お受けできません。',
-        '同じ題の依頼が重なったときは、先に依頼された方の依頼として進めます。',
+        '作るかどうかは、当社が決めます。実際に動かして確かめられるテーマだけを本にします。実在の方についての本、ほかの方の著作物をもとにする本、医療・法律・投資の助言にあたる本は、お受けできません。',
+        '同じテーマの依頼が重なったときは、先に依頼された方の依頼として進めます。',
         '本は ' . mind_imprint_name() . ' が書いて出版します。著作権は当社にあり、本に依頼した方のお名前は出しません。',
         '本の価格は当社が決めます。売れると価格が上がる場合があります。',
         'お礼は、売れた本の税別価格の' . MIND_OD_PERCENT . '%です（税込' . number_format($ex) . '円の本なら、1冊につき' . number_format(mind_od_yen($ex)) . '円）。依頼した方がご自身で購入された分も数えます。',
@@ -357,7 +357,7 @@ function mind_od_terms(): array
 function mind_od_faq(): array
 {
     return [
-        ['どんな本を頼めますか。', 'AI やソフトの使い方、仕事の進め方など、当社が実際に動かして確かめられる題です。たとえば「Claude Code で動画を編集する方法」「Skill で業務を自動で進める方法」のような本です。'],
+        ['どんな本を頼めますか。', 'AI やソフトの使い方、仕事の進め方など、当社が実際に動かして確かめられるテーマです。たとえば「Claude Code で動画を編集する方法」「Skill で業務を自動で進める方法」のような本です。'],
         ['費用はかかりますか。', '依頼に費用はかかりません。本を読むときは、ほかの方と同じように購入します。'],
         ['お礼はいくらですか。', '売れた本の税別価格の' . MIND_OD_PERCENT . '%です。税込' . number_format((int)MIND_OD_EXAMPLE_PRICE) . '円の本なら、1冊につき' . number_format(mind_od_yen((int)MIND_OD_EXAMPLE_PRICE)) . '円です。当社の紹介パートナーの紹介リンクから売れた分は、紹介した方と分け合うため、税別価格の' . (MIND_OD_PERCENT - MIND_OD_REF_PERCENT) . '%です。'],
         ['自分で買ってもよいですか。', 'はい。応援の気持ち、読みたい気持ちからご自身で購入された分も、お礼に数えます。'],
@@ -366,7 +366,7 @@ function mind_od_faq(): array
     ];
 }
 
-/** 採用した依頼（制作中・公開）。一覧に出すのは題と状態だけ（依頼した人の名前・メールは出さない） */
+/** 採用した依頼（制作中・公開）。一覧に出すのはテーマと状態だけ（依頼した人の名前・メールは出さない） */
 function mind_od_public_list(int $limit = 60): array
 {
     mind_od_tables();
@@ -517,12 +517,12 @@ function mind_page_ondemand(): void
     $shareImg = mind_od_img('share');
     echo '<section class="od-sec"><div class="od-share"><div><p class="od-kick">考え方</p><h2>AI の力の恩恵を、みんなで分かち合う</h2>'
         . '<p>AI を使えば、1冊の本を前よりずっと早く作れるようになりました。その力を、本を作る会社だけのものにしておく理由はありません。</p>'
-        . '<p>読みたい人が題を出し、当社が書き、読んだ人が広める。売れた分は、題を出した人と分け合う。電子書籍を通じて、AI の力の恩恵を、関わった人みんなで分かち合います。</p>'
+        . '<p>読みたい人がテーマを出し、当社が書き、読んだ人が広める。売れた分は、テーマを出した人と分け合う。電子書籍を通じて、AI の力の恩恵を、関わった人みんなで分かち合います。</p>'
         . (mind_press() ? '<p style="margin:0"><a href="' . h(mind_url(mind_press()['slug'])) . '#ref=ondemand">' . h(MIND_IMPRINT) . ' の考え方を読む</a></p>' : '') . '</div>'
-        . ($shareImg !== '' ? '<div><img src="' . h($shareImg) . '" width="1200" height="800" loading="lazy" alt="本が売れると、光とコインが二手に分かれて、題を出した人と本を書くクラゲの両方に届く挿絵"></div>' : '')
+        . ($shareImg !== '' ? '<div><img src="' . h($shareImg) . '" width="1200" height="800" loading="lazy" alt="本が売れると、光とコインが二手に分かれて、テーマを出した人と本を書くクラゲの両方に届く挿絵"></div>' : '')
         . '</div></section>';
 
-    echo '<section class="od-sec" id="form"><p class="od-kick">依頼する</p><h2>作って欲しい本を依頼する</h2><p class="od-sub">題はひとことで構いません。だれに向けた本か、どこでつまずいているかを書き添えていただくと、読みたい中身に近づきます。</p>';
+    echo '<section class="od-sec" id="form"><p class="od-kick">依頼する</p><h2>作って欲しい本を依頼する</h2><p class="od-sub">テーマはひとことで構いません。だれに向けた本か、どこでつまずいているかを書き添えていただくと、読みたい中身に近づきます。</p>';
     if ($err !== '') { echo '<div class="alert">' . h($err) . '</div>'; }
     echo '<div class="od-form"><form class="f" method="post" action="' . h(mind_url('ondemand')) . '#form">'
         . '<div style="position:absolute;left:-9999px" aria-hidden="true"><label>空けておいてください<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>'

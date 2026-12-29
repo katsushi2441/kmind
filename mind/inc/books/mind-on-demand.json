@@ -1,4 +1,5 @@
 {
+ "order": 2.5,
  "feature": {
   "mcp_name": "mind-on-demand-book",
   "title": "Claude Code に読ませて、作って欲しい本の依頼から、自社のサイトで同じしくみを動かすところまで進められる本",
