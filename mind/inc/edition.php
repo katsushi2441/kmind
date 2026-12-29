@@ -150,6 +150,7 @@ function mind_edition_text(array $b): string
 {
     $left = mind_edition_left($b);
     if ($left === null || (int)$b['price_yen'] <= 0) { return ''; }
+    if ($left >= mind_edition()) { return '限定' . mind_edition() . '冊'; }   // まだ1冊も売れていない本は、残りを出さない（2026-12-29 ユーザー「売れてなければ、限定１００冊だけにしよ」）
     return '限定' . mind_edition() . '冊・' . ($left > 0 ? '残り' . $left . '冊' : '完売');
 }
 

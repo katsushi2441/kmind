@@ -1330,6 +1330,12 @@ try:
     st, _, h = get(f"/mind/{SLUG2}")
     check("限定: 紹介ページと一覧に、売れた分を引いた残りの冊数", f'class="mlimit ed">限定100冊・残り{100 - sold(SLUG2)}冊</span>' in h
           and f"限定100冊・残り{100 - sold(SLUG)}冊" in get("/mind/")[2] and f"限定100冊・残り{100 - sold(SLUG2)}冊" in get("/mind/")[2])
+    with db() as c:   # 1冊も売れていないことにする
+        c.execute("UPDATE purchases SET book_slug='_shiken' WHERE book_slug=?", (SLUG2,))
+    st, _, h = get(f"/mind/{SLUG2}")
+    with db() as c:
+        c.execute("UPDATE purchases SET book_slug=? WHERE book_slug='_shiken'", (SLUG2,))
+    check("限定: 1冊も売れていない本は「限定100冊」だけ（残りを出さない）", 'class="mlimit ed">限定100冊</span>' in h and "限定100冊・残り" not in h and "残り100冊" not in h)
 
     # 同時に払っても番号が重ならない
     sids = [buy(1, f"douji{i}@example.invalid")[0] for i in range(6)]
