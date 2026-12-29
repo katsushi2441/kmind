@@ -107,7 +107,7 @@ def mode_of(parent, name):
     return None, None
 
 
-for d in (MIND, MIND + "/inc", MIND + "/inc/fonts", MIND + "/inc/books", MIND + "/img", MIND + "/img/series", MIND + "/data", MIND + "/data/bak"):
+for d in (MIND, MIND + "/inc", MIND + "/inc/fonts", MIND + "/inc/books", MIND + "/img", MIND + "/img/series", MIND + "/img/ondemand", MIND + "/data", MIND + "/data/bak"):
     mkd(d)
 kvp, kvmode = mode_of(ROOT, "kv_data")
 mdp, mdmode = mode_of(MIND, "data")
