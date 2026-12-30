@@ -117,7 +117,7 @@ function mind_od_mark(string $slug): string
 {
     static $css = false;
     if (!in_array($slug, mind_od_book_slugs(), true)) { return ''; }
-    $st = $css ? '' : '<style>.odm-w{position:relative}.odm{position:absolute;left:0;top:9%;z-index:2;padding:.32em .9em .32em .7em;border-radius:0 999px 999px 0;background:#e8590c;color:#fff;font:800 12px/1.3 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;letter-spacing:.05em;box-shadow:0 2px 8px rgba(0,0,0,.28);white-space:nowrap;pointer-events:none}.bk-cover .odm,.mpick-cv .odm{font-size:14px}</style>';
+    $st = $css ? '' : '<style>.odm-w{position:relative}.odm{position:absolute;right:0;top:6%;z-index:2;padding:.28em .7em .28em .9em;border-radius:999px 0 0 999px;background:#e8590c;color:#fff;font:800 11px/1.3 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;letter-spacing:.05em;box-shadow:0 2px 8px rgba(0,0,0,.28);white-space:nowrap;pointer-events:none}.bk-cover .odm,.mpick-cv .odm{font-size:14px}</style>';
     $css = true;
     return $st . '<span class="odm" title="読者の方の依頼（' . h(MIND_OD_NAME) . '）から生まれた本">On Demand</span>';
 }
