@@ -434,7 +434,8 @@ const MIND_HEAD_CSS = 'header.mh{background:#fff;border-bottom:1px solid #e5ebf1
     . 'header.mh .brand{font-weight:900;font-size:19px;color:#12202f;text-decoration:none;flex:1 1 0;min-width:0;line-height:1.35;overflow-wrap:anywhere}'
     . 'header.mh .brand small{display:block;font-weight:500;font-size:11px;color:#6b7a86}'
     . 'header.mh .mascot{height:46px;width:auto;object-fit:contain;flex:0 0 auto}'
-    . '@media (max-width:640px){header.mh .logo img{height:26px}header.mh .brand{font-size:16px}header.mh .mascot{height:38px}}';
+    . 'header.mh .odl{flex:0 0 auto;padding:8px 16px;border-radius:999px;background:#0a9a8f;color:#fff;font-weight:800;font-size:13.5px;line-height:1.4;text-decoration:none;white-space:nowrap}'
+    . '@media (max-width:640px){header.mh .logo img{height:26px}header.mh .brand{font-size:16px}header.mh .mascot{height:38px}header.mh .odl{order:9;flex:1 1 100%;text-align:center;padding:7px 12px;font-size:13px}}';
 const MIND_CSS = '*{box-sizing:border-box}body{margin:0;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;color:#12202f;background:#f6f9fb;line-height:1.8}'
     . 'a{color:#0a7d75}'
     . MIND_HEAD_CSS
@@ -815,6 +816,9 @@ function mind_header_html(string $sub = 'Brainより価値が高いMind｜AIが�
     return mind_demo_bar() . '<header class="mh"><div class="in">'
         . '<a class="logo" href="' . h(mind_url('')) . '"><img src="' . h(MIND_LOGO) . '" width="205" height="44" alt="' . h(MIND_LOGO_ALT) . '"></a>'
         . '<a class="brand" href="' . h(mind_url('')) . '">' . h(MIND_NAME) . '<small>' . h($sub) . '</small></a>'
+        // On Demand への入口（2026-12-30 ユーザー指示「ヘッダとかでもOnDemandへのリンクを」）。On Demand のページ自身には出さない
+        . (MIND_OD_ON && strpos((string)($_SERVER['REQUEST_URI'] ?? ''), '/ondemand') === false
+            ? '<a class="odl" href="' . h(mind_url('ondemand')) . '#ref=mind-head">作って欲しい本を依頼する</a>' : '')
         . '<img class="mascot" src="' . h(MIND_MASCOT) . '" width="265" height="300" alt="Kurage">'
         . '</div></header>' . mind_nav_html();
 }
@@ -1090,6 +1094,7 @@ function mind_page_home(): void
     }
     echo '</div>';
     echo mind_vision_html();
+    if (MIND_OD_ON) { echo mind_od_top_html(); }   // On Demand の紹介（2026-12-30 ユーザー指示「ページ内でもondemandの紹介を」）
     if ($feat) { echo mind_featured_html($feat); }
     if (!$books) { echo '<div class="panel">まだ本がありません。</div>'; }
     else {
