@@ -401,19 +401,25 @@ function mind_od_top_html(string $books = ''): string
     $img = mind_od_img('hero');
     $u = h(mind_url('ondemand')) . '#ref=mind-top';
     $book = mind_book('mind-on-demand');
+    $bcv = $book ? mind_public_image_url('mind-on-demand', 'cover.jpg') : '';
     return '<style>.odt{margin:0 0 22px;padding:20px 22px;border:1px solid #d9e6e3;border-radius:16px;background:linear-gradient(135deg,#f0fbf8,#fffbf0);display:flex;gap:22px;align-items:center}'
         . '.odt-t{flex:1 1 0;min-width:0}.odt-k{margin:0;font-size:12px;font-weight:800;letter-spacing:.08em;color:#0a8f85}.odt h2{margin:4px 0 8px;font-size:23px;line-height:1.45;color:#17242b;border:0;padding:0}'
         . '.odt-p{margin:0 0 10px;font-size:14.5px;line-height:1.9;color:#3c4a55}.odt ul{margin:0 0 14px;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px}'
         . '.odt li{padding:5px 12px;border-radius:999px;background:#fff;border:1px solid #d9e6e3;font-size:13px;font-weight:700;color:#17242b}'
         . '.odt-b{display:inline-block;padding:11px 20px;border-radius:999px;background:#0a9a8f;color:#fff;font-weight:800;font-size:15px;text-decoration:none}'
-        . '.odt-s{margin-left:12px;font-size:13.5px;font-weight:700}.odt-i{flex:0 0 300px;max-width:38%}.odt-i img{width:100%;height:auto;display:block;border-radius:12px}'
-        . '@media (max-width:760px){.odt{flex-direction:column-reverse;align-items:stretch;padding:16px;gap:14px}.odt h2{font-size:19.5px}.odt-i{flex:none;max-width:none}.odt-s{display:block;margin:10px 0 0}}</style>'
+        . '.odt-bk{display:flex;gap:14px;align-items:center;margin:16px 0 0;padding:12px 14px;border:1px solid #d9e6e3;border-radius:12px;background:#fff;text-decoration:none;color:#17242b;max-width:560px}.odt-bk img{flex:0 0 78px;width:78px;height:auto;border-radius:3px;box-shadow:0 3px 10px rgba(11,60,120,.2)}.odt-bk>span{display:flex;flex-direction:column;gap:3px;min-width:0}.odt-bk small{font-size:12px;font-weight:800;color:#0a8f85}.odt-bk b{font-size:15.5px;line-height:1.5}.odt-bp{font-size:12.5px;color:#5b6b78;line-height:1.6}.odt-bk u{font-size:13.5px;font-weight:700;color:#0b6bcb}.odt-i{flex:0 0 300px;max-width:38%}.odt-i img{width:100%;height:auto;display:block;border-radius:12px}'
+        . '@media (max-width:760px){.odt{flex-direction:column-reverse;align-items:stretch;padding:16px;gap:14px}.odt h2{font-size:19.5px}.odt-i{flex:none;max-width:none}}</style>'
         . '<section class="odt" aria-labelledby="odt-h"><div class="odt-t"><p class="odt-k">' . h(MIND_OD_NAME) . '</p>'
         . '<h2 id="odt-h">みんなで作る電子書籍、みんなで稼ぐ電子書籍。</h2>'
         . '<p class="odt-p">「こういう本を作って欲しい」を送ってください。' . h(mind_imprint_name()) . ' が、実際に動かして確かめたうえで電子書籍にします。その本が売れると、税別価格の' . MIND_OD_PERCENT . '%を、依頼した方にお礼としてお渡しします。</p>'
         . '<ul><li>依頼に費用はかかりません</li><li>売れたら税別価格の' . MIND_OD_PERCENT . '%をお礼に</li><li>書くのも売るのも当社です</li></ul>'
         . '<a class="odt-b" href="' . $u . '">作って欲しい本を依頼する</a>'
-        . ($book && ($book['status'] ?? '') === 'public' ? '<a class="odt-s" href="' . h(mind_url('mind-on-demand')) . '#ref=mind-top">しくみをまとめた本を見る</a>' : '')
+        // 2026-12-31 ユーザー指示「このエリアで…の書籍を紹介してよ。しくみをまとめた本を見る の横に、表紙画像表示させて」
+        . ($book && ($book['status'] ?? '') === 'public' ? '<a class="odt-bk" href="' . h(mind_url('mind-on-demand')) . '#ref=mind-top">'
+            . ($bcv !== '' ? '<img src="' . h($bcv) . '" width="960" height="1536" loading="lazy" alt="『' . h($book['title']) . '』の表紙">' : '')
+            . '<span><small>このしくみをまとめた本</small><b>' . h($book['title']) . '</b>'
+            . '<span class="odt-bp">' . number_format((int)$book['price_yen']) . '円（税込）・依頼のしかた、お礼の計算、受け取り方まで</span>'
+            . '<u>しくみをまとめた本を見る</u></span></a>' : '')
         . '</div>' . ($img !== '' ? '<a class="odt-i" href="' . $u . '"><img src="' . h($img) . '" width="960" height="800" loading="lazy" alt="輪になった人たちが本を手にし、クラゲから光が届いている挿絵"></a>' : '')
         . '</section>'
         // 2026-12-31 ユーザー指示「mindのページに、ondemandのコーナー作って、その下に、今の一覧」: 依頼から生まれた本を、紹介のすぐ下に並べる
