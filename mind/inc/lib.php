@@ -1025,7 +1025,7 @@ function mind_page_home(): void
     // おすすめの本は一覧でも先頭に置く
     $feat = null;
     foreach ($books as $k => $fb) { if ((string)$fb['slug'] === MIND_FEATURED) { $feat = $fb; unset($books[$k]); array_unshift($books, $fb); $books = array_values($books); break; } }
-    $items = []; $cards = '';
+    $items = []; $cards = ''; $cardOf = [];
     foreach ($books as $i => $b) {
         $slug = (string)$b['slug'];
         $v = mind_latest($slug);
@@ -1042,8 +1042,8 @@ function mind_page_home(): void
         elseif ($v) { $tags .= '<span>' . h($v['label']) . '</span>'; }
         if ($v && (int)$v['is_draft'] === 1 && mind_invite_open($b)) { $tags .= '<span>招待で試し読み</span>'; }
         $search = mb_strtolower($b['title'] . ' ' . $sub . ' ' . $author . ' ' . mb_substr((string)$b['description'], 0, 300));
-        $cards .= '<li data-q="' . h($search) . '" data-new="' . $i . '" data-price="' . (int)$b['price_yen'] . '"><a class="c" href="' . h(mind_url($slug)) . '">'
-            . '<div class="cv">' . ($cover !== '' ? '<img src="' . h($cover) . '" width="960" height="1536" loading="' . ($i < 6 ? 'eager' : 'lazy') . '" alt="『' . h($b['title']) . '』の表紙">'
+        $inner = '<a class="c" href="' . h(mind_url($slug)) . '">'
+            . '<div class="cv">' . (function_exists('mind_od_mark') ? mind_od_mark($slug) : '') . ($cover !== '' ? '<img src="' . h($cover) . '" width="960" height="1536" loading="' . ($i < 6 ? 'eager' : 'lazy') . '" alt="『' . h($b['title']) . '』の表紙">'
                                                   : '<div class="nc">' . h($b['title']) . '</div>')
             . '</div>'
             . '<p class="t">' . h($b['title']) . '</p>'
@@ -1052,7 +1052,9 @@ function mind_page_home(): void
             . ($rv['n'] > 0 ? '<p class="rt"><b>' . mind_stars((float)$rv['avg']) . '</b> ' . h(number_format((float)$rv['avg'], 1)) . '（' . (int)$rv['n'] . '件）</p>' : '')
             . '<p class="pr">' . number_format((int)$b['price_yen']) . '円<small>（税込）</small></p>'
             . ($tags !== '' ? '<div class="tg">' . $tags . '</div>' : '')
-            . '</a></li>';
+            . '</a>';
+        $cards .= '<li data-q="' . h($search) . '" data-new="' . $i . '" data-price="' . (int)$b['price_yen'] . '">' . $inner . '</li>';
+        $cardOf[$slug] = '<li>' . $inner . '</li>';
         $items[] = ['@type' => 'ListItem', 'position' => $i + 1, 'url' => mind_abs($slug), 'name' => $b['title']];
     }
     $n = count($books);
@@ -1094,11 +1096,16 @@ function mind_page_home(): void
     }
     echo '</div>';
     echo mind_vision_html();
-    if (MIND_OD_ON) { echo mind_od_top_html(); }   // On Demand の紹介（2026-12-30 ユーザー指示「ページ内でもondemandの紹介を」）
+    $odBooks = '';
+    if (MIND_OD_ON) {   // On Demand のコーナー: 紹介と、依頼から生まれた本。その下に、すべての本（2026-12-31 ユーザー指示）
+        foreach (mind_od_book_slugs() as $sl) { $odBooks .= $cardOf[$sl] ?? ''; }
+        echo mind_od_top_html($odBooks);
+    }
+
     if ($feat) { echo mind_featured_html($feat); }
     if (!$books) { echo '<div class="panel">まだ本がありません。</div>'; }
     else {
-        echo '<ul class="mst" id="mstl">' . $cards . '</ul><p class="mst-none" id="mst0">見つかりませんでした。ほかのことばで探してください。</p>'
+        echo ($odBooks !== '' ? '<h2 class="mst-all">すべての本</h2>' : '') . '<ul class="mst" id="mstl">' . $cards . '</ul><p class="mst-none" id="mst0">見つかりませんでした。ほかのことばで探してください。</p>'
             . '<script>(function(){var q=document.getElementById("mstq"),s=document.getElementById("msts"),l=document.getElementById("mstl"),c=document.getElementById("mstn"),z=document.getElementById("mst0");'
             . 'function run(){var w=q.value.trim().toLowerCase().split(/\s+/).filter(Boolean),k=0,a=[].slice.call(l.children);'
             . 'a.sort(function(x,y){var v=s.value;return v==="low"?x.dataset.price-y.dataset.price:v==="high"?y.dataset.price-x.dataset.price:x.dataset.new-y.dataset.new;}).forEach(function(e){l.appendChild(e);'
@@ -1246,7 +1253,7 @@ function mind_featured_html(array $b): string
     $v = mind_latest($slug);
     if ($v) { $tags .= '<span>' . h($v['label']) . '</span>'; }
     return '<div class="mpick" role="region" aria-label="おすすめ書籍"><a class="mpick-in" href="' . h(mind_url($slug)) . '">'
-        . ($cover !== '' ? '<div class="mpick-cv"><img src="' . h($cover) . '" width="960" height="1536" loading="eager" alt="『' . h($b['title']) . '』の表紙"></div>' : '')
+        . ($cover !== '' ? '<div class="mpick-cv odm-w">' . (function_exists('mind_od_mark') ? mind_od_mark($slug) : '') . '<img src="' . h($cover) . '" width="960" height="1536" loading="eager" alt="『' . h($b['title']) . '』の表紙"></div>' : '')
         . '<div class="mpick-t"><p class="mpick-k">おすすめ書籍</p><p class="mpick-ti">' . h($b['title']) . '</p>'
         . ($sub !== '' ? '<p class="mpick-st">' . h($sub) . '</p>' : '')
         . ($author !== '' ? '<p class="by">' . h($author) . '（著）</p>' : '')
@@ -1582,7 +1589,7 @@ function mind_page_book(string $slug, bool $asHome = false): void
     echo '<p class="src" style="margin:0"><a href="' . h(mind_url('')) . '">' . h(MIND_NAME) . '</a> ＞ 電子書籍</p>';
     echo '<div class="bk">';
     // 左: 表紙
-    echo '<div class="bk-cover">' . ($cover !== '' ? '<img src="' . h($cover) . '" width="960" height="1536" alt="『' . h($b['title']) . '』の表紙">' : '') . '</div>';
+    echo '<div class="bk-cover odm-w">' . ($cover !== '' && function_exists('mind_od_mark') ? mind_od_mark($slug) : '') . ($cover !== '' ? '<img src="' . h($cover) . '" width="960" height="1536" alt="『' . h($b['title']) . '』の表紙">' : '') . '</div>';
     // 中: 書名・副題・著者・版
     echo '<div class="bk-main"><h1>' . h($b['title']) . '</h1>'
         . ($sub !== '' ? '<p class="bk-sub">' . h($sub) . '</p>' : '')

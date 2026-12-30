@@ -102,6 +102,26 @@ function mind_od_yen(int $unitIncl, int $qty = 1): int
     return intdiv(intdiv($unitIncl * 100 + 55, 110) * MIND_OD_PERCENT, 100) * max(1, $qty);
 }
 
+/** On Demand の依頼から生まれた本の slug（公開にした依頼の本・新しく公開にした順）。1回の表示で1度だけ引く */
+function mind_od_book_slugs(): array
+{
+    static $c = null;
+    if ($c !== null) { return $c; }
+    if (!MIND_OD_ON) { return $c = []; }
+    mind_od_tables();
+    return $c = array_map('strval', mind_db()->query("SELECT book_slug FROM od_requests WHERE status='published' AND book_slug<>'' GROUP BY book_slug ORDER BY MAX(decided_at) DESC, MAX(id) DESC")->fetchAll(PDO::FETCH_COLUMN));
+}
+
+/** 表紙に重ねる「On Demand」の印（2026-12-31 ユーザー指示「書籍の表紙に、On Demand ってわかるマークつけたい」）。表紙を包む要素の中に入れる。On Demand の本でなければ空 */
+function mind_od_mark(string $slug): string
+{
+    static $css = false;
+    if (!in_array($slug, mind_od_book_slugs(), true)) { return ''; }
+    $st = $css ? '' : '<style>.odm-w{position:relative}.odm{position:absolute;left:0;top:9%;z-index:2;padding:.32em .9em .32em .7em;border-radius:0 999px 999px 0;background:#e8590c;color:#fff;font:800 12px/1.3 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;letter-spacing:.05em;box-shadow:0 2px 8px rgba(0,0,0,.28);white-space:nowrap;pointer-events:none}.bk-cover .odm,.mpick-cv .odm{font-size:14px}</style>';
+    $css = true;
+    return $st . '<span class="odm" title="読者の方の依頼（' . h(MIND_OD_NAME) . '）から生まれた本">On Demand</span>';
+}
+
 /** その本を依頼した人の依頼（公開にした依頼のうち、いちばん先のもの）。On Demand の本でなければ null */
 function mind_od_request_of_book(string $slug): ?array
 {
@@ -384,7 +404,7 @@ function mind_od_img(string $name): string
 }
 
 /** Mind のトップに出す On Demand の紹介（絵・コピー・3つの要点・入口。2026-12-30 ユーザー指示「ページ内でもondemandの紹介を」） */
-function mind_od_top_html(): string
+function mind_od_top_html(string $books = ''): string
 {
     $img = mind_od_img('hero');
     $u = h(mind_url('ondemand')) . '#ref=mind-top';
@@ -403,7 +423,11 @@ function mind_od_top_html(): string
         . '<a class="odt-b" href="' . $u . '">作って欲しい本を依頼する</a>'
         . ($book && ($book['status'] ?? '') === 'public' ? '<a class="odt-s" href="' . h(mind_url('mind-on-demand')) . '#ref=mind-top">しくみをまとめた本を見る</a>' : '')
         . '</div>' . ($img !== '' ? '<a class="odt-i" href="' . $u . '"><img src="' . h($img) . '" width="960" height="800" loading="lazy" alt="輪になった人たちが本を手にし、クラゲから光が届いている挿絵"></a>' : '')
-        . '</section>';
+        . '</section>'
+        // 2026-12-31 ユーザー指示「mindのページに、ondemandのコーナー作って、その下に、今の一覧」: 依頼から生まれた本を、紹介のすぐ下に並べる
+        . ($books !== '' ? '<section class="odb" aria-labelledby="odb-h"><style>.odb{margin:0 0 30px}.odb h2,.mst-all{margin:0 0 4px;font-size:21px;border:0;padding:0}.odb>p{margin:0 0 14px;color:#5b6b78;font-size:14px}.mst-all{margin:0 0 14px;padding-top:22px;border-top:1px solid #e3eaef}</style>'
+            . '<h2 id="odb-h">' . h(MIND_OD_NAME) . ' から生まれた本</h2><p>読者の方の「作って欲しい本」の依頼から作った本です。表紙に「On Demand」の印があります。</p>'
+            . '<ul class="mst">' . $books . '</ul></section>' : '');
 }
 
 // 2026-12-30 ユーザー「もっとページデザインのクオリティ上げてほしい」「電子書籍を通じて、AIによる力の恩恵をみんなで分かち合うイメージ」
