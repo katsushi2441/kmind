@@ -1043,7 +1043,7 @@ function mind_page_home(): void
         if ($v && (int)$v['is_draft'] === 1 && mind_invite_open($b)) { $tags .= '<span>招待で試し読み</span>'; }
         $search = mb_strtolower($b['title'] . ' ' . $sub . ' ' . $author . ' ' . mb_substr((string)$b['description'], 0, 300));
         $inner = '<a class="c" href="' . h(mind_url($slug)) . '">'
-            . '<div class="cv">' . (function_exists('mind_od_mark') ? mind_od_mark($slug) : '') . ($cover !== '' ? '<img src="' . h($cover) . '" width="960" height="1536" loading="' . ($i < 6 ? 'eager' : 'lazy') . '" alt="『' . h($b['title']) . '』の表紙">'
+            . '<div class="cv">' . ($cover !== '' ? '<img src="' . h($cover) . '" width="960" height="1536" loading="' . ($i < 6 ? 'eager' : 'lazy') . '" alt="『' . h($b['title']) . '』の表紙">'
                                                   : '<div class="nc">' . h($b['title']) . '</div>')
             . '</div>'
             . '<p class="t">' . h($b['title']) . '</p>'
@@ -1253,7 +1253,7 @@ function mind_featured_html(array $b): string
     $v = mind_latest($slug);
     if ($v) { $tags .= '<span>' . h($v['label']) . '</span>'; }
     return '<div class="mpick" role="region" aria-label="おすすめ書籍"><a class="mpick-in" href="' . h(mind_url($slug)) . '">'
-        . ($cover !== '' ? '<div class="mpick-cv odm-w">' . (function_exists('mind_od_mark') ? mind_od_mark($slug) : '') . '<img src="' . h($cover) . '" width="960" height="1536" loading="eager" alt="『' . h($b['title']) . '』の表紙"></div>' : '')
+        . ($cover !== '' ? '<div class="mpick-cv"><img src="' . h($cover) . '" width="960" height="1536" loading="eager" alt="『' . h($b['title']) . '』の表紙"></div>' : '')
         . '<div class="mpick-t"><p class="mpick-k">おすすめ書籍</p><p class="mpick-ti">' . h($b['title']) . '</p>'
         . ($sub !== '' ? '<p class="mpick-st">' . h($sub) . '</p>' : '')
         . ($author !== '' ? '<p class="by">' . h($author) . '（著）</p>' : '')
@@ -1589,7 +1589,7 @@ function mind_page_book(string $slug, bool $asHome = false): void
     echo '<p class="src" style="margin:0"><a href="' . h(mind_url('')) . '">' . h(MIND_NAME) . '</a> ＞ 電子書籍</p>';
     echo '<div class="bk">';
     // 左: 表紙
-    echo '<div class="bk-cover odm-w">' . ($cover !== '' && function_exists('mind_od_mark') ? mind_od_mark($slug) : '') . ($cover !== '' ? '<img src="' . h($cover) . '" width="960" height="1536" alt="『' . h($b['title']) . '』の表紙">' : '') . '</div>';
+    echo '<div class="bk-cover">' . ($cover !== '' ? '<img src="' . h($cover) . '" width="960" height="1536" alt="『' . h($b['title']) . '』の表紙">' : '') . '</div>';
     // 中: 書名・副題・著者・版
     echo '<div class="bk-main"><h1>' . h($b['title']) . '</h1>'
         . ($sub !== '' ? '<p class="bk-sub">' . h($sub) . '</p>' : '')

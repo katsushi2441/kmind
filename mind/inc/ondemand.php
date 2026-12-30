@@ -112,15 +112,7 @@ function mind_od_book_slugs(): array
     return $c = array_map('strval', mind_db()->query("SELECT book_slug FROM od_requests WHERE status='published' AND book_slug<>'' GROUP BY book_slug ORDER BY MAX(decided_at) DESC, MAX(id) DESC")->fetchAll(PDO::FETCH_COLUMN));
 }
 
-/** 表紙に重ねる「On Demand」の印（2026-12-31 ユーザー指示「書籍の表紙に、On Demand ってわかるマークつけたい」）。表紙を包む要素の中に入れる。On Demand の本でなければ空 */
-function mind_od_mark(string $slug): string
-{
-    static $css = false;
-    if (!in_array($slug, mind_od_book_slugs(), true)) { return ''; }
-    $st = $css ? '' : '<style>.odm-w{position:relative}.odm{position:absolute;right:0;top:6%;z-index:2;padding:.28em .7em .28em .9em;border-radius:999px 0 0 999px;background:#e8590c;color:#fff;font:800 11px/1.3 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;letter-spacing:.05em;box-shadow:0 2px 8px rgba(0,0,0,.28);white-space:nowrap;pointer-events:none}.bk-cover .odm,.mpick-cv .odm{font-size:14px}</style>';
-    $css = true;
-    return $st . '<span class="odm" title="読者の方の依頼（' . h(MIND_OD_NAME) . '）から生まれた本">On Demand</span>';
-}
+// 表紙の「On Demand」の印は、表紙の画像に描き込む（<本>/cover/cover.html の .odmark。2026-12-31 ユーザー指示「表紙の画像にも印を入れて」）。画面では重ねない
 
 /** その本を依頼した人の依頼（公開にした依頼のうち、いちばん先のもの）。On Demand の本でなければ null */
 function mind_od_request_of_book(string $slug): ?array
