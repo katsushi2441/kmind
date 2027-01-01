@@ -51,12 +51,20 @@ def consented():
     return out
 
 
+def subject_books(handle):
+    """その人の本の一覧 [{slug, blog}]。1冊目が既定。2冊目からは "more" に書く（2027-01-01 浜田さんの本が4冊になった）"""
+    s = SUBJECTS.get(handle.lower())
+    if not s:
+        return []
+    return [{"slug": s["slug"], "blog": s["blog"]}] + [x for x in s.get("more", []) if x.get("slug") and x.get("blog")]
+
+
 def reply_url(slug, handle, now):
     """返信に貼る URL。本人のポストへの返信で、その人の本なら紹介ブログ、ほかは本のページ（計測は #ref=）"""
     ref = f"#ref=x-{handle}-{now.strftime('%m%d')}"
-    s = SUBJECTS.get(handle.lower())
-    if s and s["slug"] == slug:
-        return s["blog"] + ref
+    for s in subject_books(handle):
+        if s["slug"] == slug:
+            return s["blog"] + ref
     return f"https://www.exdirect.net/mind/{slug}" + ref
 
 
@@ -350,8 +358,9 @@ def one(url, want="", say=""):
     hay = (text + " " + au.get("name", "") + " " + handle).lower()
     hint = [s for s, ws in kw["books"].items() if any(all(x.lower() in hay for x in w.split()) for w in ws)]
     wanted = ""
-    if not want and handle.lower() in SUBJECTS:   # 本人のポストには、その人の本を選ぶ
-        want = SUBJECTS[handle.lower()]["slug"]
+    if not want and handle.lower() in SUBJECTS:   # 本人のポストには、その人の本を選ぶ（話題の言葉に当たる本があればそれ、無ければ1冊目）
+        mine = [x["slug"] for x in subject_books(handle)]
+        want = next((x for x in hint if x in mine), mine[0])
     if want:
         hit = [b for b in cat if want == b["slug"] or want in b["title"] or want in b["about"]]
         if not hit:

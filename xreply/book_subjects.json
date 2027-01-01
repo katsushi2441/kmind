@@ -10,7 +10,13 @@
  },
  "satoshi_hamada": {
   "slug": "hamada-satoshi",
-  "blog": "https://exbridge.jp/vibeblog/2026-12-25-hamada-satoshi-shitsumon-shuisho-475.html"
+  "blog": "https://exbridge.jp/vibeblog/2026-12-25-hamada-satoshi-shitsumon-shuisho-475.html",
+  "more": [
+   {
+    "slug": "hamada-genzei",
+    "blog": "https://exbridge.jp/vibeblog/2027-01-01-hamada-genzei-suuji-ichiji-shiryou.html"
+   }
+  ]
  },
  "H_Inomata": {
   "slug": "dicom-denshi-karte",
