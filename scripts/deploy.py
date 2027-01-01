@@ -19,12 +19,14 @@ REPO = Path(__file__).resolve().parent.parent
 ROOT = "/web/exbridge_jp/exdirect"
 MIND = ROOT + "/mind"
 URL = "https://www.exdirect.net/mind/"
-FILES = [".htaccess", "index.php", "ogp.png", "inc/.htaccess", "inc/edition.php", "inc/lib.php", "inc/admin.php", "inc/mcp.php", "inc/agent.php", "inc/review.php", "inc/help.php", "inc/epub.php", "inc/demo.php", "inc/referral.php", "inc/giftcard.php", "inc/ondemand.php", "inc/press.php", "inc/press.json", "inc/series.php", "inc/series.json", "img/series/shinjigyou.png", "inc/kapp_apps.json", "inc/fonts/NotoSansJP-Regular.otf", "inc/fonts/NotoSansJP-Bold.otf", "inc/fonts/OFL.txt", "img/kurage-mind.webp"]
+FILES = [".htaccess", "index.php", "ogp.png", "inc/.htaccess", "inc/edition.php", "inc/lib.php", "inc/admin.php", "inc/mcp.php", "inc/agent.php", "inc/review.php", "inc/help.php", "inc/epub.php", "inc/demo.php", "inc/referral.php", "inc/giftcard.php", "inc/ondemand.php", "inc/press.php", "inc/press.json", "inc/series.php", "inc/series.json", "inc/category.php", "inc/categories.json", "img/series/shinjigyou.png", "inc/kapp_apps.json", "inc/fonts/NotoSansJP-Regular.otf", "inc/fonts/NotoSansJP-Bold.otf", "inc/fonts/OFL.txt", "img/kurage-mind.webp"]
 # 本ごとの売り・よくある質問・関連記事（inc/books/<slug>.json・2026-12-15）。git に入っているものだけ置く
 # Kurage 出版の紹介ページの挿絵（img/press/*.jpg・2026-12-24）
 FILES += sorted("img/press/" + p.name for p in (REPO / "mind" / "img" / "press").iterdir() if p.suffix in (".jpg", ".png"))
 # Kurage Mind On Demand の挿絵（img/ondemand/*.jpg・2026-12-30）
 FILES += sorted("img/ondemand/" + p.name for p in (REPO / "mind" / "img" / "ondemand").glob("*.jpg"))
+# 分類のページの見出し画像（img/category/<slug>.png・ogp/render_category.py・2027-01-02）
+FILES += sorted("img/category/" + p.name for p in (REPO / "mind" / "img" / "category").glob("*.png"))
 FILES += sorted("inc/books/" + p.name for p in (REPO / "mind" / "inc" / "books").glob("*.json"))
 DATA_HTACCESS = b"# \xe6\x9c\xac\xe3\x81\xae\xe4\xb8\xad\xe8\xba\xab\xe3\x83\xbbDB \xe3\x81\xaf\xe5\xa4\x96\xe3\x81\x8b\xe3\x82\x89\xe8\xaa\xad\xe3\x81\xbe\xe3\x81\x9b\xe3\x81\xaa\xe3\x81\x84\nRequire all denied\n"
 
@@ -54,10 +56,15 @@ for _n, _s in sorted(_order.items()):
     if len(_s) > 1: sys.exit(f"一覧の順番 order {_n} が重なっている: {', '.join(_s)}")
 for _n, _s in {2: "mind-vision", 3: "seisan-kanri", 4: "qr-system"}.items():
     if _order.get(_n) != [_s]: sys.exit(f"一覧の {_n} 番目は {_s} に固定（今は {_order.get(_n)}）")
-for fn in ("index.php", "inc/lib.php", "inc/admin.php", "inc/edition.php", "inc/mcp.php", "inc/agent.php", "inc/review.php", "inc/help.php", "inc/epub.php", "inc/demo.php", "inc/referral.php", "inc/giftcard.php", "inc/ondemand.php", "inc/press.php", "inc/series.php"):
+for fn in ("index.php", "inc/lib.php", "inc/admin.php", "inc/edition.php", "inc/mcp.php", "inc/agent.php", "inc/review.php", "inc/help.php", "inc/epub.php", "inc/demo.php", "inc/referral.php", "inc/giftcard.php", "inc/ondemand.php", "inc/press.php", "inc/series.php", "inc/category.php"):
     r = subprocess.run(["php", "-l", str(REPO / "mind" / fn)], capture_output=True, text=True)
     if r.returncode != 0:
         sys.exit(f"php -l で止める: {fn}\n{r.stdout}{r.stderr}")
+# どの分類にも入っていない本・画像の無い分類があれば止める（2027-01-02）
+r = subprocess.run([sys.executable, str(REPO / "scripts" / "category_check.py")], capture_output=True, text=True)
+print(r.stdout.strip())
+if r.returncode != 0:
+    sys.exit("mind/inc/categories.json に本の分類を足してから置く")
 # 本の枠に出す Kurage App Store の商品（名前・5時間以内の導入支援の対象か）が、今の商品ページと同じか（2026-12-25）
 r = subprocess.run([sys.executable, str(REPO / "scripts" / "build_kapp_apps.py"), "--check"], capture_output=True, text=True)
 print(r.stdout.strip())
@@ -107,7 +114,7 @@ def mode_of(parent, name):
     return None, None
 
 
-for d in (MIND, MIND + "/inc", MIND + "/inc/fonts", MIND + "/inc/books", MIND + "/img", MIND + "/img/series", MIND + "/img/ondemand", MIND + "/data", MIND + "/data/bak"):
+for d in (MIND, MIND + "/inc", MIND + "/inc/fonts", MIND + "/inc/books", MIND + "/img", MIND + "/img/series", MIND + "/img/category", MIND + "/img/ondemand", MIND + "/data", MIND + "/data/bak"):
     mkd(d)
 kvp, kvmode = mode_of(ROOT, "kv_data")
 mdp, mdmode = mode_of(MIND, "data")

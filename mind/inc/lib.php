@@ -778,7 +778,7 @@ function mind_footer_html(string $ref = 'mind-foot'): string
     $bookLinks = '';
     foreach ($books as $b) { $bookLinks .= '<li><a href="' . h(mind_url($b['slug'])) . '">『' . h($b['title']) . '』</a></li>'; }
     if (is_string(MIND_FOOTER_HTML)) {   // 別の会社が使うとき: 本の一覧・ご利用案内・設定の HTML・特商法の行
-        return '<footer class="mf2"><div class="in"><div class="mcols"><div><h3>読む</h3><ul>' . (($sr = mind_series()) ? '<li><a href="' . h(mind_url($sr['slug'])) . '#ref=mind-foot">' . h($sr['h1']) . '</a></li>' : '') . $bookLinks
+        return '<footer class="mf2"><div class="in"><div class="mcols"><div><h3>読む</h3><ul>' . mind_cat_foot() . (($sr = mind_series()) ? '<li><a href="' . h(mind_url($sr['slug'])) . '#ref=mind-foot">' . h($sr['h1']) . '</a></li>' : '') . $bookLinks
             . (MIND_GC_ON ? '<li><a href="' . h(mind_url('giftcard')) . '">' . h(MIND_NAME) . ' ギフト券</a></li>' : '')
             . (MIND_OD_ON ? '<li><a href="' . h(mind_url('ondemand')) . '">' . h(MIND_OD_NAME) . '（作って欲しい本を依頼する）</a></li>' : '')
             . '<li><a href="' . h(mind_url('help')) . '">' . h(MIND_NAME) . ' のご利用案内</a></li></ul></div></div>'
@@ -798,7 +798,7 @@ function mind_footer_html(string $ref = 'mind-foot'): string
         . $L('AI-IT顧問', 'https://exbridge.jp/ai-it-komon.html') . $L('AI-SNS顧問', 'https://exbridge.jp/ai-sns-komon.html')
         . $L('AI業務システムを2日で作る', 'https://kappstore.exbridge.jp/ai-2days') . $L('Kurage App Store（業務システム）', 'https://kappstore.exbridge.jp/')
         . $L('AIでできること', 'https://exbridge.jp/ai-system/') . $L('システム開発 名古屋', 'https://exbridge.jp/system-kaihatsu-nagoya.html') . '</ul></div>'
-        . '<div><h3>読む</h3><ul>' . (($sr = mind_series()) ? '<li><a href="' . h(mind_url($sr['slug'])) . '#ref=mind-foot">' . h($sr['h1']) . '</a></li>' : '') . $bookLinks . (MIND_GC_ON ? '<li><a href="' . h(mind_url('giftcard')) . '">' . h(MIND_NAME) . ' ギフト券</a></li>' : '') . (MIND_OD_ON ? '<li><a href="' . h(mind_url('ondemand')) . '">' . h(MIND_OD_NAME) . '（作って欲しい本を依頼する）</a></li>' : '') . '<li><a href="' . h(mind_url('help')) . '">' . h(MIND_NAME) . ' のご利用案内</a></li>' . (($pr = mind_press()) ? '<li><a href="' . h(mind_url($pr['slug'])) . '">' . h(MIND_IMPRINT) . ' について</a></li>' : '')
+        . '<div><h3>読む</h3><ul>' . mind_cat_foot() . (($sr = mind_series()) ? '<li><a href="' . h(mind_url($sr['slug'])) . '#ref=mind-foot">' . h($sr['h1']) . '</a></li>' : '') . $bookLinks . (MIND_GC_ON ? '<li><a href="' . h(mind_url('giftcard')) . '">' . h(MIND_NAME) . ' ギフト券</a></li>' : '') . (MIND_OD_ON ? '<li><a href="' . h(mind_url('ondemand')) . '">' . h(MIND_OD_NAME) . '（作って欲しい本を依頼する）</a></li>' : '') . '<li><a href="' . h(mind_url('help')) . '">' . h(MIND_NAME) . ' のご利用案内</a></li>' . (($pr = mind_press()) ? '<li><a href="' . h(mind_url($pr['slug'])) . '">' . h(MIND_IMPRINT) . ' について</a></li>' : '')
         . $L('電子書籍の紹介と目次', 'https://exbridge.jp/vibeblog/2026-12-11-ai-system-kiban-ebook.html')
         . $L('バイブコーディング的仕事ブログ', 'https://exbridge.jp/vibeblog/') . $L('AI OSS技術解説', 'https://exbridge.jp/vibeblog/oss.html')
         . $L('業務OSSカタログ', 'https://kurage.exbridge.jp/oss/') . '</ul></div>'
@@ -1092,7 +1092,8 @@ function mind_page_home(): void
         echo '<div class="mst-tools"><input type="search" id="mstq" placeholder="書名・ことばで探す" aria-label="書名・ことばで探す">'
             . '<select id="msts" aria-label="並べ方"><option value="new">新しい順</option><option value="low">安い順</option><option value="high">高い順</option></select>'
             . '<span class="mst-count" id="mstn">' . $n . '冊</span></div>';
-        if ($sr = mind_series()) { echo '<p style="margin:10px 0 0"><a href="' . h(mind_url($sr['slug'])) . '#ref=mind-top"><b>' . h($sr['h1']) . '（シリーズ「' . h($sr['series']) . '」） →</b></a></p>'; }
+        if (($cn = mind_cat_nav('mind-top')) !== '') { echo '<p style="margin:14px 0 0;font-weight:800"><a href="' . h(mind_cat_url()) . '#ref=mind-top">分類から探す</a></p>' . $cn; }   // 2027-01-02
+        elseif ($sr = mind_series()) { echo '<p style="margin:10px 0 0"><a href="' . h(mind_url($sr['slug'])) . '#ref=mind-top"><b>' . h($sr['h1']) . '（シリーズ「' . h($sr['series']) . '」） →</b></a></p>'; }
     }
     echo '</div>';
     echo mind_vision_html();
@@ -1201,6 +1202,7 @@ function mind_page_llms(): void
        . (MIND_GC_ON ? '- [' . MIND_NAME . ' ギフト券](' . mind_abs('giftcard') . '): 金額を選んで購入し、コードを贈る。本の購入の画面でコードを入れて使う。有効期限は発行の日から' . (int)MIND_GC_MONTHS . "か月\n" : '')
        . (MIND_OD_ON ? '- [' . MIND_OD_NAME . '](' . mind_abs('ondemand') . '): 作って欲しい本を依頼すると、当社が電子書籍にする。依頼に費用はかからず、その本が売れると税別価格の' . MIND_OD_PERCENT . "%を依頼した人に渡す\n" : '')
        . '- [特定商取引法に基づく表示](' . MIND_LEGAL_URL . ")\n\n"
+       . mind_cat_llms()
        . '## 電子書籍（' . count($books) . "冊）\n\n";
     foreach ($books as $b) {
         $slug = (string)$b['slug'];
@@ -1597,6 +1599,7 @@ function mind_page_book(string $slug, bool $asHome = false): void
         . '<p class="bk-by">' . ($author !== '' ? '<b>' . h($author) . '</b>（著）・' : '') . h(mind_publisher_label()) . '</p>'
         . '<p class="bk-fmt">電子書籍（サイト上で読む）' . ($v ? '　<span class="ver">' . h($v['label']) . '</span>　<a href="' . h(mind_url($slug . '/history')) . '" style="font-size:13.5px">改訂の履歴</a>' : '') . '</p>'
         . mind_feature_badge($slug);
+    echo mind_cat_line($slug);
     echo mind_series_line($slug);
     if ($draft) { echo '<p class="src" style="margin:0 0 8px">いまは下書きの版です。書き進めて、同じ場所で完全版（1.0版）にしていきます。</p>'; }
     echo mind_share_html($b, $v);
@@ -2767,6 +2770,7 @@ require_once __DIR__ . '/demo.php';
 require_once __DIR__ . '/referral.php'; // 紹介（売れたら本を1冊・/mind/gift/<鍵>）     // 見本（デモ）の決済の見本（MIND_DEMO のときだけ使う）
 require_once __DIR__ . '/giftcard.php'; // ギフト券（/mind/giftcard）
 require_once __DIR__ . '/ondemand.php'; // Kurage Mind On Demand（作って欲しい本の依頼とお礼・/mind/ondemand・2026-12-30）
+require_once __DIR__ . '/category.php';   // 電子書籍の分類のページ（/mind/category/<slug>・2027-01-02）
 require_once __DIR__ . '/series.php';   // シリーズの本を業種から探す一覧（/mind/<series.json の slug>・2026-12-26）
 require_once __DIR__ . '/press.php';    // 出版社（レーベル）の紹介（/mind/<press.json の slug>・MIND_IMPRINT が空なら出さない）
 require_once __DIR__ . '/epub.php';     // 購入した人の電子書籍のファイル（/mind/epub/<slug>）

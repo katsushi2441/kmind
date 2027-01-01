@@ -13,6 +13,7 @@
  *   /mind/ondemand                 Kurage Mind On Demand（作って欲しい本の依頼・inc/ondemand.php）
  *   /mind/ondemand/me/<鍵>         依頼した人のページ（依頼の状態・お礼の残高と受け取り）
  *   /mind/shinjigyou               シリーズの本を業種から探す一覧（inc/series.php・slug は series.json）
+ *   /mind/category                 電子書籍の分類の一覧・/mind/category/<slug> 分類ごとの本（inc/category.php・categories.json）
  *   /mind/kurage-press             出版社（Kurage 出版）の紹介（inc/press.php・slug は press.json）
  *   /mind/epub/<slug>              購入した人に電子書籍のファイル（EPUB）を渡す
  *   /mind/help                     ご利用案内（検索に出す）
@@ -91,6 +92,8 @@ try {
         mind_page_gift($m[1]);
     } elseif (($pr = mind_press()) && ($path === '/' . $pr['slug'] || $path === '/' . $pr['slug'] . '/')) {
         mind_page_press();   // 出版社の紹介（inc/press.php・2026-12-24）
+    } elseif (preg_match('#^/category(?:/([a-z0-9][a-z0-9-]{0,40}))?/?$#', $path, $m)) {
+        mind_page_category($m[1] ?? '');   // 電子書籍の分類（inc/category.php・2027-01-02）
     } elseif (($sr = mind_series()) && ($path === '/' . $sr['slug'] || $path === '/' . $sr['slug'] . '/')) {
         mind_page_series();   // シリーズの本を業種から探す一覧（inc/series.php・2026-12-26）
     } elseif ($path === '/ondemand' || $path === '/ondemand/') {
