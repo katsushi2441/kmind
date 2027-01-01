@@ -347,6 +347,10 @@
   "name": "工務店の住宅履歴をオンプレミスで（家のカルテ・定期点検とアフターメンテナンス・瑕疵担保10年・長期優良住宅の点検・お施主様と共有 Kurage 家のカルテ）",
   "support": true
  },
+ "7f2cd4385f85b29a": {
+  "name": "Kurage 表アプリ",
+  "support": true
+ },
  "7f9481c10a09b560": {
   "name": "Docspell日本語導入・運用キット",
   "support": false
