@@ -379,6 +379,10 @@
   "name": "英語PDFを社外に出さず日本語で読む（PDFMathTranslate 日本語導入・運用キット）",
   "support": false
  },
+ "8bfb621f9396ab7b": {
+  "name": "Kurage 地方議会アシスト",
+  "support": true
+ },
  "8e76e53cf264cc1c": {
   "name": "Kurage 施設検索（今日、個人で使える体育館・スポーツ施設を横断検索。地域PDF→条件検索で内製化・名古屋市版同梱）",
   "support": true
