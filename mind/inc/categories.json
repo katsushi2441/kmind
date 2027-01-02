@@ -459,7 +459,8 @@
      "h": "値段を決める",
      "p": "1つ売れて、いくら残るか。",
      "items": [
-      "neage-nezuke"
+      "neage-nezuke",
+      "shiire-hanbai"
      ]
     },
     {
@@ -469,7 +470,8 @@
       "ai-ec",
       "b2b-order",
       "shouhin-page",
-      "fax-juchu"
+      "fax-juchu",
+      "shiire-hanbai"
      ]
     },
     {
