@@ -79,7 +79,7 @@ function mind_cat_top_html(array $cards): string
         if ($l === '') { continue; }
         $u = h(mind_cat_url($s)) . '#ref=mind-top-shelf';
         $o .= '<style>.mst.six{grid-template-columns:repeat(6,minmax(0,1fr))}@media(max-width:1000px){.mst.six{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:620px){.mst.six{grid-template-columns:repeat(2,minmax(0,1fr))}}</style>'
-            . '<section style="margin:30px 0 0"><h2 class="mst-all" style="margin-top:0"><a href="' . $u . '" style="color:inherit;text-decoration:none">' . h($k['top']['h']) . '</a></h2>'
+            . '<section style="margin:30px 0"><h2 class="mst-all" style="margin-top:0"><a href="' . $u . '" style="color:inherit;text-decoration:none">' . h($k['top']['h']) . '</a></h2>'
             . '<p class="src" style="margin:0 0 12px">' . h($k['top']['p']) . '</p><ul class="mst six">' . $l . '</ul>'
             . '<p style="margin:14px 0 0;font-weight:800"><a href="' . $u . '">' . h($k['top']['more']) . ' →</a></p></section>';
     }
