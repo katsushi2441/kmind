@@ -1,5 +1,5 @@
 {
- "_note": "電子書籍の分類のページ /mind/category/<slug>（2027-01-02 利用者「浜田さんの4冊だけのカテゴリページ…AI関連とかOSS関連とか、他にもカテゴライズして」）。category.php が読む。公開した本だけが出る。{n} は公開中の冊数に置き換わる。1冊を2つ以上の分類に入れてよい。新しい本は groups の items に slug を足す（どの分類にも入っていない本があると scripts/category_check.py と deploy.py が知らせる。新規事業シリーズの本は series.json にあればよい）。og は OGP 画像（ogp/render_category.py）の文",
+ "_note": "電子書籍の分類のページ /mind/category/<slug>（2027-01-02 利用者「浜田さんの4冊だけのカテゴリページ…AI関連とかOSS関連とか、他にもカテゴライズして」）。category.php が読む。公開した本だけが出る。{n} は公開中の冊数に置き換わる。1冊を2つ以上の分類に入れてよい。新しい本は groups の items に slug を足す（どの分類にも入っていない本があると scripts/category_check.py と deploy.py が知らせる。新規事業シリーズの本は series.json にあればよい）。og は OGP 画像（ogp/render_category.py）の文。top があると、その分類の本をトップページにも groups の順で並べる（小嶋篤の本・2027-01-02 利用者の指示）",
  "index": {
   "name": "分類から探す",
   "h1": "電子書籍を分類から探す",
@@ -823,6 +823,14 @@
    ],
    "groups": [
     {
+     "h": "なぜMindを作ったのか",
+     "p": "経営者の想いを本にして届ける。読みたい人の声から本を作り、売れた分を分け合う。",
+     "items": [
+      "mind-vision",
+      "mind-on-demand"
+     ]
+    },
+    {
      "h": "社会をどう作り直すか",
      "p": "お金に頼りすぎた社会と、IT革命からの30年。",
      "items": [
@@ -836,14 +844,6 @@
      "items": [
       "kabushiki-jojo",
       "ai-keiei"
-     ]
-    },
-    {
-     "h": "なぜMindを作ったのか",
-     "p": "経営者の想いを本にして届ける。読みたい人の声から本を作り、売れた分を分け合う。",
-     "items": [
-      "mind-vision",
-      "mind-on-demand"
      ]
     }
    ],
@@ -865,7 +865,7 @@
     "k": "お金と信用・株式上場・AI時代の会社",
     "t": "<b>小嶋篤</b>の本",
     "s": "社会と会社をどう作り直すか。自分の考えを書いた本",
-    "covers": "okane-to-shinyou kabushiki-jojo mind-vision ai-keiei it-kakumei-shiawase mind-on-demand"
+    "covers": "mind-vision mind-on-demand okane-to-shinyou it-kakumei-shiawase kabushiki-jojo ai-keiei"
    },
    "notes": {
     "okane-to-shinyou": "悪いことをして稼いだ1万円も、まじめに働いた1万円も同じ1万円。その社会を、生きる土台・信用・お金の3つに分けて作り直す提案です。会話したAIの反論も、そのまま載せました。",
@@ -879,7 +879,12 @@
     "keieisha",
     "okane",
     "ai"
-   ]
+   ],
+   "top": {
+    "h": "小嶋篤の本",
+    "p": "Mindを運営する小嶋篤が、自分の考えを書いた本です。",
+    "more": "小嶋篤の本のページを見る"
+   }
   },
   {
    "slug": "hamada-satoshi",

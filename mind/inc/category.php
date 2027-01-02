@@ -68,6 +68,23 @@ function mind_cat_line(string $slug): string
     $l = array_map(fn($s) => '<a href="' . h(mind_cat_url($s)) . '#ref=mind-book">' . h($d['cats'][$s]['name']) . '</a>', $d['by'][$slug]);
     return '<p class="bk-cat" style="margin:0 0 10px;font-size:14px;line-height:1.9">分類：' . implode('、', $l) . '</p>';
 }
+/** トップに棚を出す分類（categories.json の top がある分類）。$cards は本の slug → カードの <li>（2027-01-02 利用者「トップページ、小嶋のページを作って」） */
+function mind_cat_top_html(array $cards): string
+{
+    $d = mind_cats(); $o = '';
+    foreach ($d['cats'] ?? [] as $s => $k) {
+        if (empty($k['top'])) { continue; }
+        $l = '';
+        foreach ($k['groups'] as $g) { foreach ($g['books'] as $b) { $l .= $cards[$b['slug']] ?? ''; } }
+        if ($l === '') { continue; }
+        $u = h(mind_cat_url($s)) . '#ref=mind-top-shelf';
+        $o .= '<style>.mst.six{grid-template-columns:repeat(6,minmax(0,1fr))}@media(max-width:1000px){.mst.six{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:620px){.mst.six{grid-template-columns:repeat(2,minmax(0,1fr))}}</style>'
+            . '<section style="margin:30px 0 0"><h2 class="mst-all" style="margin-top:0"><a href="' . $u . '" style="color:inherit;text-decoration:none">' . h($k['top']['h']) . '</a></h2>'
+            . '<p class="src" style="margin:0 0 12px">' . h($k['top']['p']) . '</p><ul class="mst six">' . $l . '</ul>'
+            . '<p style="margin:14px 0 0;font-weight:800"><a href="' . $u . '">' . h($k['top']['more']) . ' →</a></p></section>';
+    }
+    return $o;
+}
 /** フッターの「読む」の先頭に足す行 */
 function mind_cat_foot(): string
 {

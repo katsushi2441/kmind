@@ -1097,6 +1097,7 @@ function mind_page_home(): void
     }
     echo '</div>';
     echo mind_vision_html();
+    echo mind_cat_top_html($cardOf);   // 小嶋篤の本の棚（2027-01-02 利用者の指示）
     $odBooks = '';
     if (MIND_OD_ON) {   // On Demand のコーナー: 紹介と、依頼から生まれた本。その下に、すべての本（2026-12-31 ユーザー指示）
         foreach (mind_od_book_slugs() as $sl) { $odBooks .= $cardOf[$sl] ?? ''; }
