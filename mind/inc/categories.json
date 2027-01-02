@@ -67,7 +67,8 @@
       "sculta",
       "pdfmathtranslate",
       "kouchou-ai",
-      "n8n"
+      "n8n",
+      "smartphone-app"
      ]
     },
     {
@@ -304,7 +305,8 @@
      "items": [
       "replica-skill",
       "nocodb",
-      "budibase"
+      "budibase",
+      "smartphone-app"
      ]
     }
    ],
